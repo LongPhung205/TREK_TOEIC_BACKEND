@@ -1,0 +1,91 @@
+package com.phungvanlong.trektoeic.auth.service.impl;
+
+import com.phungvanlong.trektoeic.auth.service.EmailService;
+import jakarta.mail.internet.MimeMessage;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.MimeMessageHelper;
+import org.springframework.scheduling.annotation.Async;
+import org.springframework.stereotype.Service;
+import org.thymeleaf.TemplateEngine;
+import org.thymeleaf.context.Context;
+
+import java.nio.charset.StandardCharsets;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class EmailServiceImpl implements EmailService {
+
+    private final JavaMailSender mailSender;
+    private final TemplateEngine templateEngine;
+
+    @Value("${spring.mail.username:noreply@trektoeic.com}")
+    private String fromEmail;
+
+    @Value("${app.mail.from-name:TREK TOEIC Center}")
+    private String fromName;
+
+    @Async
+    @Override
+    public void sendOtpEmail(String toEmail, String fullName, String otp) {
+        log.info("Sending OTP activation email to {}", toEmail);
+        try {
+            Context context = new Context();
+            context.setVariable("fullName", fullName);
+            context.setVariable("otp", otp);
+
+            String htmlContent = templateEngine.process("email/email-otp-activation", context);
+
+            MimeMessage message = mailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(
+                    message,
+                    MimeMessageHelper.MULTIPART_MODE_MIXED_RELATED,
+                    StandardCharsets.UTF_8.name()
+            );
+
+            helper.setFrom(fromEmail, fromName);
+            helper.setTo(toEmail);
+            helper.setSubject("[TREK TOEIC] Mã xác thực tài khoản của bạn");
+            helper.setText(htmlContent, true);
+
+            mailSender.send(message);
+            log.info("Successfully sent OTP email to {}", toEmail);
+        } catch (Exception ex) {
+            log.error("Failed to send OTP email to {}: {}", toEmail, ex.getMessage());
+        }
+    }
+
+    @Async
+    @Override
+    public void sendResetPasswordEmail(String toEmail, String fullName, String resetLink) {
+        log.info("Sending reset password email to {}", toEmail);
+        try {
+            Context context = new Context();
+            context.setVariable("fullName", fullName);
+            context.setVariable("resetLink", resetLink);
+
+            String htmlContent = templateEngine.process("email/email-reset-password", context);
+
+            MimeMessage message = mailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(
+                    message,
+                    MimeMessageHelper.MULTIPART_MODE_MIXED_RELATED,
+                    StandardCharsets.UTF_8.name()
+            );
+
+            helper.setFrom(fromEmail, fromName);
+            helper.setTo(toEmail);
+            helper.setSubject("[TREK TOEIC] Hướng dẫn khôi phục mật khẩu");
+            helper.setText(htmlContent, true);
+
+            mailSender.send(message);
+            log.info("Successfully sent reset password email to {}", toEmail);
+        } catch (Exception ex) {
+            log.error("Failed to send reset password email to {}: {}", toEmail, ex.getMessage());
+        }
+    }
+}
+

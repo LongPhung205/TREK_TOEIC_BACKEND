@@ -1,0 +1,47 @@
+package com.phungvanlong.trektoeic.common.exception;
+
+import lombok.Getter;
+import org.springframework.http.HttpStatus;
+
+/**
+ * Standard error codes, messages and HTTP status mappings for TREK_TOEIC.
+ */
+@Getter
+public enum ErrorCode {
+
+    SUCCESS(1000, "Thành công", HttpStatus.OK),
+    UNCATEGORIZED_EXCEPTION(9999, "Lỗi hệ thống không xác định", HttpStatus.INTERNAL_SERVER_ERROR),
+    INVALID_KEY(1001, "Thông tin không hợp lệ", HttpStatus.BAD_REQUEST),
+    USER_EXISTED(1002, "Tài khoản đã tồn tại trong hệ thống", HttpStatus.BAD_REQUEST),
+    EMAIL_EXISTED(1003, "Email đã được sử dụng cho một tài khoản khác", HttpStatus.BAD_REQUEST),
+    PHONE_EXISTED(1004, "Số điện thoại đã được sử dụng cho một tài khoản khác", HttpStatus.BAD_REQUEST),
+    USER_NOT_FOUND(1005, "Không tìm thấy thông tin tài khoản", HttpStatus.NOT_FOUND),
+    INVALID_CREDENTIALS(1006, "Tài khoản hoặc mật khẩu không chính xác", HttpStatus.UNAUTHORIZED),
+    ACCOUNT_LOCKED(1007, "Tài khoản tạm thời bị khóa do đăng nhập sai nhiều lần. Vui lòng thử lại sau 15 phút.", HttpStatus.FORBIDDEN),
+    ACCOUNT_NOT_ACTIVE(1008, "Tài khoản chưa được kích hoạt. Vui lòng xác thực mã OTP gửi về email.", HttpStatus.FORBIDDEN),
+    ACCOUNT_BANNED(1009, "Tài khoản đã bị đình chỉ hoạt động", HttpStatus.FORBIDDEN),
+    OTP_INVALID(1010, "Mã xác thực OTP không chính xác", HttpStatus.BAD_REQUEST),
+    OTP_EXPIRED(1011, "Mã xác thực OTP đã hết hạn hoặc không tồn tại", HttpStatus.BAD_REQUEST),
+    OTP_COOLDOWN(1012, "Vui lòng chờ 60 giây trước khi yêu cầu gửi lại mã OTP", HttpStatus.TOO_MANY_REQUESTS),
+    TOKEN_INVALID(1013, "Token xác thực không hợp lệ", HttpStatus.UNAUTHORIZED),
+    TOKEN_EXPIRED(1014, "Phiên đăng nhập đã hết hạn", HttpStatus.UNAUTHORIZED),
+    TOKEN_BLACKLISTED(1015, "Phiên đăng nhập đã kết thúc (token đã bị thu hồi)", HttpStatus.UNAUTHORIZED),
+    RESET_TOKEN_INVALID(1016, "Mã khôi phục mật khẩu không hợp lệ hoặc đã qua sử dụng", HttpStatus.BAD_REQUEST),
+    RESET_TOKEN_EXPIRED(1017, "Mã khôi phục mật khẩu đã hết hiệu lực (quá 15 phút)", HttpStatus.BAD_REQUEST),
+    PASSWORDS_DO_NOT_MATCH(1018, "Mật khẩu xác nhận không trùng khớp", HttpStatus.BAD_REQUEST),
+    VALIDATION_FAILED(1019, "Dữ liệu gửi lên không đúng định dạng", HttpStatus.BAD_REQUEST),
+    UNAUTHORIZED(1020, "Chưa xác thực danh tính. Vui lòng đăng nhập lại.", HttpStatus.UNAUTHORIZED),
+    ACCESS_DENIED(1021, "Bạn không có quyền truy cập vào tài nguyên này", HttpStatus.FORBIDDEN),
+    EMAIL_SEND_FAILED(1022, "Không thể gửi email thông báo. Vui lòng thử lại sau.", HttpStatus.INTERNAL_SERVER_ERROR);
+
+    private final int code;
+    private final String message;
+    private final HttpStatus httpStatus;
+
+    ErrorCode(int code, String message, HttpStatus httpStatus) {
+        this.code = code;
+        this.message = message;
+        this.httpStatus = httpStatus;
+    }
+}
+

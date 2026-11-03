@@ -1,0 +1,36 @@
+# ===================================================================
+# TREK_TOEIC Backend - PRODUCTION PROFILE TEMPLATE (EXAMPLE)
+# HƯỚNG DẪN: Copy file này thành 'application-prod.properties' khi deploy
+# Mọi credentials BẮT BUỘC phải truyền qua biến môi trường của server
+# ===================================================================
+
+# 1. DATABASE POSTGRESQL PRODUCTION
+spring.datasource.url=jdbc:postgresql://${DB_HOST}:${DB_PORT:5432}/${DB_NAME}
+spring.datasource.username=${DB_USERNAME}
+spring.datasource.password=${DB_PASSWORD}
+spring.datasource.driver-class-name=org.postgresql.Driver
+
+# Hibernate: Chế độ validate nghiêm ngặt, tắt log SQL
+spring.jpa.hibernate.ddl-auto=validate
+spring.jpa.show-sql=false
+spring.jpa.properties.hibernate.format_sql=false
+
+# 2. REDIS PRODUCTION
+spring.data.redis.host=${REDIS_HOST}
+spring.data.redis.port=${REDIS_PORT:6379}
+spring.data.redis.password=${REDIS_PASSWORD}
+spring.data.redis.timeout=3000ms
+
+# 3. MAIL SMTP PRODUCTION
+spring.mail.host=${MAIL_HOST:smtp.gmail.com}
+spring.mail.port=${MAIL_PORT:587}
+spring.mail.username=${MAIL_USERNAME}
+spring.mail.password=${MAIL_PASSWORD}
+
+# 4. JWT SECRET PRODUCTION
+jwt.secret=${JWT_SECRET}
+
+# 5. SWAGGER / OPENAPI 3.0 (TẮT trên môi trường Production)
+springdoc.api-docs.enabled=false
+springdoc.swagger-ui.enabled=false
+

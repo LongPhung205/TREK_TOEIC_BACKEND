@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Mã xác thực tài khoản - TREK_TOEIC</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f7f6; margin: 0; padding: 20px; color: #333; }
+        .container { max-width: 580px; margin: 0 auto; background: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.06); }
+        .header { background: #1a56db; padding: 28px 24px; text-align: center; color: #ffffff; }
+        .header h1 { margin: 0; font-size: 24px; font-weight: 700; }
+        .content { padding: 32px 28px; line-height: 1.6; }
+        .greeting { font-size: 18px; font-weight: 600; margin-bottom: 16px; }
+        .otp-box { text-align: center; margin: 28px 0; padding: 20px; background: #eff6ff; border: 2px dashed #3b82f6; border-radius: 8px; }
+        .otp-code { font-size: 36px; font-weight: 800; letter-spacing: 8px; color: #1e40af; }
+        .note { font-size: 13px; color: #6b7280; margin-top: 8px; }
+        .footer { background: #f9fafb; padding: 20px 24px; text-align: center; font-size: 12px; color: #9ca3af; border-top: 1px solid #e5e7eb; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <h1>TREK TOEIC CENTER</h1>
+    </div>
+    <div class="content">
+        <div class="greeting">Xin chào, <span th:text="${fullName}">Học viên</span>!</div>
+        <p>Cảm ơn bạn đã đăng ký tài khoản tại trung tâm luyện thi TOEIC <strong>TREK_TOEIC</strong>.</p>
+        <p>Vui lòng sử dụng mã xác thực OTP dưới đây để hoàn tất quá trình kích hoạt tài khoản của bạn:</p>
+        
+        <div class="otp-box">
+            <div class="otp-code" th:text="${otp}">123456</div>
+            <div class="note">Mã xác thực có hiệu lực trong vòng <strong>5 phút</strong>. Tuyệt đối không chia sẻ mã này với bất kỳ ai.</div>
+        </div>
+
+        <p>Nếu bạn không thực hiện yêu cầu này, vui lòng bỏ qua email này.</p>
+    </div>
+    <div class="footer">
+        © 2026 TREK TOEIC. All rights reserved.
+    </div>
+</div>
+</body>
+</html>
+

@@ -1,0 +1,53 @@
+package com.phungvanlong.trektoeic.auth.entity;
+
+import com.phungvanlong.trektoeic.account.entity.Account;
+import jakarta.persistence.*;
+import lombok.*;
+
+import java.io.Serializable;
+import java.time.LocalDateTime;
+
+@Entity
+@Table(name = "account_session")
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+public class AccountSession implements Serializable {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "account_id", nullable = false)
+    private Account account;
+
+    @Column(name = "refresh_token_hash", nullable = false, unique = true)
+    private String refreshTokenHash;
+
+    @Column(name = "device_name", length = 100)
+    private String deviceName;
+
+    @Column(name = "browser", length = 50)
+    private String browser;
+
+    @Column(name = "os", length = 50)
+    private String os;
+
+    @Column(name = "ip_address", nullable = false, length = 45)
+    private String ipAddress;
+
+    @Column(name = "last_active_at", nullable = false)
+    @Builder.Default
+    private LocalDateTime lastActiveAt = LocalDateTime.now();
+
+    @Column(name = "expires_at", nullable = false)
+    private LocalDateTime expiresAt;
+
+    @Column(name = "is_revoked", nullable = false)
+    @Builder.Default
+    private boolean isRevoked = false;
+}
+

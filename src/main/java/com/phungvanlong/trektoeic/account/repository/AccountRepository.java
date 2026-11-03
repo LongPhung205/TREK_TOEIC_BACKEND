@@ -1,0 +1,25 @@
+package com.phungvanlong.trektoeic.account.repository;
+
+import com.phungvanlong.trektoeic.account.entity.Account;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
+
+import java.util.Optional;
+
+@Repository
+public interface AccountRepository extends JpaRepository<Account, Long> {
+
+    Optional<Account> findByEmail(String email);
+
+    Optional<Account> findByPhoneNumber(String phoneNumber);
+
+    @Query("SELECT a FROM Account a JOIN FETCH a.role WHERE (a.email = :identifier OR a.phoneNumber = :identifier) AND a.isDeleted = false")
+    Optional<Account> findByIdentifier(@Param("identifier") String identifier);
+
+    boolean existsByEmail(String email);
+
+    boolean existsByPhoneNumber(String phoneNumber);
+}
+
