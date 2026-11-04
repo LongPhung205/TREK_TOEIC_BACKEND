@@ -1,4 +1,4 @@
-package com.phungvanlong.trektoeic.security;
+package com.phungvanlong.trektoeic.security.jwt;
 
 import com.phungvanlong.trektoeic.account.enums.RoleType;
 import io.jsonwebtoken.Claims;

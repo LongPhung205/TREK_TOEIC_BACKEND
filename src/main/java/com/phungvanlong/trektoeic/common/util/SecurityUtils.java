@@ -1,6 +1,6 @@
 package com.phungvanlong.trektoeic.common.util;
 
-import com.phungvanlong.trektoeic.security.UserPrincipal;
+import com.phungvanlong.trektoeic.security.user.UserPrincipal;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 

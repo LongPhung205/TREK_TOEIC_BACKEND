@@ -1,4 +1,4 @@
-package com.phungvanlong.trektoeic.security;
+package com.phungvanlong.trektoeic.security.user;
 
 import com.phungvanlong.trektoeic.account.entity.Account;
 import com.phungvanlong.trektoeic.account.enums.AccountStatus;

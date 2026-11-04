@@ -1,7 +1,8 @@
-package com.phungvanlong.trektoeic.security;
+package com.phungvanlong.trektoeic.security.jwt;
 
 import com.phungvanlong.trektoeic.account.enums.RoleType;
 import com.phungvanlong.trektoeic.auth.service.TokenBlacklistService;
+import com.phungvanlong.trektoeic.security.user.UserPrincipal;
 import io.jsonwebtoken.Claims;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.http.HttpServletRequest;

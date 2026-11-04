@@ -1,4 +1,4 @@
-package com.phungvanlong.trektoeic.security;
+package com.phungvanlong.trektoeic.security.jwt;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.phungvanlong.trektoeic.common.dto.ApiResponse;

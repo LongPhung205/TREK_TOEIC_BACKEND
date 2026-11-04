@@ -1,8 +1,8 @@
-package com.phungvanlong.trektoeic.config;
+package com.phungvanlong.trektoeic.security.config;
 
-import com.phungvanlong.trektoeic.security.JwtAccessDeniedHandler;
-import com.phungvanlong.trektoeic.security.JwtAuthenticationEntryPoint;
-import com.phungvanlong.trektoeic.security.JwtAuthenticationFilter;
+import com.phungvanlong.trektoeic.security.jwt.JwtAccessDeniedHandler;
+import com.phungvanlong.trektoeic.security.jwt.JwtAuthenticationEntryPoint;
+import com.phungvanlong.trektoeic.security.jwt.JwtAuthenticationFilter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

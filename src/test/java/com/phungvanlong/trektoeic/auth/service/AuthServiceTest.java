@@ -19,7 +19,7 @@ import com.phungvanlong.trektoeic.auth.repository.PasswordResetTokenRepository;
 import com.phungvanlong.trektoeic.auth.service.impl.AuthServiceImpl;
 import com.phungvanlong.trektoeic.common.exception.AppException;
 import com.phungvanlong.trektoeic.common.exception.ErrorCode;
-import com.phungvanlong.trektoeic.security.JwtTokenProvider;
+import com.phungvanlong.trektoeic.security.jwt.JwtTokenProvider;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

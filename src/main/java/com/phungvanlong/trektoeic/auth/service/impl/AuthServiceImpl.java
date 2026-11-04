@@ -26,7 +26,7 @@ import com.phungvanlong.trektoeic.auth.service.TokenBlacklistService;
 import com.phungvanlong.trektoeic.common.exception.AppException;
 import com.phungvanlong.trektoeic.common.exception.ErrorCode;
 import com.phungvanlong.trektoeic.common.util.SecurityUtils;
-import com.phungvanlong.trektoeic.security.JwtTokenProvider;
+import com.phungvanlong.trektoeic.security.jwt.JwtTokenProvider;
 import io.jsonwebtoken.Claims;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
