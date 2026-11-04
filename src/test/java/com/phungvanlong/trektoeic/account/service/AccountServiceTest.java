@@ -4,12 +4,23 @@ import com.phungvanlong.trektoeic.account.dto.request.ChangePasswordRequest;
 import com.phungvanlong.trektoeic.account.dto.request.UpdateProfileRequest;
 import com.phungvanlong.trektoeic.account.dto.response.AccountProfileResponse;
 import com.phungvanlong.trektoeic.account.dto.response.StudentProfileResponse;
-import com.phungvanlong.trektoeic.account.entity.*;
+import com.phungvanlong.trektoeic.account.entity.Account;
+import com.phungvanlong.trektoeic.account.entity.AccountAuditLog;
+import com.phungvanlong.trektoeic.account.entity.Role;
+import com.phungvanlong.trektoeic.account.entity.StudentProfile;
+import com.phungvanlong.trektoeic.account.entity.TeacherProfile;
+import com.phungvanlong.trektoeic.account.entity.UserNotificationSetting;
+import com.phungvanlong.trektoeic.account.entity.UserProfile;
 import com.phungvanlong.trektoeic.account.enums.AccountStatus;
 import com.phungvanlong.trektoeic.account.enums.Gender;
 import com.phungvanlong.trektoeic.account.enums.RoleType;
 import com.phungvanlong.trektoeic.account.mapper.AccountMapper;
-import com.phungvanlong.trektoeic.account.repository.*;
+import com.phungvanlong.trektoeic.account.repository.AccountAuditLogRepository;
+import com.phungvanlong.trektoeic.account.repository.AccountRepository;
+import com.phungvanlong.trektoeic.account.repository.StudentProfileRepository;
+import com.phungvanlong.trektoeic.account.repository.TeacherProfileRepository;
+import com.phungvanlong.trektoeic.account.repository.UserNotificationSettingRepository;
+import com.phungvanlong.trektoeic.account.repository.UserProfileRepository;
 import com.phungvanlong.trektoeic.account.service.impl.AccountServiceImpl;
 import com.phungvanlong.trektoeic.auth.repository.AccountSessionRepository;
 import com.phungvanlong.trektoeic.auth.service.EmailService;
@@ -29,10 +40,15 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import java.time.LocalDate;
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class AccountServiceTest {
@@ -208,4 +224,3 @@ class AccountServiceTest {
         verify(userProfileRepository).save(userProfile);
     }
 }
-

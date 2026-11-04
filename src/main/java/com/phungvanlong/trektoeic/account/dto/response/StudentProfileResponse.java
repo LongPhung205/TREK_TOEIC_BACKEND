@@ -1,6 +1,10 @@
 package com.phungvanlong.trektoeic.account.dto.response;
 
-import lombok.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 @Getter
 @Setter
@@ -13,4 +17,3 @@ public class StudentProfileResponse {
     private Integer targetScore;
     private String currentLevel;
 }
-

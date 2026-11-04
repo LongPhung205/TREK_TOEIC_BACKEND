@@ -3,7 +3,10 @@ package com.phungvanlong.trektoeic.account.service;
 import com.phungvanlong.trektoeic.account.dto.request.ChangePasswordRequest;
 import com.phungvanlong.trektoeic.account.dto.request.NotificationSettingRequest;
 import com.phungvanlong.trektoeic.account.dto.request.UpdateProfileRequest;
-import com.phungvanlong.trektoeic.account.dto.response.*;
+import com.phungvanlong.trektoeic.account.dto.response.AccountAuditLogResponse;
+import com.phungvanlong.trektoeic.account.dto.response.AccountProfileResponse;
+import com.phungvanlong.trektoeic.account.dto.response.AccountSessionResponse;
+import com.phungvanlong.trektoeic.account.dto.response.NotificationSettingResponse;
 import com.phungvanlong.trektoeic.account.enums.AuditActionType;
 import com.phungvanlong.trektoeic.common.dto.PageResponse;
 import org.springframework.data.domain.Pageable;
@@ -34,4 +37,3 @@ public interface AccountService {
 
     PageResponse<AccountAuditLogResponse> getAuditLogs(Long accountId, AuditActionType actionType, LocalDate startDate, LocalDate endDate, Pageable pageable);
 }
-

@@ -3,7 +3,11 @@ package com.phungvanlong.trektoeic.account.dto.response;
 import com.phungvanlong.trektoeic.account.enums.AccountStatus;
 import com.phungvanlong.trektoeic.account.enums.Gender;
 import com.phungvanlong.trektoeic.account.enums.RoleType;
-import lombok.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -35,4 +39,3 @@ public class AccountProfileResponse {
     // Chuyên biệt cho vai trò TEACHER
     private TeacherProfileResponse teacherProfile;
 }
-

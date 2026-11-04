@@ -1,10 +1,18 @@
 package com.phungvanlong.trektoeic.auth.controller;
 
-import com.phungvanlong.trektoeic.auth.dto.request.*;
+import com.phungvanlong.trektoeic.auth.dto.request.ForgotPasswordRequest;
+import com.phungvanlong.trektoeic.auth.dto.request.LoginRequest;
+import com.phungvanlong.trektoeic.auth.dto.request.LogoutRequest;
+import com.phungvanlong.trektoeic.auth.dto.request.RefreshTokenRequest;
+import com.phungvanlong.trektoeic.auth.dto.request.RegisterRequest;
+import com.phungvanlong.trektoeic.auth.dto.request.ResendOtpRequest;
+import com.phungvanlong.trektoeic.auth.dto.request.ResetPasswordRequest;
+import com.phungvanlong.trektoeic.auth.dto.request.VerifyOtpRequest;
 import com.phungvanlong.trektoeic.auth.dto.response.AuthResponse;
 import com.phungvanlong.trektoeic.auth.dto.response.RegisterResponse;
 import com.phungvanlong.trektoeic.auth.dto.response.UserInfoResponse;
 import com.phungvanlong.trektoeic.auth.service.AuthService;
+import com.phungvanlong.trektoeic.common.constant.MessageConstants;
 import com.phungvanlong.trektoeic.common.dto.ApiResponse;
 import com.phungvanlong.trektoeic.common.util.SecurityUtils;
 import io.swagger.v3.oas.annotations.Operation;
@@ -15,7 +23,12 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.util.StringUtils;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 @Slf4j
 @RestController
@@ -34,21 +47,21 @@ public class AuthController {
     ) {
         String clientIp = extractClientIp(servletRequest);
         RegisterResponse response = authService.register(request, clientIp);
-        return ResponseEntity.ok(ApiResponse.success("Đăng ký thành công. Vui lòng kiểm tra mã OTP trong email.", response));
+        return ResponseEntity.ok(ApiResponse.success(MessageConstants.Auth.REGISTER_SUCCESS, response));
     }
 
     @PostMapping("/verify-otp")
     @Operation(summary = "Xác thực mã OTP (XT02)", description = "Xác thực OTP từ email và chính thức tạo tài khoản trong hệ thống")
     public ResponseEntity<ApiResponse<Void>> verifyOtp(@Valid @RequestBody VerifyOtpRequest request) {
         authService.verifyOtp(request);
-        return ResponseEntity.ok(ApiResponse.success("Xác thực tài khoản thành công. Bây giờ bạn có thể đăng nhập.", null));
+        return ResponseEntity.ok(ApiResponse.success(MessageConstants.Auth.VERIFY_OTP_SUCCESS, null));
     }
 
     @PostMapping("/resend-otp")
     @Operation(summary = "Gửi lại mã OTP (XT02)", description = "Gửi lại mã OTP qua email (giới hạn cooldown tối thiểu 60 giây)")
     public ResponseEntity<ApiResponse<Void>> resendOtp(@Valid @RequestBody ResendOtpRequest request) {
         authService.resendOtp(request);
-        return ResponseEntity.ok(ApiResponse.success("Mã OTP mới đã được gửi về email.", null));
+        return ResponseEntity.ok(ApiResponse.success(MessageConstants.Auth.RESEND_OTP_SUCCESS, null));
     }
 
     @PostMapping("/login")
@@ -60,7 +73,7 @@ public class AuthController {
         String clientIp = extractClientIp(servletRequest);
         String userAgent = servletRequest.getHeader("User-Agent");
         AuthResponse response = authService.login(request, clientIp, userAgent);
-        return ResponseEntity.ok(ApiResponse.success("Đăng nhập thành công", response));
+        return ResponseEntity.ok(ApiResponse.success(MessageConstants.Auth.LOGIN_SUCCESS, response));
     }
 
     @PostMapping("/refresh-token")
@@ -72,7 +85,7 @@ public class AuthController {
         String clientIp = extractClientIp(servletRequest);
         String userAgent = servletRequest.getHeader("User-Agent");
         AuthResponse response = authService.refreshToken(request, clientIp, userAgent);
-        return ResponseEntity.ok(ApiResponse.success("Cấp lại token thành công", response));
+        return ResponseEntity.ok(ApiResponse.success(MessageConstants.Auth.REFRESH_TOKEN_SUCCESS, response));
     }
 
     @PostMapping("/logout")
@@ -88,21 +101,21 @@ public class AuthController {
         String refreshToken = (request != null) ? request.getRefreshToken() : null;
 
         authService.logout(accessToken, refreshToken);
-        return ResponseEntity.ok(ApiResponse.success("Đăng xuất thành công", null));
+        return ResponseEntity.ok(ApiResponse.success(MessageConstants.Auth.LOGOUT_SUCCESS, null));
     }
 
     @PostMapping("/forgot-password")
     @Operation(summary = "Quên mật khẩu (XT05)", description = "Tạo token khôi phục 15 phút và gửi liên kết đặt lại mật khẩu qua email")
     public ResponseEntity<ApiResponse<Void>> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
         authService.forgotPassword(request);
-        return ResponseEntity.ok(ApiResponse.success("Hướng dẫn đặt lại mật khẩu đã được gửi đến email của bạn.", null));
+        return ResponseEntity.ok(ApiResponse.success(MessageConstants.Auth.FORGOT_PASSWORD_SUCCESS, null));
     }
 
     @PostMapping("/reset-password")
     @Operation(summary = "Đặt lại mật khẩu mới (XT06)", description = "Xác thực token và cập nhật mật khẩu mới cho tài khoản")
     public ResponseEntity<ApiResponse<Void>> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
         authService.resetPassword(request);
-        return ResponseEntity.ok(ApiResponse.success("Đặt lại mật khẩu thành công. Vui lòng đăng nhập bằng mật khẩu mới.", null));
+        return ResponseEntity.ok(ApiResponse.success(MessageConstants.Auth.RESET_PASSWORD_SUCCESS, null));
     }
 
     @GetMapping("/me")
@@ -121,4 +134,3 @@ public class AuthController {
         return request.getRemoteAddr();
     }
 }
-

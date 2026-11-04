@@ -1,7 +1,18 @@
 package com.phungvanlong.trektoeic.account.mapper;
 
-import com.phungvanlong.trektoeic.account.dto.response.*;
-import com.phungvanlong.trektoeic.account.entity.*;
+import com.phungvanlong.trektoeic.account.dto.response.AccountAuditLogResponse;
+import com.phungvanlong.trektoeic.account.dto.response.AccountProfileResponse;
+import com.phungvanlong.trektoeic.account.dto.response.AccountSessionResponse;
+import com.phungvanlong.trektoeic.account.dto.response.AdminAccountItemResponse;
+import com.phungvanlong.trektoeic.account.dto.response.NotificationSettingResponse;
+import com.phungvanlong.trektoeic.account.dto.response.StudentProfileResponse;
+import com.phungvanlong.trektoeic.account.dto.response.TeacherProfileResponse;
+import com.phungvanlong.trektoeic.account.entity.Account;
+import com.phungvanlong.trektoeic.account.entity.AccountAuditLog;
+import com.phungvanlong.trektoeic.account.entity.StudentProfile;
+import com.phungvanlong.trektoeic.account.entity.TeacherProfile;
+import com.phungvanlong.trektoeic.account.entity.UserNotificationSetting;
+import com.phungvanlong.trektoeic.account.entity.UserProfile;
 import com.phungvanlong.trektoeic.auth.entity.AccountSession;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
@@ -54,4 +65,3 @@ public interface AccountMapper {
     @Mapping(target = "updatedAt", source = "account.updatedAt")
     AdminAccountItemResponse toAdminAccountItemResponse(Account account, UserProfile userProfile);
 }
-

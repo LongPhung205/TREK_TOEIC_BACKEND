@@ -1,6 +1,10 @@
 package com.phungvanlong.trektoeic.common.dto;
 
-import lombok.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 import java.util.List;
 
@@ -18,4 +22,3 @@ public class PageResponse<T> {
     private int totalPages;
     private boolean isLast;
 }
-

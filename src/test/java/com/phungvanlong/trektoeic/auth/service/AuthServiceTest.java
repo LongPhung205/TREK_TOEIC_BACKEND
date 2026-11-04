@@ -8,7 +8,13 @@ import com.phungvanlong.trektoeic.account.repository.AccountRepository;
 import com.phungvanlong.trektoeic.account.repository.RoleRepository;
 import com.phungvanlong.trektoeic.account.repository.StudentProfileRepository;
 import com.phungvanlong.trektoeic.account.repository.UserProfileRepository;
-import com.phungvanlong.trektoeic.auth.dto.request.*;
+import com.phungvanlong.trektoeic.auth.dto.request.ForgotPasswordRequest;
+import com.phungvanlong.trektoeic.auth.dto.request.LoginRequest;
+import com.phungvanlong.trektoeic.auth.dto.request.RefreshTokenRequest;
+import com.phungvanlong.trektoeic.auth.dto.request.RegisterRequest;
+import com.phungvanlong.trektoeic.auth.dto.request.RegisterTempData;
+import com.phungvanlong.trektoeic.auth.dto.request.ResetPasswordRequest;
+import com.phungvanlong.trektoeic.auth.dto.request.VerifyOtpRequest;
 import com.phungvanlong.trektoeic.auth.dto.response.AuthResponse;
 import com.phungvanlong.trektoeic.auth.dto.response.RegisterResponse;
 import com.phungvanlong.trektoeic.auth.dto.response.UserInfoResponse;
@@ -31,9 +37,16 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import java.time.LocalDateTime;
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class AuthServiceTest {

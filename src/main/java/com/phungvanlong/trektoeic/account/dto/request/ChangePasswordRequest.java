@@ -3,7 +3,11 @@ package com.phungvanlong.trektoeic.account.dto.request;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
-import lombok.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 @Getter
 @Setter
@@ -26,4 +30,3 @@ public class ChangePasswordRequest {
     @NotBlank(message = "Xác nhận mật khẩu mới không được để trống")
     private String confirmPassword;
 }
-
