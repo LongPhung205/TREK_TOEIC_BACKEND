@@ -8,7 +8,7 @@ import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 
 import java.security.SecureRandom;
-import java.util.concurrent.TimeUnit;
+import java.time.Duration;
 
 @Slf4j
 @Service
@@ -34,8 +34,8 @@ public class OtpServiceImpl implements OtpService {
         String otpKey = OTP_PREFIX + email;
         String cooldownKey = COOLDOWN_PREFIX + email;
 
-        redisTemplate.opsForValue().set(otpKey, otp, OTP_TTL_SECONDS, TimeUnit.SECONDS);
-        redisTemplate.opsForValue().set(cooldownKey, "ACTIVE", COOLDOWN_TTL_SECONDS, TimeUnit.SECONDS);
+        redisTemplate.opsForValue().set(otpKey, otp, Duration.ofSeconds(OTP_TTL_SECONDS));
+        redisTemplate.opsForValue().set(cooldownKey, "ACTIVE", Duration.ofSeconds(COOLDOWN_TTL_SECONDS));
 
         log.info("Generated OTP for email {} with TTL {}s", email, OTP_TTL_SECONDS);
         return otp;
@@ -72,7 +72,7 @@ public class OtpServiceImpl implements OtpService {
         String dataKey = REGISTER_DATA_PREFIX + email;
         try {
             String json = objectMapper.writeValueAsString(data);
-            redisTemplate.opsForValue().set(dataKey, json, ttlSeconds, TimeUnit.SECONDS);
+            redisTemplate.opsForValue().set(dataKey, json, Duration.ofSeconds(ttlSeconds));
             log.info("Saved temporary registration data for email {}", email);
         } catch (Exception ex) {
             log.error("Failed to serialize registration data for email {}: {}", email, ex.getMessage());

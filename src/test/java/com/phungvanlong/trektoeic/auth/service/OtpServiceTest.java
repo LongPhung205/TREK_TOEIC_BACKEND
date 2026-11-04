@@ -10,7 +10,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 
-import java.util.concurrent.TimeUnit;
+import java.time.Duration;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -44,8 +44,8 @@ class OtpServiceTest {
         assertEquals(6, otp.length());
         assertTrue(otp.matches("^\\d{6}$"));
 
-        verify(valueOperations).set(eq("otp:register:student@example.com"), eq(otp), eq(300L), eq(TimeUnit.SECONDS));
-        verify(valueOperations).set(eq("otp_cooldown:student@example.com"), eq("ACTIVE"), eq(60L), eq(TimeUnit.SECONDS));
+        verify(valueOperations).set(eq("otp:register:student@example.com"), eq(otp), eq(Duration.ofSeconds(300L)));
+        verify(valueOperations).set(eq("otp_cooldown:student@example.com"), eq("ACTIVE"), eq(Duration.ofSeconds(60L)));
     }
 
     @Test

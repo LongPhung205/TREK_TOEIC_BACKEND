@@ -9,7 +9,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 
-import java.util.concurrent.TimeUnit;
+import java.time.Duration;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -36,7 +36,7 @@ class TokenBlacklistServiceTest {
 
         tokenBlacklistService.blacklistAccessToken("token123", 5000L);
 
-        verify(valueOperations).set("jwt:blacklist:token123", "revoked", 5000L, TimeUnit.MILLISECONDS);
+        verify(valueOperations).set("jwt:blacklist:token123", "revoked", Duration.ofMillis(5000L));
     }
 
     @Test
@@ -63,7 +63,7 @@ class TokenBlacklistServiceTest {
         when(valueOperations.get("jwt:refresh:refresh123")).thenReturn("user@example.com");
 
         tokenBlacklistService.saveRefreshToken("user@example.com", "refresh123", 604800000L);
-        verify(valueOperations).set("jwt:refresh:refresh123", "user@example.com", 604800000L, TimeUnit.MILLISECONDS);
+        verify(valueOperations).set("jwt:refresh:refresh123", "user@example.com", Duration.ofMillis(604800000L));
 
         String email = tokenBlacklistService.getRefreshTokenEmail("refresh123");
         assertEquals("user@example.com", email);

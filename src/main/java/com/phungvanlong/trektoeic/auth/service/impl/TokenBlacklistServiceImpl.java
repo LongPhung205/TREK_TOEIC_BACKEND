@@ -6,7 +6,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 
-import java.util.concurrent.TimeUnit;
+import java.time.Duration;
 
 @Slf4j
 @Service
@@ -25,7 +25,7 @@ public class TokenBlacklistServiceImpl implements TokenBlacklistService {
         }
         try {
             String key = BLACKLIST_PREFIX + accessToken;
-            redisTemplate.opsForValue().set(key, "revoked", remainingTtlMs, TimeUnit.MILLISECONDS);
+            redisTemplate.opsForValue().set(key, "revoked", Duration.ofMillis(remainingTtlMs));
             log.info("Blacklisted access token with TTL {} ms", remainingTtlMs);
         } catch (Exception ex) {
             log.error("Failed to blacklist access token in Redis: {}", ex.getMessage());
@@ -47,7 +47,7 @@ public class TokenBlacklistServiceImpl implements TokenBlacklistService {
     public void saveRefreshToken(String email, String refreshToken, long ttlMs) {
         try {
             String key = REFRESH_PREFIX + refreshToken;
-            redisTemplate.opsForValue().set(key, email, ttlMs, TimeUnit.MILLISECONDS);
+            redisTemplate.opsForValue().set(key, email, Duration.ofMillis(ttlMs));
             log.info("Saved refresh token in Redis for email {}", email);
         } catch (Exception ex) {
             log.error("Failed to save refresh token in Redis: {}", ex.getMessage());
