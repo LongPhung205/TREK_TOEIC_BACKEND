@@ -233,6 +233,28 @@ class AuthServiceTest {
     }
 
     @Test
+    void forgotPassword_WhenValidEmail_ShouldInvalidateOldTokensAndSendEmail() {
+        com.phungvanlong.trektoeic.auth.dto.request.ForgotPasswordRequest request = 
+                com.phungvanlong.trektoeic.auth.dto.request.ForgotPasswordRequest.builder()
+                .email("student@test.com")
+                .build();
+
+        Account account = Account.builder()
+                .id(1L)
+                .email("student@test.com")
+                .build();
+
+        when(accountRepository.findByEmail("student@test.com")).thenReturn(Optional.of(account));
+        when(userProfileRepository.findById(1L)).thenReturn(Optional.empty());
+
+        authService.forgotPassword(request);
+
+        verify(passwordResetTokenRepository).invalidateActiveTokensByAccount(account);
+        verify(passwordResetTokenRepository).save(any(PasswordResetToken.class));
+        verify(emailService).sendResetPasswordEmail(eq("student@test.com"), eq("Học viên"), anyString());
+    }
+
+    @Test
     void resetPassword_WhenValidToken_ShouldUpdatePassword() {
         ResetPasswordRequest request = ResetPasswordRequest.builder()
                 .token("valid-uuid-token")

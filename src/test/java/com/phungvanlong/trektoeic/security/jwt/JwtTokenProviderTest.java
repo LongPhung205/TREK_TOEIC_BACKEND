@@ -15,7 +15,8 @@ class JwtTokenProviderTest {
     @BeforeEach
     void setUp() {
         tokenProvider = new JwtTokenProvider();
-        ReflectionTestUtils.setField(tokenProvider, "jwtSecret", "mySuperSecretKeyForJwtTestingMustBeAtLeast32BytesLong!");
+        ReflectionTestUtils.setField(tokenProvider, "jwtSecret",
+                "mySuperSecretKeyForJwtTestingMustBeAtLeast32BytesLong!");
         ReflectionTestUtils.setField(tokenProvider, "accessTokenExpirationInMs", 900000L);
         ReflectionTestUtils.setField(tokenProvider, "refreshTokenExpirationInMs", 604800000L);
         ReflectionTestUtils.setField(tokenProvider, "rememberMeRefreshTokenExpirationInMs", 2592000000L);
@@ -52,4 +53,3 @@ class JwtTokenProviderTest {
         assertNotNull(claims.getId()); // UUID jti
     }
 }
-

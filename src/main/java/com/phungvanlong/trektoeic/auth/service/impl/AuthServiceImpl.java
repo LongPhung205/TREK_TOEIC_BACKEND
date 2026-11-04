@@ -372,6 +372,9 @@ public class AuthServiceImpl implements AuthService {
         Account account = accountRepository.findByEmail(email)
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND, "Không tìm thấy tài khoản với email đã cung cấp"));
 
+        // Vô hiệu hóa mọi token đặt lại mật khẩu cũ chưa sử dụng của tài khoản
+        passwordResetTokenRepository.invalidateActiveTokensByAccount(account);
+
         String token = UUID.randomUUID().toString();
         LocalDateTime expiresAt = LocalDateTime.now().plusMinutes(15);
 

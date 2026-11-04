@@ -22,7 +22,8 @@ import java.io.IOException;
 
 /**
  * Filter intercepting incoming HTTP requests to validate JWT token.
- * Executes 4 mandatory steps strictly in order according to jwt-spring-angular skill:
+ * Executes 4 mandatory steps strictly in order according to jwt-spring-angular
+ * skill:
  * 1. Check Redis Blacklist (O(1))
  * 2. Parse & verify JWT signature
  * 3. Validate tokenType == "ACCESS" (reject Refresh Tokens used as auth tokens)
@@ -40,8 +41,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     protected void doFilterInternal(
             @NonNull HttpServletRequest request,
             @NonNull HttpServletResponse response,
-            @NonNull FilterChain filterChain
-    ) throws ServletException, IOException {
+            @NonNull FilterChain filterChain) throws ServletException, IOException {
 
         String jwt = getJwtFromRequest(request);
 
@@ -77,8 +77,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                         RoleType role = RoleType.valueOf(roleStr);
                         UserPrincipal principal = UserPrincipal.create(userId, email, role);
 
-                        UsernamePasswordAuthenticationToken authentication =
-                                new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities());
+                        UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
+                                principal, null, principal.getAuthorities());
                         authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
 
                         SecurityContextHolder.getContext().setAuthentication(authentication);
@@ -100,4 +100,3 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         return null;
     }
 }
-
