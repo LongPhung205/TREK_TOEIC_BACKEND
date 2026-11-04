@@ -19,6 +19,10 @@ public class LoginRequest {
     private String password;
 
     @Builder.Default
-    private boolean rememberMe = false;
+    private Boolean rememberMe = false;
+
+    public boolean isRememberMe() {
+        return Boolean.TRUE.equals(rememberMe);
+    }
 }
 
