@@ -127,14 +127,14 @@ public class AuthServiceImpl implements AuthService {
             throw new AppException(ErrorCode.EMAIL_EXISTED);
         }
 
-        Role studentRole = roleRepository.findByRoleCode(RoleType.STUDENT)
-                .orElseThrow(() -> new AppException(ErrorCode.UNCATEGORIZED_EXCEPTION, "Không tìm thấy vai trò STUDENT trong hệ thống"));
+        Role userRole = roleRepository.findByRoleCode(RoleType.USER)
+                .orElseThrow(() -> new AppException(ErrorCode.UNCATEGORIZED_EXCEPTION, "Không tìm thấy vai trò USER trong hệ thống"));
 
         Account account = Account.builder()
                 .email(tempData.getEmail())
                 .phoneNumber(tempData.getPhoneNumber())
                 .passwordHash(tempData.getPasswordHash())
-                .role(studentRole)
+                .role(userRole)
                 .statusAccount(AccountStatus.ACTIVE)
                 .registrationIp(tempData.getRegistrationIp())
                 .failedAttempts(0)
@@ -148,11 +148,13 @@ public class AuthServiceImpl implements AuthService {
                 .build();
         userProfileRepository.save(userProfile);
 
-        StudentProfile studentProfile = StudentProfile.builder()
-                .account(savedAccount)
-                .targetScore(tempData.getTargetScore())
-                .build();
-        studentProfileRepository.save(studentProfile);
+        if (tempData.getTargetScore() != null) {
+            StudentProfile studentProfile = StudentProfile.builder()
+                    .account(savedAccount)
+                    .targetScore(tempData.getTargetScore())
+                    .build();
+            studentProfileRepository.save(studentProfile);
+        }
 
         otpService.deleteRegistrationData(email);
         log.info("Successfully activated and created account id={} for email={}", savedAccount.getId(), email);

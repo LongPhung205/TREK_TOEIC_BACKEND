@@ -67,12 +67,18 @@ class AuthServiceTest {
     @InjectMocks
     private AuthServiceImpl authService;
 
+    private Role userRole;
     private Role studentRole;
 
     @BeforeEach
     void setUp() {
-        studentRole = Role.builder()
+        userRole = Role.builder()
                 .id(1)
+                .roleCode(RoleType.USER)
+                .roleName("Người dùng")
+                .build();
+        studentRole = Role.builder()
+                .id(2)
                 .roleCode(RoleType.STUDENT)
                 .roleName("Học viên")
                 .build();
@@ -146,7 +152,7 @@ class AuthServiceTest {
         when(otpService.verifyOtp("student@test.com", "123456")).thenReturn(true);
         when(otpService.getRegistrationData("student@test.com", RegisterTempData.class)).thenReturn(tempData);
         when(accountRepository.existsByEmail("student@test.com")).thenReturn(false);
-        when(roleRepository.findByRoleCode(RoleType.STUDENT)).thenReturn(Optional.of(studentRole));
+        when(roleRepository.findByRoleCode(RoleType.USER)).thenReturn(Optional.of(userRole));
 
         Account savedAccount = Account.builder()
                 .id(100L)
