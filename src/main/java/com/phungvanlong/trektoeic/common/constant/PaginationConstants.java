@@ -23,3 +23,4 @@ public final class PaginationConstants {
     public static final String DEFAULT_SORT_BY = "createdAt";
     public static final String DEFAULT_SORT_DIRECTION = "DESC";
 }
+
