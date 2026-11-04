@@ -63,8 +63,7 @@ public class AccountController {
     @Operation(summary = "Cập nhật hồ sơ cá nhân (TK01)", description = "Cập nhật họ tên, SĐT, giới tính, ngày sinh, địa chỉ, bio và mục tiêu học tập")
     public ResponseEntity<ApiResponse<AccountProfileResponse>> updateProfile(
             @Valid @RequestBody UpdateProfileRequest request,
-            HttpServletRequest servletRequest
-    ) {
+            HttpServletRequest servletRequest) {
         Long accountId = SecurityUtils.getCurrentUserId();
         String clientIp = IpUtils.getClientIp(servletRequest);
         String userAgent = IpUtils.getUserAgent(servletRequest);
@@ -77,8 +76,7 @@ public class AccountController {
     @Operation(summary = "Tải lên ảnh đại diện mới (TK01)", description = "Tải ảnh JPG/PNG/WEBP tối đa 5MB lên MinIO Object Storage")
     public ResponseEntity<ApiResponse<String>> uploadAvatar(
             @RequestParam("file") MultipartFile file,
-            HttpServletRequest servletRequest
-    ) {
+            HttpServletRequest servletRequest) {
         Long accountId = SecurityUtils.getCurrentUserId();
         String clientIp = IpUtils.getClientIp(servletRequest);
         String userAgent = IpUtils.getUserAgent(servletRequest);
@@ -91,8 +89,7 @@ public class AccountController {
     @Operation(summary = "Đổi mật khẩu tài khoản (TK02)", description = "Kiểm tra mật khẩu cũ, băm BCrypt mật khẩu mới, gửi email cảnh báo bảo mật")
     public ResponseEntity<ApiResponse<Void>> changePassword(
             @Valid @RequestBody ChangePasswordRequest request,
-            HttpServletRequest servletRequest
-    ) {
+            HttpServletRequest servletRequest) {
         Long accountId = SecurityUtils.getCurrentUserId();
         String clientIp = IpUtils.getClientIp(servletRequest);
         String userAgent = IpUtils.getUserAgent(servletRequest);
@@ -104,8 +101,7 @@ public class AccountController {
     @GetMapping("/sessions")
     @Operation(summary = "Danh sách phiên thiết bị đang hoạt động (TK02)", description = "Lấy danh sách các thiết bị và phiên đăng nhập của tài khoản")
     public ResponseEntity<ApiResponse<List<AccountSessionResponse>>> getActiveSessions(
-            @RequestHeader(value = "X-Refresh-Token", required = false) String refreshToken
-    ) {
+            @RequestHeader(value = "X-Refresh-Token", required = false) String refreshToken) {
         Long accountId = SecurityUtils.getCurrentUserId();
         List<AccountSessionResponse> sessions = accountService.getActiveSessions(accountId, refreshToken);
         return ResponseEntity.ok(ApiResponse.success(sessions));
@@ -115,8 +111,7 @@ public class AccountController {
     @Operation(summary = "Đăng xuất khỏi thiết bị chỉ định (TK02)", description = "Thu hồi phiên làm việc trên thiết bị cụ thể")
     public ResponseEntity<ApiResponse<Void>> revokeSession(
             @PathVariable Long sessionId,
-            HttpServletRequest servletRequest
-    ) {
+            HttpServletRequest servletRequest) {
         Long accountId = SecurityUtils.getCurrentUserId();
         String clientIp = IpUtils.getClientIp(servletRequest);
         String userAgent = IpUtils.getUserAgent(servletRequest);
@@ -129,8 +124,7 @@ public class AccountController {
     @Operation(summary = "Đăng xuất khỏi tất cả thiết bị khác (TK02)", description = "Thu hồi toàn bộ phiên đăng nhập ngoại trừ phiên hiện tại")
     public ResponseEntity<ApiResponse<Void>> revokeOtherSessions(
             @RequestHeader(value = "X-Refresh-Token", required = false) String refreshToken,
-            HttpServletRequest servletRequest
-    ) {
+            HttpServletRequest servletRequest) {
         Long accountId = SecurityUtils.getCurrentUserId();
         String clientIp = IpUtils.getClientIp(servletRequest);
         String userAgent = IpUtils.getUserAgent(servletRequest);
@@ -151,13 +145,13 @@ public class AccountController {
     @Operation(summary = "Cập nhật cấu hình nhận thông báo (TK03)", description = "Bật/tắt các kênh nhận thông báo lịch học, điểm thi, ưu đãi")
     public ResponseEntity<ApiResponse<NotificationSettingResponse>> updateNotificationSettings(
             @Valid @RequestBody NotificationSettingRequest request,
-            HttpServletRequest servletRequest
-    ) {
+            HttpServletRequest servletRequest) {
         Long accountId = SecurityUtils.getCurrentUserId();
         String clientIp = IpUtils.getClientIp(servletRequest);
         String userAgent = IpUtils.getUserAgent(servletRequest);
 
-        NotificationSettingResponse response = accountService.updateNotificationSettings(accountId, request, clientIp, userAgent);
+        NotificationSettingResponse response = accountService.updateNotificationSettings(accountId, request, clientIp,
+                userAgent);
         return ResponseEntity.ok(ApiResponse.success(MessageConstants.Account.UPDATE_NOTIFICATION_SUCCESS, response));
     }
 
@@ -168,11 +162,12 @@ public class AccountController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
             @RequestParam(defaultValue = PaginationConstants.DEFAULT_PAGE_NUMBER) int page,
-            @RequestParam(defaultValue = PaginationConstants.DEFAULT_PAGE_SIZE) int size
-    ) {
+            @RequestParam(defaultValue = PaginationConstants.DEFAULT_PAGE_SIZE) int size) {
         Long accountId = SecurityUtils.getCurrentUserId();
-        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, PaginationConstants.DEFAULT_SORT_BY));
-        PageResponse<AccountAuditLogResponse> response = accountService.getAuditLogs(accountId, actionType, startDate, endDate, pageable);
+        Pageable pageable = PageRequest.of(page, size,
+                Sort.by(Sort.Direction.DESC, PaginationConstants.DEFAULT_SORT_BY));
+        PageResponse<AccountAuditLogResponse> response = accountService.getAuditLogs(accountId, actionType, startDate,
+                endDate, pageable);
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 }
