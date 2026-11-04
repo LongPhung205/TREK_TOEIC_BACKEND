@@ -87,5 +87,37 @@ public class EmailServiceImpl implements EmailService {
             log.error("Failed to send reset password email to {}: {}", toEmail, ex.getMessage());
         }
     }
+
+    @Async
+    @Override
+    public void sendPasswordChangedAlertEmail(String toEmail, String fullName, String changeTime, String ipAddress, String device) {
+        log.info("Sending password changed alert email to {}", toEmail);
+        try {
+            Context context = new Context();
+            context.setVariable("fullName", fullName);
+            context.setVariable("changeTime", changeTime);
+            context.setVariable("ipAddress", ipAddress);
+            context.setVariable("device", device);
+
+            String htmlContent = templateEngine.process("email/email-password-changed-alert", context);
+
+            MimeMessage message = mailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(
+                    message,
+                    MimeMessageHelper.MULTIPART_MODE_MIXED_RELATED,
+                    StandardCharsets.UTF_8.name()
+            );
+
+            helper.setFrom(fromEmail, fromName);
+            helper.setTo(toEmail);
+            helper.setSubject("[TREK TOEIC] Cảnh báo bảo mật: Mật khẩu của bạn vừa được thay đổi");
+            helper.setText(htmlContent, true);
+
+            mailSender.send(message);
+            log.info("Successfully sent password changed alert email to {}", toEmail);
+        } catch (Exception ex) {
+            log.error("Failed to send password changed alert email to {}: {}", toEmail, ex.getMessage());
+        }
+    }
 }
 

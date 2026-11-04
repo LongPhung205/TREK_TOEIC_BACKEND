@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import lombok.*;
 
 import java.io.Serializable;
+import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "student_profile")
@@ -31,5 +32,8 @@ public class StudentProfile implements Serializable {
 
     @Column(name = "current_level", length = 50)
     private String currentLevel;
+
+    @Column(name = "updated_at")
+    private LocalDateTime updatedAt;
 }
 

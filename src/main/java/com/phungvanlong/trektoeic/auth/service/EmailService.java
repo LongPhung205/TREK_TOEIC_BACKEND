@@ -22,5 +22,16 @@ public interface EmailService {
      * @param resetLink Full reset URL
      */
     void sendResetPasswordEmail(String toEmail, String fullName, String resetLink);
+
+    /**
+     * Send security warning email after password change.
+     *
+     * @param toEmail Recipient email address
+     * @param fullName User full name
+     * @param changeTime Formatted time of change
+     * @param ipAddress IP address of client
+     * @param device Device/browser info
+     */
+    void sendPasswordChangedAlertEmail(String toEmail, String fullName, String changeTime, String ipAddress, String device);
 }
 

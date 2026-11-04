@@ -39,6 +39,9 @@ public class AccountSession implements Serializable {
     @Column(name = "ip_address", nullable = false, length = 45)
     private String ipAddress;
 
+    @Column(name = "location", length = 100)
+    private String location;
+
     @Column(name = "last_active_at", nullable = false)
     @Builder.Default
     private LocalDateTime lastActiveAt = LocalDateTime.now();
