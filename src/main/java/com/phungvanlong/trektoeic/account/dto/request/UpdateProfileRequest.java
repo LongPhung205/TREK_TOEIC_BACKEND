@@ -1,0 +1,51 @@
+package com.phungvanlong.trektoeic.account.dto.request;
+
+import com.phungvanlong.trektoeic.account.enums.Gender;
+import jakarta.validation.constraints.*;
+import lombok.*;
+
+import java.time.LocalDate;
+
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+public class UpdateProfileRequest {
+
+    @NotBlank(message = "Họ và tên không được để trống")
+    @Size(max = 100, message = "Họ và tên tối đa 100 ký tự")
+    @Pattern(regexp = "^[\\p{L}\\s]+$", message = "Họ và tên chỉ được chứa chữ cái và khoảng trắng")
+    private String fullName;
+
+    @NotBlank(message = "Số điện thoại không được để trống")
+    @Pattern(regexp = "^0\\d{9}$", message = "Số điện thoại phải gồm đúng 10 chữ số và bắt đầu bằng số 0")
+    private String phoneNumber;
+
+    private Gender gender;
+
+    @PastOrPresent(message = "Ngày sinh không hợp lệ (không được lớn hơn ngày hiện tại)")
+    private LocalDate dateOfBirth;
+
+    @Size(max = 255, message = "Địa chỉ liên hệ tối đa 255 ký tự")
+    private String address;
+
+    @Size(max = 500, message = "Tiểu sử giới thiệu tối đa 500 ký tự")
+    private String bio;
+
+    // Trường thông tin chuyên biệt cho STUDENT
+    @Min(value = 10, message = "Mục tiêu điểm TOEIC tối thiểu là 10")
+    @Max(value = 990, message = "Mục tiêu điểm TOEIC tối đa là 990")
+    private Integer targetScore;
+
+    // Trường thông tin chuyên biệt cho TEACHER
+    @Size(max = 150, message = "Chuyên môn giảng dạy tối đa 150 ký tự")
+    private String specialization;
+
+    @Min(value = 0, message = "Số năm kinh nghiệm không được âm")
+    @Max(value = 60, message = "Số năm kinh nghiệm không hợp lệ")
+    private Integer experienceYears;
+
+    private String certificateDetails;
+}
+

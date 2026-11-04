@@ -1,0 +1,107 @@
+package com.phungvanlong.trektoeic.account.controller;
+
+import com.phungvanlong.trektoeic.account.dto.request.AdminUpdateRoleRequest;
+import com.phungvanlong.trektoeic.account.dto.request.AdminUpdateStatusRequest;
+import com.phungvanlong.trektoeic.account.dto.response.AccountAuditLogResponse;
+import com.phungvanlong.trektoeic.account.dto.response.AccountProfileResponse;
+import com.phungvanlong.trektoeic.account.dto.response.AdminAccountItemResponse;
+import com.phungvanlong.trektoeic.account.enums.AccountStatus;
+import com.phungvanlong.trektoeic.account.enums.AuditActionType;
+import com.phungvanlong.trektoeic.account.enums.RoleType;
+import com.phungvanlong.trektoeic.account.service.AdminAccountService;
+import com.phungvanlong.trektoeic.common.dto.ApiResponse;
+import com.phungvanlong.trektoeic.common.dto.PageResponse;
+import com.phungvanlong.trektoeic.common.util.IpUtils;
+import com.phungvanlong.trektoeic.common.util.SecurityUtils;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+
+import java.time.LocalDate;
+
+@Slf4j
+@RestController
+@RequestMapping("/admin/accounts")
+@RequiredArgsConstructor
+@PreAuthorize("hasRole('ADMIN')")
+@Tag(name = "Admin Account Management", description = "Các API Quản trị tài khoản toàn hệ thống (Dành riêng cho ADMIN)")
+public class AdminAccountController {
+
+    private final AdminAccountService adminAccountService;
+
+    @GetMapping
+    @Operation(summary = "Danh sách tài khoản hệ thống (TK05)", description = "Tìm kiếm theo họ tên/email/sđt, lọc theo vai trò và trạng thái hoạt động")
+    public ResponseEntity<ApiResponse<PageResponse<AdminAccountItemResponse>>> getAccounts(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) RoleType role,
+            @RequestParam(required = false) AccountStatus status,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "15") int size
+    ) {
+        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
+        PageResponse<AdminAccountItemResponse> response = adminAccountService.getAccounts(keyword, role, status, pageable);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @GetMapping("/{accountId}")
+    @Operation(summary = "Xem chi tiết tài khoản (TK05)", description = "Xem toàn bộ hồ sơ, vai trò, lịch sử đăng nhập của một tài khoản cụ thể")
+    public ResponseEntity<ApiResponse<AccountProfileResponse>> getAccountDetail(@PathVariable Long accountId) {
+        AccountProfileResponse response = adminAccountService.getAccountDetail(accountId);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @PatchMapping("/{accountId}/status")
+    @Operation(summary = "Cập nhật trạng thái tài khoản (TK05)", description = "Khóa (BANNED) hoặc Kích hoạt mở khóa (ACTIVE) tài khoản")
+    public ResponseEntity<ApiResponse<Void>> updateAccountStatus(
+            @PathVariable Long accountId,
+            @Valid @RequestBody AdminUpdateStatusRequest request,
+            HttpServletRequest servletRequest
+    ) {
+        Long adminId = SecurityUtils.getCurrentUserId();
+        String clientIp = IpUtils.getClientIp(servletRequest);
+        String userAgent = IpUtils.getUserAgent(servletRequest);
+
+        adminAccountService.updateAccountStatus(accountId, request, adminId, clientIp, userAgent);
+        return ResponseEntity.ok(ApiResponse.success("Cập nhật trạng thái tài khoản thành công", null));
+    }
+
+    @PatchMapping("/{accountId}/role")
+    @Operation(summary = "Phân bổ / Thay đổi vai trò tài khoản (TK05)", description = "Chuyển đổi quyền hạn giữa USER, STUDENT, TEACHER và ADMIN")
+    public ResponseEntity<ApiResponse<Void>> updateAccountRole(
+            @PathVariable Long accountId,
+            @Valid @RequestBody AdminUpdateRoleRequest request,
+            HttpServletRequest servletRequest
+    ) {
+        Long adminId = SecurityUtils.getCurrentUserId();
+        String clientIp = IpUtils.getClientIp(servletRequest);
+        String userAgent = IpUtils.getUserAgent(servletRequest);
+
+        adminAccountService.updateAccountRole(accountId, request, adminId, clientIp, userAgent);
+        return ResponseEntity.ok(ApiResponse.success("Cập nhật vai trò tài khoản thành công", null));
+    }
+
+    @GetMapping("/audit-logs")
+    @Operation(summary = "Tra cứu nhật ký an ninh toàn hệ thống (TK05)", description = "Xem và kiểm toán toàn bộ nhật ký sự kiện bảo mật của tất cả người dùng")
+    public ResponseEntity<ApiResponse<PageResponse<AccountAuditLogResponse>>> getAllAuditLogs(
+            @RequestParam(required = false) AuditActionType actionType,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size
+    ) {
+        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
+        PageResponse<AccountAuditLogResponse> response = adminAccountService.getAllAuditLogs(actionType, startDate, endDate, pageable);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+}
+

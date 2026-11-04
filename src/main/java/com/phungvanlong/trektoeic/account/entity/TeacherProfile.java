@@ -1,0 +1,48 @@
+package com.phungvanlong.trektoeic.account.entity;
+
+import jakarta.persistence.*;
+import lombok.*;
+
+import java.io.Serializable;
+import java.time.LocalDateTime;
+
+@Entity
+@Table(name = "teacher_profile")
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+public class TeacherProfile implements Serializable {
+
+    private static final long serialVersionUID = 1L;
+
+    @Id
+    @Column(name = "account_id")
+    private Long accountId;
+
+    @OneToOne(fetch = FetchType.LAZY)
+    @MapsId
+    @JoinColumn(name = "account_id")
+    private Account account;
+
+    @Column(name = "teacher_code", length = 30, unique = true)
+    private String teacherCode;
+
+    @Column(name = "specialization", length = 150)
+    private String specialization;
+
+    @Column(name = "toeic_score")
+    private Integer toeicScore;
+
+    @Column(name = "experience_years")
+    private Integer experienceYears;
+
+    @Column(name = "certificate_details", columnDefinition = "TEXT")
+    private String certificateDetails;
+
+    @Column(name = "updated_at")
+    @Builder.Default
+    private LocalDateTime updatedAt = LocalDateTime.now();
+}
+

@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mã xác thực tài khoản - TREK TOEIC</title>
+</head>
+<body style="margin: 0; padding: 24px 0; background-color: #f1f5f9; font-family: 'Segoe UI', Arial, sans-serif; -webkit-font-smoothing: antialiased;">
+<div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 620px; margin: 0 auto; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);">
+    
+    <!-- Top Header Gradient -->
+    <div style="background: linear-gradient(135deg, #1e40af 0%, #2563eb 50%, #3b82f6 100%); padding: 36px 24px; text-align: center;">
+        <h1 style="color: #ffffff; margin: 0; font-size: 26px; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase;">
+            TREK TOEIC CENTER
+        </h1>
+        <p style="color: #dbeafe; margin: 10px 0 0 0; font-size: 13px; text-transform: uppercase; letter-spacing: 2px; font-weight: 600;">
+            Xác thực tài khoản thành viên
+        </p>
+    </div>
+
+    <!-- Main Body Content -->
+    <div style="padding: 36px 28px;">
+        <p style="font-size: 16px; color: #1e293b; margin-top: 0; line-height: 1.5;">
+            Kính gửi <strong style="color: #1e40af;" th:text="${fullName}">Học viên</strong>,
+        </p>
+        <p style="font-size: 14px; color: #475569; line-height: 1.7; margin-bottom: 24px;">
+            Chào mừng bạn đến với hệ sinh thái luyện thi tiếng Anh <strong>TREK TOEIC</strong>! Đăng ký tài khoản của bạn đã được tiếp nhận thành công. Vui lòng sử dụng mã OTP dưới đây để kích hoạt tài khoản và bắt đầu lộ trình chinh phục điểm số mục tiêu.
+        </p>
+
+        <!-- OTP Highlight Box (Dashed Frame) -->
+        <div style="background-color: #eff6ff; border: 2px dashed #3b82f6; border-radius: 12px; padding: 24px 20px; text-align: center; margin: 28px 0;">
+            <div style="font-size: 12px; font-weight: 700; color: #1d4ed8; text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 10px;">
+                MÃ XÁC THỰC OTP KÍCH HOẠT
+            </div>
+            <div style="font-size: 38px; font-weight: 900; color: #1e40af; letter-spacing: 10px; line-height: 1.2; font-family: 'Consolas', 'Courier New', monospace;" th:text="${otp}">
+                123456
+            </div>
+            <div style="font-size: 13px; color: #64748b; margin-top: 12px; line-height: 1.5;">
+                Mã xác thực có hiệu lực trong vòng <strong>5 phút</strong>. Vì lý do an toàn, vui lòng tuyệt đối <strong>không chia sẻ</strong> mã này với bất kỳ ai.
+            </div>
+        </div>
+
+        <!-- Section: Thông tin xác thực -->
+        <h3 style="font-size: 15px; color: #0f172a; border-bottom: 2px solid #f1f5f9; padding-bottom: 10px; margin-top: 28px; margin-bottom: 14px; text-transform: uppercase; letter-spacing: 0.5px;">
+            Thông tin kích hoạt
+        </h3>
+        <table style="width: 100%; border-collapse: collapse; font-size: 14px; color: #334155; margin-bottom: 24px;">
+            <tr>
+                <td style="padding: 10px 0; color: #64748b; border-bottom: 1px solid #f8fafc;">Người nhận:</td>
+                <td style="padding: 10px 0; font-weight: 600; text-align: right; border-bottom: 1px solid #f8fafc; color: #1e293b;" th:text="${fullName}">Học viên</td>
+            </tr>
+            <tr>
+                <td style="padding: 10px 0; color: #64748b; border-bottom: 1px solid #f8fafc;">Mục đích:</td>
+                <td style="padding: 10px 0; font-weight: 600; text-align: right; border-bottom: 1px solid #f8fafc; color: #2563eb;">Kích hoạt tài khoản TREK TOEIC</td>
+            </tr>
+            <tr>
+                <td style="padding: 10px 0; color: #64748b; border-bottom: 1px solid #f8fafc;">Thời hạn mã:</td>
+                <td style="padding: 10px 0; font-weight: 600; text-align: right; border-bottom: 1px solid #f8fafc; color: #0f172a;">300 giây (5 phút)</td>
+            </tr>
+            <tr>
+                <td style="padding: 10px 0; color: #64748b;">Trạng thái:</td>
+                <td style="padding: 10px 0; font-weight: 700; text-align: right; color: #f59e0b;">Chờ xác thực OTP</td>
+            </tr>
+        </table>
+
+        <!-- Support Info Box -->
+        <div style="font-size: 13px; color: #475569; line-height: 1.6; background-color: #f8fafc; border-left: 4px solid #3b82f6; padding: 14px 18px; border-radius: 4px; margin-top: 20px;">
+            Nếu bạn không thực hiện yêu cầu đăng ký này, vui lòng bỏ qua email. Nếu cần hỗ trợ thêm thông tin lộ trình học hoặc thi thử, vui lòng liên hệ hotline: <strong style="color: #1e40af;">0961.472.686</strong>.
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <div style="background-color: #f8fafc; border-top: 1px solid #e2e8f0; padding: 20px 24px; text-align: center;">
+        <p style="font-size: 13px; font-weight: 600; color: #475569; margin: 0 0 6px 0;">
+            TREK TOEIC CENTER - Hệ Thống Luyện Thi TOEIC Chuẩn Quốc Tế
+        </p>
+        <p style="font-size: 12px; color: #94a3b8; margin: 0;">
+            Email này được gửi tự động, vui lòng không phản hồi trực tiếp vào địa chỉ này.
+        </p>
+    </div>
+</div>
+</body>
+</html>

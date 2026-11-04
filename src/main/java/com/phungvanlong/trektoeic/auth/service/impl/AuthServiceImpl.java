@@ -1,0 +1,446 @@
+package com.phungvanlong.trektoeic.auth.service.impl;
+
+import com.phungvanlong.trektoeic.account.entity.Account;
+import com.phungvanlong.trektoeic.account.entity.Role;
+import com.phungvanlong.trektoeic.account.entity.StudentProfile;
+import com.phungvanlong.trektoeic.account.entity.UserProfile;
+import com.phungvanlong.trektoeic.account.enums.AccountStatus;
+import com.phungvanlong.trektoeic.account.enums.RoleType;
+import com.phungvanlong.trektoeic.account.repository.AccountRepository;
+import com.phungvanlong.trektoeic.account.repository.RoleRepository;
+import com.phungvanlong.trektoeic.account.repository.StudentProfileRepository;
+import com.phungvanlong.trektoeic.account.repository.UserProfileRepository;
+import com.phungvanlong.trektoeic.auth.dto.request.*;
+import com.phungvanlong.trektoeic.auth.dto.response.AuthResponse;
+import com.phungvanlong.trektoeic.auth.dto.response.RegisterResponse;
+import com.phungvanlong.trektoeic.auth.dto.response.UserInfoResponse;
+import com.phungvanlong.trektoeic.auth.entity.AccountSession;
+import com.phungvanlong.trektoeic.auth.entity.PasswordResetToken;
+import com.phungvanlong.trektoeic.auth.mapper.AuthMapper;
+import com.phungvanlong.trektoeic.auth.repository.AccountSessionRepository;
+import com.phungvanlong.trektoeic.auth.repository.PasswordResetTokenRepository;
+import com.phungvanlong.trektoeic.auth.service.AuthService;
+import com.phungvanlong.trektoeic.auth.service.EmailService;
+import com.phungvanlong.trektoeic.auth.service.OtpService;
+import com.phungvanlong.trektoeic.auth.service.TokenBlacklistService;
+import com.phungvanlong.trektoeic.common.exception.AppException;
+import com.phungvanlong.trektoeic.common.exception.ErrorCode;
+import com.phungvanlong.trektoeic.common.util.SecurityUtils;
+import com.phungvanlong.trektoeic.security.jwt.JwtTokenProvider;
+import io.jsonwebtoken.Claims;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
+
+import java.time.LocalDateTime;
+import java.util.UUID;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class AuthServiceImpl implements AuthService {
+
+    private final AccountRepository accountRepository;
+    private final RoleRepository roleRepository;
+    private final UserProfileRepository userProfileRepository;
+    private final StudentProfileRepository studentProfileRepository;
+    private final PasswordResetTokenRepository passwordResetTokenRepository;
+    private final AccountSessionRepository accountSessionRepository;
+
+    private final OtpService otpService;
+    private final EmailService emailService;
+    private final TokenBlacklistService tokenBlacklistService;
+    private final JwtTokenProvider tokenProvider;
+    private final PasswordEncoder passwordEncoder;
+    private final AuthMapper authMapper;
+
+    @Value("${app.base-url:http://localhost:4200}")
+    private String baseUrl;
+
+    @Value("${app.security.max-failed-attempts:5}")
+    private int maxFailedAttempts = 5;
+
+    @Value("${app.security.lock-duration-minutes:5}")
+    private int lockDurationMinutes = 5;
+
+    @Override
+    @Transactional
+    public RegisterResponse register(RegisterRequest request, String clientIp) {
+        if (!request.getPassword().equals(request.getRePassword())) {
+            throw new AppException(ErrorCode.PASSWORDS_DO_NOT_MATCH);
+        }
+
+        if (accountRepository.existsByEmail(request.getEmail())) {
+            throw new AppException(ErrorCode.EMAIL_EXISTED);
+        }
+
+        if (accountRepository.existsByPhoneNumber(request.getPhoneNumber())) {
+            throw new AppException(ErrorCode.PHONE_EXISTED);
+        }
+
+        if (request.getTargetScore() != null && request.getTargetScore() % 5 != 0) {
+            throw new AppException(ErrorCode.VALIDATION_FAILED, "Điểm mục tiêu TOEIC phải chia hết cho 5");
+        }
+
+        String passwordHash = passwordEncoder.encode(request.getPassword());
+
+        RegisterTempData tempData = RegisterTempData.builder()
+                .fullName(request.getFullName().trim())
+                .email(request.getEmail().trim().toLowerCase())
+                .phoneNumber(request.getPhoneNumber().trim())
+                .passwordHash(passwordHash)
+                .targetScore(request.getTargetScore())
+                .registrationIp(clientIp)
+                .build();
+
+        // Lưu dữ liệu đăng ký tạm vào Redis TTL 300 giây (5 phút)
+        otpService.saveRegistrationData(request.getEmail(), tempData, 300L);
+
+        // Sinh mã OTP 6 số và lưu vào Redis
+        String otp = otpService.generateOtp(request.getEmail());
+
+        // Gửi email OTP kích hoạt bất đồng bộ
+        emailService.sendOtpEmail(request.getEmail(), request.getFullName(), otp);
+
+        return RegisterResponse.builder()
+                .email(request.getEmail())
+                .message("Mã xác thực OTP đã được gửi về email của bạn.")
+                .cooldownSeconds(60)
+                .build();
+    }
+
+    @Override
+    @Transactional
+    public void verifyOtp(VerifyOtpRequest request) {
+        String email = request.getEmail().trim().toLowerCase();
+
+        boolean isValidOtp = otpService.verifyOtp(email, request.getOtp().trim());
+        if (!isValidOtp) {
+            throw new AppException(ErrorCode.OTP_INVALID);
+        }
+
+        RegisterTempData tempData = otpService.getRegistrationData(email, RegisterTempData.class);
+        if (tempData == null) {
+            throw new AppException(ErrorCode.OTP_EXPIRED);
+        }
+
+        if (accountRepository.existsByEmail(email)) {
+            throw new AppException(ErrorCode.EMAIL_EXISTED);
+        }
+
+        Role userRole = roleRepository.findByRoleCode(RoleType.USER)
+                .orElseThrow(() -> new AppException(ErrorCode.UNCATEGORIZED_EXCEPTION, "Không tìm thấy vai trò USER trong hệ thống"));
+
+        Account account = Account.builder()
+                .email(tempData.getEmail())
+                .phoneNumber(tempData.getPhoneNumber())
+                .passwordHash(tempData.getPasswordHash())
+                .role(userRole)
+                .statusAccount(AccountStatus.ACTIVE)
+                .registrationIp(tempData.getRegistrationIp())
+                .failedAttempts(0)
+                .build();
+
+        Account savedAccount = accountRepository.save(account);
+
+        UserProfile userProfile = UserProfile.builder()
+                .account(savedAccount)
+                .fullName(tempData.getFullName())
+                .build();
+        userProfileRepository.save(userProfile);
+
+        if (tempData.getTargetScore() != null) {
+            StudentProfile studentProfile = StudentProfile.builder()
+                    .account(savedAccount)
+                    .targetScore(tempData.getTargetScore())
+                    .build();
+            studentProfileRepository.save(studentProfile);
+        }
+
+        otpService.deleteRegistrationData(email);
+        log.info("Successfully activated and created account id={} for email={}", savedAccount.getId(), email);
+    }
+
+    @Override
+    public void resendOtp(ResendOtpRequest request) {
+        String email = request.getEmail().trim().toLowerCase();
+
+        RegisterTempData tempData = otpService.getRegistrationData(email, RegisterTempData.class);
+        if (tempData == null) {
+            throw new AppException(ErrorCode.USER_NOT_FOUND, "Không tìm thấy yêu cầu đăng ký tương ứng hoặc phiên đã hết hạn");
+        }
+
+        if (!otpService.canResendOtp(email)) {
+            throw new AppException(ErrorCode.OTP_COOLDOWN);
+        }
+
+        String newOtp = otpService.generateOtp(email);
+        emailService.sendOtpEmail(email, tempData.getFullName(), newOtp);
+        log.info("Resent OTP for email={}", email);
+    }
+
+    @Override
+    @Transactional(noRollbackFor = AppException.class)
+    public AuthResponse login(LoginRequest request, String clientIp, String userAgent) {
+        String identifier = request.getIdentifier().trim();
+
+        Account account = accountRepository.findByIdentifier(identifier)
+                .orElseThrow(() -> new AppException(ErrorCode.INVALID_CREDENTIALS));
+
+        // Kiểm tra xem tài khoản có đang bị khóa tạm thời không
+        if (account.getLockUntil() != null) {
+            if (account.getLockUntil().isAfter(LocalDateTime.now())) {
+                long remainingMinutes = java.time.Duration.between(LocalDateTime.now(), account.getLockUntil()).toMinutes() + 1;
+                throw new AppException(ErrorCode.ACCOUNT_LOCKED,
+                        String.format("Tài khoản tạm thời bị khóa do đăng nhập sai %d lần liên tiếp. Vui lòng thử lại sau %d phút.", maxFailedAttempts, remainingMinutes));
+            } else {
+                // Khóa đã hết hạn, mở khóa lại
+                account.setLockUntil(null);
+                account.setFailedAttempts(0);
+                accountRepository.saveAndFlush(account);
+            }
+        }
+
+        if (account.getStatusAccount() == AccountStatus.PENDING) {
+            throw new AppException(ErrorCode.ACCOUNT_NOT_ACTIVE);
+        }
+
+        if (account.getStatusAccount() == AccountStatus.BANNED) {
+            throw new AppException(ErrorCode.ACCOUNT_BANNED);
+        }
+
+        if (!passwordEncoder.matches(request.getPassword(), account.getPasswordHash())) {
+            int attempts = account.getFailedAttempts() + 1;
+            account.setFailedAttempts(attempts);
+
+            if (attempts >= maxFailedAttempts) {
+                account.setLockUntil(LocalDateTime.now().plusMinutes(lockDurationMinutes));
+                accountRepository.saveAndFlush(account);
+                throw new AppException(ErrorCode.ACCOUNT_LOCKED,
+                        String.format("Tài khoản tạm thời bị khóa do đăng nhập sai %d lần liên tiếp. Vui lòng thử lại sau %d phút.", maxFailedAttempts, lockDurationMinutes));
+            }
+
+            accountRepository.saveAndFlush(account);
+            int remainingAttempts = maxFailedAttempts - attempts;
+            throw new AppException(ErrorCode.INVALID_CREDENTIALS,
+                    String.format("Tài khoản hoặc mật khẩu không chính xác. Bạn còn %d lần thử trước khi tài khoản bị khóa tạm thời.", remainingAttempts));
+        }
+
+        // Đăng nhập thành công -> reset failed attempts
+        account.setFailedAttempts(0);
+        account.setLockUntil(null);
+        account.setLastLoginAt(LocalDateTime.now());
+        account.setLastLoginIp(clientIp);
+        accountRepository.saveAndFlush(account);
+
+        // Sinh cặp JWT tokens
+        String accessToken = tokenProvider.generateAccessToken(
+                account.getId(),
+                account.getEmail(),
+                account.getRole().getRoleCode()
+        );
+
+        String refreshToken = tokenProvider.generateRefreshToken(
+                account.getEmail(),
+                request.isRememberMe()
+        );
+
+        long refreshTtl = request.isRememberMe()
+                ? tokenProvider.getRememberMeRefreshTokenExpirationInMs()
+                : tokenProvider.getRefreshTokenExpirationInMs();
+
+        // 1. Lưu refresh token vào Redis (Single Source of Truth)
+        tokenBlacklistService.saveRefreshToken(account.getEmail(), refreshToken, refreshTtl);
+
+        // 2. Lưu session vào PostgreSQL
+        String refreshHash = SecurityUtils.hashSha256(refreshToken);
+        AccountSession session = AccountSession.builder()
+                .account(account)
+                .refreshTokenHash(refreshHash)
+                .deviceName(userAgent != null ? (userAgent.length() > 100 ? userAgent.substring(0, 100) : userAgent) : "Unknown")
+                .ipAddress(clientIp != null ? clientIp : "127.0.0.1")
+                .lastActiveAt(LocalDateTime.now())
+                .expiresAt(LocalDateTime.now().plusSeconds(refreshTtl / 1000))
+                .isRevoked(false)
+                .build();
+        accountSessionRepository.save(session);
+
+        UserProfile profile = userProfileRepository.findById(account.getId()).orElse(null);
+        StudentProfile studentProfile = studentProfileRepository.findById(account.getId()).orElse(null);
+        UserInfoResponse userInfo = authMapper.toUserInfoResponse(account, profile, studentProfile);
+
+        return AuthResponse.builder()
+                .accessToken(accessToken)
+                .refreshToken(refreshToken)
+                .tokenType("Bearer")
+                .user(userInfo)
+                .build();
+    }
+
+    @Override
+    @Transactional
+    public AuthResponse refreshToken(RefreshTokenRequest request, String clientIp, String userAgent) {
+        String oldRefreshToken = request.getRefreshToken();
+
+        // BƯỚC 1: Validate chữ ký và claims của Refresh Token
+        Claims claims = tokenProvider.extractClaims(oldRefreshToken);
+        if (claims == null || !"REFRESH".equalsIgnoreCase(claims.get("tokenType", String.class))) {
+            throw new AppException(ErrorCode.TOKEN_INVALID);
+        }
+
+        String emailFromToken = claims.getSubject();
+
+        // BƯỚC 2: Kiểm tra nguồn tin cậy trên Redis
+        String emailFromRedis = tokenBlacklistService.getRefreshTokenEmail(oldRefreshToken);
+        if (emailFromRedis == null || !emailFromRedis.equals(emailFromToken)) {
+            log.warn("Refresh token replay attack or expired token detected for email {}", emailFromToken);
+            throw new AppException(ErrorCode.TOKEN_EXPIRED);
+        }
+
+        // BƯỚC 3: Xóa token cũ ngay lập tức (Refresh Token Rotation)
+        tokenBlacklistService.deleteRefreshToken(oldRefreshToken);
+
+        String oldHash = SecurityUtils.hashSha256(oldRefreshToken);
+        accountSessionRepository.findByRefreshTokenHashAndIsRevokedFalse(oldHash)
+                .ifPresent(session -> {
+                    session.setRevoked(true);
+                    accountSessionRepository.save(session);
+                });
+
+        // BƯỚC 4: Load thông tin người dùng và cấp cặp token mới
+        Account account = accountRepository.findByEmail(emailFromToken)
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+
+        if (account.getStatusAccount() != AccountStatus.ACTIVE) {
+            throw new AppException(ErrorCode.ACCOUNT_BANNED);
+        }
+
+        String newAccessToken = tokenProvider.generateAccessToken(
+                account.getId(),
+                account.getEmail(),
+                account.getRole().getRoleCode()
+        );
+
+        String newRefreshToken = tokenProvider.generateRefreshToken(account.getEmail(), false);
+        long refreshTtl = tokenProvider.getRefreshTokenExpirationInMs();
+
+        tokenBlacklistService.saveRefreshToken(account.getEmail(), newRefreshToken, refreshTtl);
+
+        String newHash = SecurityUtils.hashSha256(newRefreshToken);
+        AccountSession newSession = AccountSession.builder()
+                .account(account)
+                .refreshTokenHash(newHash)
+                .deviceName(userAgent != null ? (userAgent.length() > 100 ? userAgent.substring(0, 100) : userAgent) : "Unknown")
+                .ipAddress(clientIp != null ? clientIp : "127.0.0.1")
+                .lastActiveAt(LocalDateTime.now())
+                .expiresAt(LocalDateTime.now().plusSeconds(refreshTtl / 1000))
+                .isRevoked(false)
+                .build();
+        accountSessionRepository.save(newSession);
+
+        UserProfile profile = userProfileRepository.findById(account.getId()).orElse(null);
+        StudentProfile studentProfile = studentProfileRepository.findById(account.getId()).orElse(null);
+        UserInfoResponse userInfo = authMapper.toUserInfoResponse(account, profile, studentProfile);
+
+        return AuthResponse.builder()
+                .accessToken(newAccessToken)
+                .refreshToken(newRefreshToken)
+                .tokenType("Bearer")
+                .user(userInfo)
+                .build();
+    }
+
+    @Override
+    @Transactional
+    public void logout(String accessToken, String refreshToken) {
+        // 1. Đưa Access Token vào Redis blacklist với thời gian sống còn lại
+        if (StringUtils.hasText(accessToken)) {
+            long remainingTtl = tokenProvider.getRemainingTtl(accessToken);
+            tokenBlacklistService.blacklistAccessToken(accessToken, remainingTtl);
+            log.info("Blacklisted access token on logout with remaining TTL {}ms", remainingTtl);
+        }
+
+        // 2. Xóa Refresh Token trên Redis và đánh dấu thu hồi trong DB session
+        if (StringUtils.hasText(refreshToken)) {
+            tokenBlacklistService.deleteRefreshToken(refreshToken);
+            String refreshHash = SecurityUtils.hashSha256(refreshToken);
+            accountSessionRepository.findByRefreshTokenHashAndIsRevokedFalse(refreshHash)
+                    .ifPresent(session -> {
+                        session.setRevoked(true);
+                        accountSessionRepository.save(session);
+                    });
+            log.info("Revoked refresh token on logout");
+        }
+    }
+
+    @Override
+    @Transactional
+    public void forgotPassword(ForgotPasswordRequest request) {
+        String email = request.getEmail().trim().toLowerCase();
+
+        Account account = accountRepository.findByEmail(email)
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND, "Không tìm thấy tài khoản với email đã cung cấp"));
+
+        // Vô hiệu hóa mọi token đặt lại mật khẩu cũ chưa sử dụng của tài khoản
+        passwordResetTokenRepository.invalidateActiveTokensByAccount(account);
+
+        String token = UUID.randomUUID().toString();
+        LocalDateTime expiresAt = LocalDateTime.now().plusMinutes(15);
+
+        PasswordResetToken resetToken = PasswordResetToken.builder()
+                .account(account)
+                .token(token)
+                .expiresAt(expiresAt)
+                .isUsed(false)
+                .build();
+        passwordResetTokenRepository.save(resetToken);
+
+        UserProfile profile = userProfileRepository.findById(account.getId()).orElse(null);
+        String fullName = profile != null ? profile.getFullName() : "Học viên";
+        String resetLink = baseUrl + "/auth/reset-password?token=" + token;
+
+        emailService.sendResetPasswordEmail(email, fullName, resetLink);
+        log.info("Issued password reset token for email {}", email);
+    }
+
+    @Override
+    @Transactional
+    public void resetPassword(ResetPasswordRequest request) {
+        if (!request.getPassword().equals(request.getConfirmPassword())) {
+            throw new AppException(ErrorCode.PASSWORDS_DO_NOT_MATCH);
+        }
+
+        PasswordResetToken resetToken = passwordResetTokenRepository.findByTokenAndIsUsedFalse(request.getToken().trim())
+                .orElseThrow(() -> new AppException(ErrorCode.RESET_TOKEN_INVALID));
+
+        if (resetToken.getExpiresAt().isBefore(LocalDateTime.now())) {
+            throw new AppException(ErrorCode.RESET_TOKEN_EXPIRED);
+        }
+
+        Account account = resetToken.getAccount();
+        account.setPasswordHash(passwordEncoder.encode(request.getPassword()));
+        accountRepository.save(account);
+
+        resetToken.setUsed(true);
+        passwordResetTokenRepository.save(resetToken);
+
+        log.info("Successfully reset password for account id={}", account.getId());
+    }
+
+    @Override
+    public UserInfoResponse getCurrentUser(Long accountId) {
+        Account account = accountRepository.findById(accountId)
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+
+        UserProfile profile = userProfileRepository.findById(accountId).orElse(null);
+        StudentProfile studentProfile = studentProfileRepository.findById(accountId).orElse(null);
+
+        return authMapper.toUserInfoResponse(account, profile, studentProfile);
+    }
+}
+

@@ -1,0 +1,39 @@
+# ===================================================================
+# TREK_TOEIC Backend - DEVELOPMENT PROFILE TEMPLATE (EXAMPLE)
+# HƯỚNG DẪN: Copy file này thành 'application-dev.properties'
+# File 'application-dev.properties' ĐÃ ĐƯỢC .gitignore CHẶN (An toàn 100%)
+# ===================================================================
+
+# 1. DATABASE POSTGRESQL LOCAL (Khớp với docker compose.yaml)
+spring.datasource.url=jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:trek_toeic_db}
+spring.datasource.username=${DB_USERNAME:postgres}
+spring.datasource.password=${DB_PASSWORD:1009}
+spring.datasource.driver-class-name=org.postgresql.Driver
+
+# Hibernate: Validate schema với Flyway và in SQL có định dạng ra console để debug
+spring.jpa.hibernate.ddl-auto=validate
+spring.jpa.show-sql=true
+spring.jpa.properties.hibernate.format_sql=true
+
+# 2. REDIS LOCAL
+spring.data.redis.host=${REDIS_HOST:localhost}
+spring.data.redis.port=${REDIS_PORT:6379}
+spring.data.redis.password=${REDIS_PASSWORD:}
+spring.data.redis.timeout=5000ms
+
+# 3. GMAIL SMTP (Gửi mail OTP)
+spring.mail.host=smtp.gmail.com
+spring.mail.port=587
+spring.mail.username=${MAIL_USERNAME:your_email@gmail.com}
+spring.mail.password=${MAIL_PASSWORD:your_app_password}
+
+# 4. JWT SECRET DEV
+jwt.secret=${JWT_SECRET:trekToeicDevSecretKeyForLocalDevelopmentOnly2026Secure256Bit}
+
+# 5. SWAGGER / OPENAPI 3.0 (BẬT trên môi trường Dev)
+springdoc.api-docs.enabled=true
+springdoc.api-docs.path=/v3/api-docs
+springdoc.swagger-ui.enabled=true
+springdoc.swagger-ui.path=/swagger-ui.html
+springdoc.swagger-ui.operationsSorter=method
+
