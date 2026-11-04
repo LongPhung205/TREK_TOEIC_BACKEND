@@ -1,6 +1,10 @@
 package com.phungvanlong.trektoeic.account.dto.response;
 
-import lombok.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 import java.time.LocalDateTime;
 
@@ -21,4 +25,3 @@ public class AccountSessionResponse {
     private LocalDateTime expiresAt;
     private boolean isCurrentSession;
 }
-

@@ -3,9 +3,14 @@ package com.phungvanlong.trektoeic.account.controller;
 import com.phungvanlong.trektoeic.account.dto.request.ChangePasswordRequest;
 import com.phungvanlong.trektoeic.account.dto.request.NotificationSettingRequest;
 import com.phungvanlong.trektoeic.account.dto.request.UpdateProfileRequest;
-import com.phungvanlong.trektoeic.account.dto.response.*;
+import com.phungvanlong.trektoeic.account.dto.response.AccountAuditLogResponse;
+import com.phungvanlong.trektoeic.account.dto.response.AccountProfileResponse;
+import com.phungvanlong.trektoeic.account.dto.response.AccountSessionResponse;
+import com.phungvanlong.trektoeic.account.dto.response.NotificationSettingResponse;
 import com.phungvanlong.trektoeic.account.enums.AuditActionType;
 import com.phungvanlong.trektoeic.account.service.AccountService;
+import com.phungvanlong.trektoeic.common.constant.MessageConstants;
+import com.phungvanlong.trektoeic.common.constant.PaginationConstants;
 import com.phungvanlong.trektoeic.common.dto.ApiResponse;
 import com.phungvanlong.trektoeic.common.dto.PageResponse;
 import com.phungvanlong.trektoeic.common.util.IpUtils;
@@ -22,7 +27,16 @@ import org.springframework.data.domain.Sort;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDate;
@@ -56,7 +70,7 @@ public class AccountController {
         String userAgent = IpUtils.getUserAgent(servletRequest);
 
         AccountProfileResponse response = accountService.updateProfile(accountId, request, clientIp, userAgent);
-        return ResponseEntity.ok(ApiResponse.success("Cập nhật hồ sơ cá nhân thành công", response));
+        return ResponseEntity.ok(ApiResponse.success(MessageConstants.Account.UPDATE_PROFILE_SUCCESS, response));
     }
 
     @PostMapping(value = "/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -70,7 +84,7 @@ public class AccountController {
         String userAgent = IpUtils.getUserAgent(servletRequest);
 
         String avatarUrl = accountService.uploadAvatar(accountId, file, clientIp, userAgent);
-        return ResponseEntity.ok(ApiResponse.success("Tải lên ảnh đại diện thành công", avatarUrl));
+        return ResponseEntity.ok(ApiResponse.success(MessageConstants.Account.UPLOAD_AVATAR_SUCCESS, avatarUrl));
     }
 
     @PostMapping("/change-password")
@@ -84,7 +98,7 @@ public class AccountController {
         String userAgent = IpUtils.getUserAgent(servletRequest);
 
         accountService.changePassword(accountId, request, clientIp, userAgent);
-        return ResponseEntity.ok(ApiResponse.success("Đổi mật khẩu thành công. Vui lòng ghi nhớ mật khẩu mới.", null));
+        return ResponseEntity.ok(ApiResponse.success(MessageConstants.Account.CHANGE_PASSWORD_SUCCESS, null));
     }
 
     @GetMapping("/sessions")
@@ -108,7 +122,7 @@ public class AccountController {
         String userAgent = IpUtils.getUserAgent(servletRequest);
 
         accountService.revokeSession(accountId, sessionId, clientIp, userAgent);
-        return ResponseEntity.ok(ApiResponse.success("Đã thu hồi phiên đăng nhập thành công", null));
+        return ResponseEntity.ok(ApiResponse.success(MessageConstants.Account.REVOKE_SESSION_SUCCESS, null));
     }
 
     @DeleteMapping("/sessions/other")
@@ -122,7 +136,7 @@ public class AccountController {
         String userAgent = IpUtils.getUserAgent(servletRequest);
 
         accountService.revokeOtherSessions(accountId, refreshToken, clientIp, userAgent);
-        return ResponseEntity.ok(ApiResponse.success("Đã đăng xuất khỏi tất cả các thiết bị khác thành công", null));
+        return ResponseEntity.ok(ApiResponse.success(MessageConstants.Account.LOGOUT_ALL_SESSIONS_SUCCESS, null));
     }
 
     @GetMapping("/notification-settings")
@@ -144,7 +158,7 @@ public class AccountController {
         String userAgent = IpUtils.getUserAgent(servletRequest);
 
         NotificationSettingResponse response = accountService.updateNotificationSettings(accountId, request, clientIp, userAgent);
-        return ResponseEntity.ok(ApiResponse.success("Cập nhật cấu hình nhận thông báo thành công", response));
+        return ResponseEntity.ok(ApiResponse.success(MessageConstants.Account.UPDATE_NOTIFICATION_SUCCESS, response));
     }
 
     @GetMapping("/audit-logs")
@@ -153,13 +167,12 @@ public class AccountController {
             @RequestParam(required = false) AuditActionType actionType,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "15") int size
+            @RequestParam(defaultValue = PaginationConstants.DEFAULT_PAGE_NUMBER) int page,
+            @RequestParam(defaultValue = PaginationConstants.DEFAULT_PAGE_SIZE) int size
     ) {
         Long accountId = SecurityUtils.getCurrentUserId();
-        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
+        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, PaginationConstants.DEFAULT_SORT_BY));
         PageResponse<AccountAuditLogResponse> response = accountService.getAuditLogs(accountId, actionType, startDate, endDate, pageable);
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 }
-

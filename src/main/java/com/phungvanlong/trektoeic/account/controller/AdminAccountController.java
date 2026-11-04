@@ -9,6 +9,8 @@ import com.phungvanlong.trektoeic.account.enums.AccountStatus;
 import com.phungvanlong.trektoeic.account.enums.AuditActionType;
 import com.phungvanlong.trektoeic.account.enums.RoleType;
 import com.phungvanlong.trektoeic.account.service.AdminAccountService;
+import com.phungvanlong.trektoeic.common.constant.MessageConstants;
+import com.phungvanlong.trektoeic.common.constant.PaginationConstants;
 import com.phungvanlong.trektoeic.common.dto.ApiResponse;
 import com.phungvanlong.trektoeic.common.dto.PageResponse;
 import com.phungvanlong.trektoeic.common.util.IpUtils;
@@ -25,7 +27,13 @@ import org.springframework.data.domain.Sort;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDate;
 
@@ -45,10 +53,10 @@ public class AdminAccountController {
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) RoleType role,
             @RequestParam(required = false) AccountStatus status,
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "15") int size
+            @RequestParam(defaultValue = PaginationConstants.DEFAULT_PAGE_NUMBER) int page,
+            @RequestParam(defaultValue = PaginationConstants.DEFAULT_PAGE_SIZE) int size
     ) {
-        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
+        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, PaginationConstants.DEFAULT_SORT_BY));
         PageResponse<AdminAccountItemResponse> response = adminAccountService.getAccounts(keyword, role, status, pageable);
         return ResponseEntity.ok(ApiResponse.success(response));
     }
@@ -72,7 +80,7 @@ public class AdminAccountController {
         String userAgent = IpUtils.getUserAgent(servletRequest);
 
         adminAccountService.updateAccountStatus(accountId, request, adminId, clientIp, userAgent);
-        return ResponseEntity.ok(ApiResponse.success("Cập nhật trạng thái tài khoản thành công", null));
+        return ResponseEntity.ok(ApiResponse.success(MessageConstants.Account.UPDATE_STATUS_SUCCESS, null));
     }
 
     @PatchMapping("/{accountId}/role")
@@ -87,7 +95,7 @@ public class AdminAccountController {
         String userAgent = IpUtils.getUserAgent(servletRequest);
 
         adminAccountService.updateAccountRole(accountId, request, adminId, clientIp, userAgent);
-        return ResponseEntity.ok(ApiResponse.success("Cập nhật vai trò tài khoản thành công", null));
+        return ResponseEntity.ok(ApiResponse.success(MessageConstants.Account.UPDATE_ROLE_SUCCESS, null));
     }
 
     @GetMapping("/audit-logs")
@@ -96,12 +104,11 @@ public class AdminAccountController {
             @RequestParam(required = false) AuditActionType actionType,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size
+            @RequestParam(defaultValue = PaginationConstants.DEFAULT_PAGE_NUMBER) int page,
+            @RequestParam(defaultValue = PaginationConstants.DEFAULT_PAGE_SIZE_ADMIN) int size
     ) {
-        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
+        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, PaginationConstants.DEFAULT_SORT_BY));
         PageResponse<AccountAuditLogResponse> response = adminAccountService.getAllAuditLogs(actionType, startDate, endDate, pageable);
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 }
-

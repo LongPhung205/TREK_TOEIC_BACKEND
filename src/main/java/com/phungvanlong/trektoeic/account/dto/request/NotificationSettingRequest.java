@@ -1,6 +1,10 @@
 package com.phungvanlong.trektoeic.account.dto.request;
 
-import lombok.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 @Getter
 @Setter
@@ -14,4 +18,3 @@ public class NotificationSettingRequest {
     private boolean notifyMarketingEmail;
     private boolean notifyWebPush;
 }
-
