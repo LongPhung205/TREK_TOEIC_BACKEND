@@ -16,6 +16,8 @@ import java.util.List;
 @RequiredArgsConstructor
 public class CustomUserDetails implements UserDetails {
 
+    private static final long serialVersionUID = 1L;
+
     private final Account account;
 
     @Override
