@@ -225,7 +225,33 @@ class AuthServiceTest {
         assertEquals(ErrorCode.ACCOUNT_LOCKED, ex.getErrorCode());
         assertNotNull(account.getLockUntil());
         assertEquals(5, account.getFailedAttempts());
-        verify(accountRepository).save(account);
+        verify(accountRepository).saveAndFlush(account);
+    }
+
+    @Test
+    void login_WhenPasswordIncorrectLessThan5Times_ShouldIncrementAttemptsAndNotLock() {
+        LoginRequest request = LoginRequest.builder()
+                .identifier("student@test.com")
+                .password("WrongPassword")
+                .build();
+
+        Account account = Account.builder()
+                .id(1L)
+                .email("student@test.com")
+                .passwordHash("hashedPw")
+                .role(studentRole)
+                .statusAccount(AccountStatus.ACTIVE)
+                .failedAttempts(1)
+                .build();
+
+        when(accountRepository.findByIdentifier("student@test.com")).thenReturn(Optional.of(account));
+        when(passwordEncoder.matches("WrongPassword", "hashedPw")).thenReturn(false);
+
+        AppException ex = assertThrows(AppException.class, () -> authService.login(request, "127.0.0.1", "Chrome"));
+        assertEquals(ErrorCode.INVALID_CREDENTIALS, ex.getErrorCode());
+        assertNull(account.getLockUntil());
+        assertEquals(2, account.getFailedAttempts());
+        verify(accountRepository).saveAndFlush(account);
     }
 
     @Test

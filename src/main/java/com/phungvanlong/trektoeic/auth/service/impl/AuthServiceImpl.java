@@ -62,6 +62,12 @@ public class AuthServiceImpl implements AuthService {
     @Value("${app.base-url:http://localhost:4200}")
     private String baseUrl;
 
+    @Value("${app.security.max-failed-attempts:5}")
+    private int maxFailedAttempts = 5;
+
+    @Value("${app.security.lock-duration-minutes:5}")
+    private int lockDurationMinutes = 5;
+
     @Override
     @Transactional
     public RegisterResponse register(RegisterRequest request, String clientIp) {
@@ -179,7 +185,7 @@ public class AuthServiceImpl implements AuthService {
     }
 
     @Override
-    @Transactional
+    @Transactional(noRollbackFor = AppException.class)
     public AuthResponse login(LoginRequest request, String clientIp, String userAgent) {
         String identifier = request.getIdentifier().trim();
 
@@ -189,11 +195,14 @@ public class AuthServiceImpl implements AuthService {
         // Kiểm tra xem tài khoản có đang bị khóa tạm thời không
         if (account.getLockUntil() != null) {
             if (account.getLockUntil().isAfter(LocalDateTime.now())) {
-                throw new AppException(ErrorCode.ACCOUNT_LOCKED);
+                long remainingMinutes = java.time.Duration.between(LocalDateTime.now(), account.getLockUntil()).toMinutes() + 1;
+                throw new AppException(ErrorCode.ACCOUNT_LOCKED,
+                        String.format("Tài khoản tạm thời bị khóa do đăng nhập sai %d lần liên tiếp. Vui lòng thử lại sau %d phút.", maxFailedAttempts, remainingMinutes));
             } else {
                 // Khóa đã hết hạn, mở khóa lại
                 account.setLockUntil(null);
                 account.setFailedAttempts(0);
+                accountRepository.saveAndFlush(account);
             }
         }
 
@@ -209,14 +218,17 @@ public class AuthServiceImpl implements AuthService {
             int attempts = account.getFailedAttempts() + 1;
             account.setFailedAttempts(attempts);
 
-            if (attempts >= 5) {
-                account.setLockUntil(LocalDateTime.now().plusMinutes(15));
-                accountRepository.save(account);
-                throw new AppException(ErrorCode.ACCOUNT_LOCKED);
+            if (attempts >= maxFailedAttempts) {
+                account.setLockUntil(LocalDateTime.now().plusMinutes(lockDurationMinutes));
+                accountRepository.saveAndFlush(account);
+                throw new AppException(ErrorCode.ACCOUNT_LOCKED,
+                        String.format("Tài khoản tạm thời bị khóa do đăng nhập sai %d lần liên tiếp. Vui lòng thử lại sau %d phút.", maxFailedAttempts, lockDurationMinutes));
             }
 
-            accountRepository.save(account);
-            throw new AppException(ErrorCode.INVALID_CREDENTIALS);
+            accountRepository.saveAndFlush(account);
+            int remainingAttempts = maxFailedAttempts - attempts;
+            throw new AppException(ErrorCode.INVALID_CREDENTIALS,
+                    String.format("Tài khoản hoặc mật khẩu không chính xác. Bạn còn %d lần thử trước khi tài khoản bị khóa tạm thời.", remainingAttempts));
         }
 
         // Đăng nhập thành công -> reset failed attempts
@@ -224,7 +236,7 @@ public class AuthServiceImpl implements AuthService {
         account.setLockUntil(null);
         account.setLastLoginAt(LocalDateTime.now());
         account.setLastLoginIp(clientIp);
-        accountRepository.save(account);
+        accountRepository.saveAndFlush(account);
 
         // Sinh cặp JWT tokens
         String accessToken = tokenProvider.generateAccessToken(
