@@ -13,16 +13,16 @@ import org.springframework.context.annotation.Configuration;
 @Slf4j
 public class MinioConfig {
 
-    @Value("")
+    @Value("${app.minio.endpoint:http://localhost:9000}")
     private String endpoint;
 
-    @Value("")
+    @Value("${app.minio.access-key:minioadmin}")
     private String accessKey;
 
-    @Value("")
+    @Value("${app.minio.secret-key:minioadmin}")
     private String secretKey;
 
-    @Value("")
+    @Value("${app.minio.bucket-name:trek-toeic}")
     private String bucketName;
 
     @Bean
