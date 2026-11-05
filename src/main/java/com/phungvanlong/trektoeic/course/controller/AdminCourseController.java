@@ -1,6 +1,7 @@
 package com.phungvanlong.trektoeic.course.controller;
 
 import com.phungvanlong.trektoeic.common.dto.ApiResponse;
+import com.phungvanlong.trektoeic.common.storage.FileStorageService;
 import com.phungvanlong.trektoeic.course.dto.request.CreateClassRequest;
 import com.phungvanlong.trektoeic.course.dto.request.CreateCourseRequest;
 import com.phungvanlong.trektoeic.course.dto.request.UpdateCourseRequest;
@@ -13,6 +14,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -24,6 +26,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 /**
  * REST Controller for Admin Course and Scheduled Class management.
@@ -36,6 +39,14 @@ import org.springframework.web.bind.annotation.RestController;
 public class AdminCourseController {
 
     private final CourseService courseService;
+    private final FileStorageService fileStorageService;
+
+    @PostMapping(value = "/upload-banner", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "Tải lên ảnh banner khóa học lên MinIO Storage", description = "Tải ảnh JPG/PNG/WEBP tối đa 5MB lên MinIO S3 bucket trek-toeic/courses")
+    public ResponseEntity<ApiResponse<String>> uploadBanner(@RequestParam("file") MultipartFile file) {
+        String bannerUrl = fileStorageService.uploadFile("courses", file);
+        return ResponseEntity.ok(ApiResponse.success("Tải ảnh banner lên MinIO thành công", bannerUrl));
+    }
 
     @PostMapping
     @Operation(summary = "Tạo khóa học đào tạo mới")
