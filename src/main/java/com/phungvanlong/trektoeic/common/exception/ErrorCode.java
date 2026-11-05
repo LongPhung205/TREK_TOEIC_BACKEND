@@ -33,7 +33,7 @@ public enum ErrorCode {
     UNAUTHORIZED(1020, "Chưa xác thực danh tính. Vui lòng đăng nhập lại.", HttpStatus.UNAUTHORIZED),
     ACCESS_DENIED(1021, "Bạn không có quyền truy cập vào tài nguyên này", HttpStatus.FORBIDDEN),
     EMAIL_SEND_FAILED(1022, "Không thể gửi email thông báo. Vui lòng thử lại sau.", HttpStatus.INTERNAL_SERVER_ERROR),
-    FILE_TOO_LARGE(1023, "Dung lượng tệp vượt quá giới hạn tối đa cho phép (5MB)", HttpStatus.BAD_REQUEST),
+    FILE_TOO_LARGE(1023, "Dung lượng tệp vượt quá giới hạn tối đa cho phép (10MB)", HttpStatus.BAD_REQUEST),
     FILE_INVALID_FORMAT(1024, "Định dạng tệp không được hỗ trợ. Chỉ chấp nhận các định dạng ảnh: JPG, PNG, WEBP", HttpStatus.BAD_REQUEST),
     FILE_STORAGE_FAILED(1025, "Không thể lưu trữ tệp tin. Vui lòng thử lại sau.", HttpStatus.INTERNAL_SERVER_ERROR),
     CURRENT_PASSWORD_INCORRECT(1026, "Mật khẩu hiện tại không chính xác", HttpStatus.BAD_REQUEST),
