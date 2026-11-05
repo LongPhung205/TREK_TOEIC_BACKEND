@@ -10,6 +10,7 @@ import com.phungvanlong.trektoeic.course.dto.response.CourseCategoryResponse;
 import com.phungvanlong.trektoeic.course.dto.response.CourseClassResponse;
 import com.phungvanlong.trektoeic.course.dto.response.CourseDetailResponse;
 import com.phungvanlong.trektoeic.course.dto.response.CourseSummaryResponse;
+import com.phungvanlong.trektoeic.course.dto.response.TeacherSummaryResponse;
 import com.phungvanlong.trektoeic.course.enums.ClassStatus;
 
 import java.util.List;
@@ -42,5 +43,7 @@ public interface CourseService {
     CourseClassResponse updateClassStatus(Long classId, ClassStatus status);
 
     void deleteClass(Long classId);
+
+    List<TeacherSummaryResponse> getActiveTeachers();
 }
 

@@ -1,5 +1,9 @@
 package com.phungvanlong.trektoeic.course.service.impl;
 
+import com.phungvanlong.trektoeic.account.entity.Account;
+import com.phungvanlong.trektoeic.account.entity.TeacherProfile;
+import com.phungvanlong.trektoeic.account.repository.AccountRepository;
+import com.phungvanlong.trektoeic.account.repository.TeacherProfileRepository;
 import com.phungvanlong.trektoeic.common.dto.PageResponse;
 import com.phungvanlong.trektoeic.common.exception.AppException;
 import com.phungvanlong.trektoeic.common.exception.ErrorCode;
@@ -12,6 +16,7 @@ import com.phungvanlong.trektoeic.course.dto.response.CourseCategoryResponse;
 import com.phungvanlong.trektoeic.course.dto.response.CourseClassResponse;
 import com.phungvanlong.trektoeic.course.dto.response.CourseDetailResponse;
 import com.phungvanlong.trektoeic.course.dto.response.CourseSummaryResponse;
+import com.phungvanlong.trektoeic.course.dto.response.TeacherSummaryResponse;
 import com.phungvanlong.trektoeic.course.entity.Course;
 import com.phungvanlong.trektoeic.course.entity.CourseCategory;
 import com.phungvanlong.trektoeic.course.entity.CourseClass;
@@ -37,6 +42,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 /**
@@ -52,6 +58,8 @@ public class CourseServiceImpl implements CourseService {
     private final CourseCategoryRepository courseCategoryRepository;
     private final CourseClassRepository courseClassRepository;
     private final CourseMapper courseMapper;
+    private final AccountRepository accountRepository;
+    private final TeacherProfileRepository teacherProfileRepository;
 
     @Override
     public List<CourseCategoryResponse> getAllCategories() {
@@ -309,6 +317,33 @@ public class CourseServiceImpl implements CourseService {
         courseClass.setStatus(ClassStatus.CLOSED);
         courseClassRepository.save(courseClass);
         log.info("Soft-deleted class {}", courseClass.getClassCode());
+    }
+
+    @Override
+    public List<TeacherSummaryResponse> getActiveTeachers() {
+        List<Account> teacherAccounts = accountRepository.findActiveTeachers();
+        return teacherAccounts.stream().map(a -> {
+            String fullName = a.getUserProfile() != null ? a.getUserProfile().getFullName() : a.getEmail();
+            String avatarUrl = a.getUserProfile() != null ? a.getUserProfile().getAvatarUrl() : null;
+            Integer toeicScore = null;
+            String specialization = null;
+
+            Optional<TeacherProfile> profileOpt = teacherProfileRepository.findById(a.getId());
+            if (profileOpt.isPresent()) {
+                toeicScore = profileOpt.get().getToeicScore();
+                specialization = profileOpt.get().getSpecialization();
+            }
+
+            return TeacherSummaryResponse.builder()
+                    .id(a.getId())
+                    .fullName(fullName)
+                    .email(a.getEmail())
+                    .phoneNumber(a.getPhoneNumber())
+                    .avatarUrl(avatarUrl)
+                    .toeicScore(toeicScore)
+                    .specialization(specialization)
+                    .build();
+        }).toList();
     }
 }
 

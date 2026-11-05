@@ -25,6 +25,8 @@ public class AdminClassCapacityResponse {
     private String className;
     private String courseName;
     private String courseBannerUrl;
+    private Long teacherId;
+    private String teacherName;
     private LearningFormat learningFormat;
     private String scheduleText;
     private String roomOrLink;

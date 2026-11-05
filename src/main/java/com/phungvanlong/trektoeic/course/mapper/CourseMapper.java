@@ -40,12 +40,18 @@ public class CourseMapper {
         int current = courseClass.getCurrentStudents() != null ? courseClass.getCurrentStudents() : 0;
         int remaining = Math.max(0, max - current);
 
+        String teacherName = null;
+        if (courseClass.getTeacher() != null && courseClass.getTeacher().getUserProfile() != null) {
+            teacherName = courseClass.getTeacher().getUserProfile().getFullName();
+        }
+
         return CourseClassResponse.builder()
                 .id(courseClass.getId())
                 .courseId(courseClass.getCourse() != null ? courseClass.getCourse().getId() : null)
                 .courseName(courseClass.getCourse() != null ? courseClass.getCourse().getCourseName() : null)
                 .courseBannerUrl(courseClass.getCourse() != null ? courseClass.getCourse().getBannerUrl() : null)
                 .teacherId(courseClass.getTeacherId())
+                .teacherName(teacherName)
                 .classCode(courseClass.getClassCode())
                 .className(courseClass.getClassName())
                 .learningFormat(courseClass.getLearningFormat())

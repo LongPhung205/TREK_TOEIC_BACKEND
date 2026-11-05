@@ -1,5 +1,6 @@
 package com.phungvanlong.trektoeic.course.entity;
 
+import com.phungvanlong.trektoeic.account.entity.Account;
 import com.phungvanlong.trektoeic.common.entity.BaseAuditEntity;
 import com.phungvanlong.trektoeic.course.enums.ClassStatus;
 import com.phungvanlong.trektoeic.course.enums.LearningFormat;
@@ -44,6 +45,10 @@ public class CourseClass extends BaseAuditEntity {
 
     @Column(name = "teacher_id")
     private Long teacherId;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "teacher_id", insertable = false, updatable = false)
+    private Account teacher;
 
     @Column(name = "class_code", nullable = false, unique = true, length = 50)
     private String classCode;

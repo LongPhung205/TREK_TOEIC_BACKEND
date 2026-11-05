@@ -171,12 +171,19 @@ public class AdminDashboardServiceImpl implements AdminDashboardService {
                     ? BigDecimal.valueOf(((double) current / max) * 100.0).setScale(1, RoundingMode.HALF_UP).doubleValue()
                     : 0.0;
 
+            String teacherName = null;
+            if (c.getTeacher() != null && c.getTeacher().getUserProfile() != null) {
+                teacherName = c.getTeacher().getUserProfile().getFullName();
+            }
+
             return AdminClassCapacityResponse.builder()
                     .id(c.getId())
                     .classCode(c.getClassCode())
                     .className(c.getClassName())
                     .courseName(c.getCourse() != null ? c.getCourse().getCourseName() : null)
                     .courseBannerUrl(c.getCourse() != null ? c.getCourse().getBannerUrl() : null)
+                    .teacherId(c.getTeacherId())
+                    .teacherName(teacherName)
                     .learningFormat(c.getLearningFormat())
                     .scheduleText(c.getScheduleText())
                     .roomOrLink(c.getRoomOrLink())

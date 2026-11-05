@@ -8,6 +8,7 @@ import com.phungvanlong.trektoeic.course.dto.request.CreateCourseRequest;
 import com.phungvanlong.trektoeic.course.dto.request.UpdateCourseRequest;
 import com.phungvanlong.trektoeic.course.dto.response.CourseClassResponse;
 import com.phungvanlong.trektoeic.course.dto.response.CourseDetailResponse;
+import com.phungvanlong.trektoeic.course.dto.response.TeacherSummaryResponse;
 import com.phungvanlong.trektoeic.course.enums.ClassStatus;
 import com.phungvanlong.trektoeic.course.service.CourseService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -19,6 +20,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -28,6 +30,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+
+import java.util.List;
 
 /**
  * REST Controller for Admin Course and Scheduled Class management.
@@ -107,6 +111,13 @@ public class AdminCourseController {
     public ResponseEntity<ApiResponse<Void>> deleteClass(@PathVariable Long classId) {
         courseService.deleteClass(classId);
         return ResponseEntity.ok(ApiResponse.success("Xóa lớp học thành công", null));
+    }
+
+    @GetMapping("/teachers")
+    @Operation(summary = "Lấy danh sách giảng viên đang hoạt động để phân công lớp học")
+    public ResponseEntity<ApiResponse<List<TeacherSummaryResponse>>> getActiveTeachers() {
+        List<TeacherSummaryResponse> teachers = courseService.getActiveTeachers();
+        return ResponseEntity.ok(ApiResponse.success(teachers));
     }
 }
 

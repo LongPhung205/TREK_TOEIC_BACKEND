@@ -51,3 +51,4 @@ public class UpdateClassRequest {
 
     private Long teacherId;
 }
+
