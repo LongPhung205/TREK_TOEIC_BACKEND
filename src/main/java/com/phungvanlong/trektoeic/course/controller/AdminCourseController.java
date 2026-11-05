@@ -3,6 +3,7 @@ package com.phungvanlong.trektoeic.course.controller;
 import com.phungvanlong.trektoeic.common.dto.ApiResponse;
 import com.phungvanlong.trektoeic.course.dto.request.CreateClassRequest;
 import com.phungvanlong.trektoeic.course.dto.request.CreateCourseRequest;
+import com.phungvanlong.trektoeic.course.dto.request.UpdateCourseRequest;
 import com.phungvanlong.trektoeic.course.dto.response.CourseClassResponse;
 import com.phungvanlong.trektoeic.course.dto.response.CourseDetailResponse;
 import com.phungvanlong.trektoeic.course.enums.ClassStatus;
@@ -14,8 +15,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -43,6 +46,22 @@ public class AdminCourseController {
                 .body(ApiResponse.success("Tạo khóa học mới thành công", response));
     }
 
+    @PutMapping("/{id}")
+    @Operation(summary = "Cập nhật thông tin khóa học")
+    public ResponseEntity<ApiResponse<CourseDetailResponse>> updateCourse(
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateCourseRequest request) {
+        CourseDetailResponse response = courseService.updateCourse(id, request);
+        return ResponseEntity.ok(ApiResponse.success("Cập nhật thông tin khóa học thành công", response));
+    }
+
+    @DeleteMapping("/{id}")
+    @Operation(summary = "Xóa khóa học")
+    public ResponseEntity<ApiResponse<Void>> deleteCourse(@PathVariable Long id) {
+        courseService.deleteCourse(id);
+        return ResponseEntity.ok(ApiResponse.success("Xóa khóa học thành công", null));
+    }
+
     @PostMapping("/{courseId}/classes")
     @Operation(summary = "Mở và xếp lịch lớp học mới cho khóa học")
     public ResponseEntity<ApiResponse<CourseClassResponse>> createClass(
@@ -60,6 +79,13 @@ public class AdminCourseController {
             @RequestParam ClassStatus status) {
         CourseClassResponse response = courseService.updateClassStatus(classId, status);
         return ResponseEntity.ok(ApiResponse.success("Cập nhật trạng thái lớp học thành công", response));
+    }
+
+    @DeleteMapping("/classes/{classId}")
+    @Operation(summary = "Xóa lớp học")
+    public ResponseEntity<ApiResponse<Void>> deleteClass(@PathVariable Long classId) {
+        courseService.deleteClass(classId);
+        return ResponseEntity.ok(ApiResponse.success("Xóa lớp học thành công", null));
     }
 }
 

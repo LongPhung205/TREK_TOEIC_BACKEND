@@ -6,6 +6,7 @@ import com.phungvanlong.trektoeic.common.exception.ErrorCode;
 import com.phungvanlong.trektoeic.course.dto.request.CreateClassRequest;
 import com.phungvanlong.trektoeic.course.dto.request.CreateCourseRequest;
 import com.phungvanlong.trektoeic.course.dto.request.CourseFilterRequest;
+import com.phungvanlong.trektoeic.course.dto.request.UpdateCourseRequest;
 import com.phungvanlong.trektoeic.course.dto.response.CourseCategoryResponse;
 import com.phungvanlong.trektoeic.course.dto.response.CourseClassResponse;
 import com.phungvanlong.trektoeic.course.dto.response.CourseDetailResponse;
@@ -194,6 +195,63 @@ public class CourseServiceImpl implements CourseService {
 
     @Override
     @Transactional
+    public CourseDetailResponse updateCourse(Long courseId, UpdateCourseRequest request) {
+        Course course = courseRepository.findByIdAndIsDeletedFalse(courseId)
+                .orElseThrow(() -> new AppException(ErrorCode.COURSE_NOT_FOUND));
+
+        CourseCategory category = courseCategoryRepository.findById(request.getCategoryId())
+                .orElseThrow(() -> new AppException(ErrorCode.CATEGORY_NOT_FOUND));
+
+        course.setCourseName(request.getCourseName().trim());
+        course.setCategory(category);
+        course.setTargetScore(request.getTargetScore());
+        course.setDurationWeeks(request.getDurationWeeks());
+        course.setTotalSessions(request.getTotalSessions());
+        course.setOriginalFee(request.getOriginalFee());
+        course.setDiscountedFee(request.getDiscountedFee());
+        course.setBannerUrl(request.getBannerUrl());
+        course.setSyllabus(request.getSyllabus());
+        if (request.getStatus() != null) {
+            course.setStatus(request.getStatus());
+        }
+
+        Course updatedCourse = courseRepository.save(course);
+        log.info("Updated course {}: {}", updatedCourse.getCourseCode(), updatedCourse.getCourseName());
+
+        List<CourseClass> classes = courseClassRepository
+                .findByCourseIdAndIsDeletedFalseOrderByStartDateAsc(courseId);
+        return courseMapper.toDetailResponse(updatedCourse, classes);
+    }
+
+    @Override
+    @Transactional
+    public void deleteCourse(Long courseId) {
+        Course course = courseRepository.findByIdAndIsDeletedFalse(courseId)
+                .orElseThrow(() -> new AppException(ErrorCode.COURSE_NOT_FOUND));
+
+        List<CourseClass> classes = courseClassRepository
+                .findByCourseIdAndIsDeletedFalseOrderByStartDateAsc(courseId);
+
+        boolean hasActiveStudents = classes.stream()
+                .anyMatch(c -> c.getCurrentStudents() != null && c.getCurrentStudents() > 0);
+        if (hasActiveStudents) {
+            throw new AppException(ErrorCode.COURSE_HAS_ACTIVE_STUDENTS);
+        }
+
+        course.setDeleted(true);
+        course.setStatus(CourseStatus.INACTIVE);
+        for (CourseClass c : classes) {
+            c.setDeleted(true);
+            c.setStatus(ClassStatus.CLOSED);
+        }
+
+        courseRepository.save(course);
+        courseClassRepository.saveAll(classes);
+        log.info("Soft-deleted course {}: {}", course.getCourseCode(), course.getCourseName());
+    }
+
+    @Override
+    @Transactional
     public CourseClassResponse updateClassStatus(Long classId, ClassStatus status) {
         CourseClass courseClass = courseClassRepository.findByIdAndIsDeletedFalse(classId)
                 .orElseThrow(() -> new AppException(ErrorCode.CLASS_NOT_FOUND));
@@ -201,6 +259,22 @@ public class CourseServiceImpl implements CourseService {
         CourseClass savedClass = courseClassRepository.save(courseClass);
         log.info("Updated class {} status to {}", savedClass.getClassCode(), status);
         return courseMapper.toClassResponse(savedClass);
+    }
+
+    @Override
+    @Transactional
+    public void deleteClass(Long classId) {
+        CourseClass courseClass = courseClassRepository.findByIdAndIsDeletedFalse(classId)
+                .orElseThrow(() -> new AppException(ErrorCode.CLASS_NOT_FOUND));
+
+        if (courseClass.getCurrentStudents() != null && courseClass.getCurrentStudents() > 0) {
+            throw new AppException(ErrorCode.CLASS_HAS_ACTIVE_STUDENTS);
+        }
+
+        courseClass.setDeleted(true);
+        courseClass.setStatus(ClassStatus.CLOSED);
+        courseClassRepository.save(courseClass);
+        log.info("Soft-deleted class {}", courseClass.getClassCode());
     }
 }
 

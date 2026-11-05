@@ -57,7 +57,9 @@ public enum ErrorCode {
     RATE_LIMIT_EXCEEDED(1045, "Bạn đã gửi yêu cầu quá nhiều lần. Vui lòng chờ ít phút và thử lại.", HttpStatus.TOO_MANY_REQUESTS),
     COURSE_CODE_EXISTED(1046, "Mã khóa học đã tồn tại trên hệ thống", HttpStatus.BAD_REQUEST),
     CLASS_CODE_EXISTED(1047, "Mã lớp học đã tồn tại trên hệ thống", HttpStatus.BAD_REQUEST),
-    VOUCHER_CODE_EXISTED(1048, "Mã giảm giá đã tồn tại trên hệ thống", HttpStatus.BAD_REQUEST);
+    VOUCHER_CODE_EXISTED(1048, "Mã giảm giá đã tồn tại trên hệ thống", HttpStatus.BAD_REQUEST),
+    COURSE_HAS_ACTIVE_STUDENTS(1049, "Khóa học đang có lớp học có học viên đăng ký, không thể xóa trực tiếp. Vui lòng chuyển trạng thái sang Tạm Dừng hoặc Lưu Trữ.", HttpStatus.BAD_REQUEST),
+    CLASS_HAS_ACTIVE_STUDENTS(1050, "Lớp học đã có học viên đăng ký giữ chỗ, không thể xóa. Vui lòng chuyển trạng thái sang Đã Đóng.", HttpStatus.BAD_REQUEST);
 
     private final int code;
     private final String message;
