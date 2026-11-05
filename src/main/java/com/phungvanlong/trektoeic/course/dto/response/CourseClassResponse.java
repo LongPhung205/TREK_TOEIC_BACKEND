@@ -23,6 +23,7 @@ public class CourseClassResponse {
     private Long id;
     private Long courseId;
     private String courseName;
+    private String courseBannerUrl;
     private Long teacherId;
     private String classCode;
     private String className;

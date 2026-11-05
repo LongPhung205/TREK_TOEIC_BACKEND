@@ -44,6 +44,7 @@ public class CourseMapper {
                 .id(courseClass.getId())
                 .courseId(courseClass.getCourse() != null ? courseClass.getCourse().getId() : null)
                 .courseName(courseClass.getCourse() != null ? courseClass.getCourse().getCourseName() : null)
+                .courseBannerUrl(courseClass.getCourse() != null ? courseClass.getCourse().getBannerUrl() : null)
                 .teacherId(courseClass.getTeacherId())
                 .classCode(courseClass.getClassCode())
                 .className(courseClass.getClassName())

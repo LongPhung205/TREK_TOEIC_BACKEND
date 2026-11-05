@@ -176,6 +176,7 @@ public class AdminDashboardServiceImpl implements AdminDashboardService {
                     .classCode(c.getClassCode())
                     .className(c.getClassName())
                     .courseName(c.getCourse() != null ? c.getCourse().getCourseName() : null)
+                    .courseBannerUrl(c.getCourse() != null ? c.getCourse().getBannerUrl() : null)
                     .learningFormat(c.getLearningFormat())
                     .scheduleText(c.getScheduleText())
                     .roomOrLink(c.getRoomOrLink())
