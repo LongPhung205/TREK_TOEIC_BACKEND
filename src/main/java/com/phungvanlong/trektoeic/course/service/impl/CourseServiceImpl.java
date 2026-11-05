@@ -3,6 +3,8 @@ package com.phungvanlong.trektoeic.course.service.impl;
 import com.phungvanlong.trektoeic.common.dto.PageResponse;
 import com.phungvanlong.trektoeic.common.exception.AppException;
 import com.phungvanlong.trektoeic.common.exception.ErrorCode;
+import com.phungvanlong.trektoeic.course.dto.request.CreateClassRequest;
+import com.phungvanlong.trektoeic.course.dto.request.CreateCourseRequest;
 import com.phungvanlong.trektoeic.course.dto.request.CourseFilterRequest;
 import com.phungvanlong.trektoeic.course.dto.response.CourseCategoryResponse;
 import com.phungvanlong.trektoeic.course.dto.response.CourseClassResponse;
@@ -12,6 +14,7 @@ import com.phungvanlong.trektoeic.course.entity.Course;
 import com.phungvanlong.trektoeic.course.entity.CourseCategory;
 import com.phungvanlong.trektoeic.course.entity.CourseClass;
 import com.phungvanlong.trektoeic.course.enums.ClassStatus;
+import com.phungvanlong.trektoeic.course.enums.CourseStatus;
 import com.phungvanlong.trektoeic.course.mapper.CourseMapper;
 import com.phungvanlong.trektoeic.course.repository.CourseCategoryRepository;
 import com.phungvanlong.trektoeic.course.repository.CourseClassRepository;
@@ -28,6 +31,7 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -124,6 +128,79 @@ public class CourseServiceImpl implements CourseService {
                 .orElseThrow(() -> new AppException(ErrorCode.CLASS_NOT_FOUND));
 
         return courseMapper.toClassResponse(courseClass);
+    }
+
+    @Override
+    @Transactional
+    public CourseDetailResponse createCourse(CreateCourseRequest request) {
+        String courseCode = request.getCourseCode().trim().toUpperCase();
+        if (courseRepository.existsByCourseCodeAndIsDeletedFalse(courseCode)) {
+            throw new AppException(ErrorCode.COURSE_CODE_EXISTED);
+        }
+
+        CourseCategory category = courseCategoryRepository.findById(request.getCategoryId())
+                .orElseThrow(() -> new AppException(ErrorCode.CATEGORY_NOT_FOUND));
+
+        Course course = Course.builder()
+                .courseCode(courseCode)
+                .courseName(request.getCourseName().trim())
+                .category(category)
+                .targetScore(request.getTargetScore())
+                .durationWeeks(request.getDurationWeeks())
+                .totalSessions(request.getTotalSessions())
+                .originalFee(request.getOriginalFee())
+                .discountedFee(request.getDiscountedFee())
+                .bannerUrl(request.getBannerUrl())
+                .syllabus(request.getSyllabus())
+                .status(CourseStatus.ACTIVE)
+                .build();
+
+        Course savedCourse = courseRepository.save(course);
+        log.info("Created new course: {} - {}", savedCourse.getCourseCode(), savedCourse.getCourseName());
+        return courseMapper.toDetailResponse(savedCourse, new ArrayList<>());
+    }
+
+    @Override
+    @Transactional
+    public CourseClassResponse createClass(Long courseId, CreateClassRequest request) {
+        Long targetCourseId = courseId != null ? courseId : request.getCourseId();
+        Course course = courseRepository.findByIdAndIsDeletedFalse(targetCourseId)
+                .orElseThrow(() -> new AppException(ErrorCode.COURSE_NOT_FOUND));
+
+        String classCode = request.getClassCode().trim().toUpperCase();
+        if (courseClassRepository.existsByClassCodeAndIsDeletedFalse(classCode)) {
+            throw new AppException(ErrorCode.CLASS_CODE_EXISTED);
+        }
+
+        CourseClass courseClass = CourseClass.builder()
+                .course(course)
+                .classCode(classCode)
+                .className(request.getClassName().trim())
+                .learningFormat(request.getLearningFormat())
+                .scheduleText(request.getScheduleText().trim())
+                .roomOrLink(request.getRoomOrLink())
+                .startDate(request.getStartDate())
+                .endDate(request.getEndDate())
+                .maxStudents(request.getMaxStudents())
+                .currentStudents(0)
+                .teacherId(request.getTeacherId())
+                .status(ClassStatus.OPEN)
+                .build();
+
+        CourseClass savedClass = courseClassRepository.save(courseClass);
+        log.info("Scheduled new class: {} for course: {}", savedClass.getClassCode(), course.getCourseCode());
+        return courseMapper.toClassResponse(savedClass);
+    }
+
+    @Override
+    @Transactional
+    public CourseClassResponse updateClassStatus(Long classId, ClassStatus status) {
+        CourseClass courseClass = courseClassRepository.findByIdAndIsDeletedFalse(classId)
+                .orElseThrow(() -> new AppException(ErrorCode.CLASS_NOT_FOUND));
+        courseClass.setStatus(status);
+        CourseClass savedClass = courseClassRepository.save(courseClass);
+        log.info("Updated class {} status to {}", savedClass.getClassCode(), status);
+        return courseMapper.toClassResponse(savedClass);
     }
 }
 

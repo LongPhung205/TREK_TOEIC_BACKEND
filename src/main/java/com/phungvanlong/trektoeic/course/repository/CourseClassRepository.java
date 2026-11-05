@@ -28,6 +28,8 @@ public interface CourseClassRepository extends JpaRepository<CourseClass, Long> 
 
     Optional<CourseClass> findByClassCodeAndIsDeletedFalse(String classCode);
 
+    boolean existsByClassCodeAndIsDeletedFalse(String classCode);
+
     /**
      * Fetch CourseClass using Pessimistic Write Lock (SELECT ... FOR UPDATE) to prevent
      * concurrent race condition when multiple threads register for the last available seat.

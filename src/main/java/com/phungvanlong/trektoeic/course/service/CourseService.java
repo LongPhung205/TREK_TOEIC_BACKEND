@@ -1,11 +1,14 @@
 package com.phungvanlong.trektoeic.course.service;
 
 import com.phungvanlong.trektoeic.common.dto.PageResponse;
+import com.phungvanlong.trektoeic.course.dto.request.CreateClassRequest;
+import com.phungvanlong.trektoeic.course.dto.request.CreateCourseRequest;
 import com.phungvanlong.trektoeic.course.dto.request.CourseFilterRequest;
 import com.phungvanlong.trektoeic.course.dto.response.CourseCategoryResponse;
 import com.phungvanlong.trektoeic.course.dto.response.CourseClassResponse;
 import com.phungvanlong.trektoeic.course.dto.response.CourseDetailResponse;
 import com.phungvanlong.trektoeic.course.dto.response.CourseSummaryResponse;
+import com.phungvanlong.trektoeic.course.enums.ClassStatus;
 
 import java.util.List;
 
@@ -23,5 +26,11 @@ public interface CourseService {
     List<CourseClassResponse> getCourseClasses(Long courseId);
 
     CourseClassResponse getClassDetail(Long classId);
+
+    CourseDetailResponse createCourse(CreateCourseRequest request);
+
+    CourseClassResponse createClass(Long courseId, CreateClassRequest request);
+
+    CourseClassResponse updateClassStatus(Long classId, ClassStatus status);
 }
 
