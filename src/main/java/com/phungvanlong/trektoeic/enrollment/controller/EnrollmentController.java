@@ -23,6 +23,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -87,6 +88,27 @@ public class EnrollmentController {
         Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
         PageResponse<EnrollmentResponse> response = enrollmentService.getMyEnrollments(currentUserId, pageable);
         return ResponseEntity.ok(ApiResponse.success(MessageConstants.Enrollment.GET_MY_ENROLLMENTS_SUCCESS, response));
+    }
+
+    @PatchMapping("/{enrollmentCode}/cancel")
+    @Operation(summary = "Học viên hủy đơn giữ chỗ chủ động (DK04 & DK05)")
+    public ResponseEntity<ApiResponse<EnrollmentResponse>> cancelEnrollment(
+            @PathVariable String enrollmentCode,
+            @RequestParam(required = false, defaultValue = "Học viên tự hủy giữ chỗ") String reason) {
+        Long currentUserId = SecurityUtils.getCurrentUserId();
+        if (currentUserId == null) {
+            throw new AppException(ErrorCode.UNAUTHORIZED);
+        }
+        EnrollmentResponse response = enrollmentService.cancelEnrollment(enrollmentCode, reason);
+        return ResponseEntity.ok(ApiResponse.success("Hủy đơn giữ chỗ thành công", response));
+    }
+
+    @PatchMapping("/{enrollmentCode}/confirm-payment")
+    @Operation(summary = "Xác nhận đã thanh toán học phí (Online Gateway / Admin đối soát)")
+    public ResponseEntity<ApiResponse<EnrollmentResponse>> confirmPayment(
+            @PathVariable String enrollmentCode) {
+        EnrollmentResponse response = enrollmentService.confirmPayment(enrollmentCode);
+        return ResponseEntity.ok(ApiResponse.success("Xác nhận thanh toán học phí thành công", response));
     }
 }
 
