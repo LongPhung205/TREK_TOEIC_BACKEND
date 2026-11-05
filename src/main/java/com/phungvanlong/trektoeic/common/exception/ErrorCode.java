@@ -38,7 +38,21 @@ public enum ErrorCode {
     FILE_STORAGE_FAILED(1025, "Không thể lưu trữ tệp tin. Vui lòng thử lại sau.", HttpStatus.INTERNAL_SERVER_ERROR),
     CURRENT_PASSWORD_INCORRECT(1026, "Mật khẩu hiện tại không chính xác", HttpStatus.BAD_REQUEST),
     NEW_PASSWORD_SAME_AS_OLD(1027, "Mật khẩu mới không được trùng với mật khẩu hiện tại", HttpStatus.BAD_REQUEST),
-    SESSION_NOT_FOUND(1028, "Không tìm thấy phiên làm việc yêu cầu", HttpStatus.NOT_FOUND);
+    SESSION_NOT_FOUND(1028, "Không tìm thấy phiên làm việc yêu cầu", HttpStatus.NOT_FOUND),
+    COURSE_NOT_FOUND(1030, "Không tìm thấy thông tin khóa học", HttpStatus.NOT_FOUND),
+    CATEGORY_NOT_FOUND(1031, "Không tìm thấy danh mục khóa học", HttpStatus.NOT_FOUND),
+    CLASS_NOT_FOUND(1032, "Không tìm thấy thông tin lớp học", HttpStatus.NOT_FOUND),
+    CLASS_FULL(1033, "Lớp học đã đủ sĩ số học viên, vui lòng chọn lớp học khác", HttpStatus.BAD_REQUEST),
+    CLASS_NOT_OPEN(1034, "Lớp học hiện tại không mở tiếp nhận đăng ký", HttpStatus.BAD_REQUEST),
+    VOUCHER_NOT_FOUND(1035, "Mã giảm giá không tồn tại trên hệ thống", HttpStatus.NOT_FOUND),
+    VOUCHER_EXPIRED(1036, "Mã giảm giá đã hết thời hạn áp dụng", HttpStatus.BAD_REQUEST),
+    VOUCHER_NOT_STARTED(1037, "Mã giảm giá chưa đến thời điểm có hiệu lực", HttpStatus.BAD_REQUEST),
+    VOUCHER_INACTIVE(1038, "Mã giảm giá đã bị tạm ngừng kích hoạt", HttpStatus.BAD_REQUEST),
+    VOUCHER_LIMIT_EXCEEDED(1039, "Mã giảm giá đã hết lượt sử dụng cho phép", HttpStatus.BAD_REQUEST),
+    VOUCHER_MIN_ORDER_NOT_MET(1040, "Đơn đăng ký chưa đạt giá trị tối thiểu để áp dụng mã giảm giá này", HttpStatus.BAD_REQUEST),
+    ENROLLMENT_NOT_FOUND(1041, "Không tìm thấy thông tin đơn đăng ký ghi danh", HttpStatus.NOT_FOUND),
+    ENROLLMENT_ALREADY_EXISTS(1042, "Học viên với số điện thoại hoặc email này đã đăng ký giữ chỗ trong lớp học", HttpStatus.BAD_REQUEST),
+    TERMS_NOT_AGREED(1043, "Vui lòng tích đồng ý với quy chế đào tạo của trung tâm trước khi đăng ký", HttpStatus.BAD_REQUEST);
 
     private final int code;
     private final String message;
@@ -50,4 +64,3 @@ public enum ErrorCode {
         this.httpStatus = httpStatus;
     }
 }
-

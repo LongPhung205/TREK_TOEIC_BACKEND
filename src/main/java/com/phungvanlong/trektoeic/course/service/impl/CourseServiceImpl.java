@@ -1,0 +1,119 @@
+package com.phungvanlong.trektoeic.course.service.impl;
+
+import com.phungvanlong.trektoeic.common.dto.PageResponse;
+import com.phungvanlong.trektoeic.common.exception.AppException;
+import com.phungvanlong.trektoeic.common.exception.ErrorCode;
+import com.phungvanlong.trektoeic.course.dto.request.CourseFilterRequest;
+import com.phungvanlong.trektoeic.course.dto.response.CourseCategoryResponse;
+import com.phungvanlong.trektoeic.course.dto.response.CourseClassResponse;
+import com.phungvanlong.trektoeic.course.dto.response.CourseDetailResponse;
+import com.phungvanlong.trektoeic.course.dto.response.CourseSummaryResponse;
+import com.phungvanlong.trektoeic.course.entity.Course;
+import com.phungvanlong.trektoeic.course.entity.CourseCategory;
+import com.phungvanlong.trektoeic.course.entity.CourseClass;
+import com.phungvanlong.trektoeic.course.enums.ClassStatus;
+import com.phungvanlong.trektoeic.course.mapper.CourseMapper;
+import com.phungvanlong.trektoeic.course.repository.CourseCategoryRepository;
+import com.phungvanlong.trektoeic.course.repository.CourseClassRepository;
+import com.phungvanlong.trektoeic.course.repository.CourseRepository;
+import com.phungvanlong.trektoeic.course.repository.CourseSpecification;
+import com.phungvanlong.trektoeic.course.service.CourseService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.stream.Collectors;
+
+/**
+ * Service implementation for Course catalog and Scheduled Classes.
+ */
+@Service
+@RequiredArgsConstructor
+@Slf4j
+@Transactional(readOnly = true)
+public class CourseServiceImpl implements CourseService {
+
+    private final CourseRepository courseRepository;
+    private final CourseCategoryRepository courseCategoryRepository;
+    private final CourseClassRepository courseClassRepository;
+    private final CourseMapper courseMapper;
+
+    @Override
+    public List<CourseCategoryResponse> getAllCategories() {
+        List<CourseCategory> categories = courseCategoryRepository.findAllByIsDeletedFalse();
+        return categories.stream()
+                .map(courseMapper::toCategoryResponse)
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    public PageResponse<CourseSummaryResponse> getCourses(CourseFilterRequest filter) {
+        int page = filter != null && filter.getPage() >= 0 ? filter.getPage() : 0;
+        int size = filter != null && filter.getSize() > 0 ? filter.getSize() : 15;
+        String sortBy = filter != null && filter.getSortBy() != null ? filter.getSortBy() : "createdAt";
+        Sort.Direction direction = filter != null && "ASC".equalsIgnoreCase(filter.getSortDir()) 
+                ? Sort.Direction.ASC : Sort.Direction.DESC;
+
+        Pageable pageable = PageRequest.of(page, size, Sort.by(direction, sortBy));
+        Specification<Course> spec = CourseSpecification.filter(filter);
+
+        Page<Course> coursePage = courseRepository.findAll(spec, pageable);
+
+        List<CourseSummaryResponse> content = coursePage.getContent().stream()
+                .map(course -> {
+                    List<CourseClass> openClasses = courseClassRepository
+                            .findByCourseIdAndStatusAndIsDeletedFalseOrderByStartDateAsc(course.getId(), ClassStatus.OPEN);
+                    return courseMapper.toSummaryResponse(course, openClasses.size());
+                })
+                .collect(Collectors.toList());
+
+        return PageResponse.<CourseSummaryResponse>builder()
+                .content(content)
+                .pageNumber(coursePage.getNumber())
+                .pageSize(coursePage.getSize())
+                .totalElements(coursePage.getTotalElements())
+                .totalPages(coursePage.getTotalPages())
+                .isLast(coursePage.isLast())
+                .build();
+    }
+
+    @Override
+    public CourseDetailResponse getCourseDetail(Long id) {
+        Course course = courseRepository.findByIdAndIsDeletedFalse(id)
+                .orElseThrow(() -> new AppException(ErrorCode.COURSE_NOT_FOUND));
+
+        List<CourseClass> classes = courseClassRepository
+                .findByCourseIdAndIsDeletedFalseOrderByStartDateAsc(course.getId());
+
+        return courseMapper.toDetailResponse(course, classes);
+    }
+
+    @Override
+    public List<CourseClassResponse> getCourseClasses(Long courseId) {
+        if (!courseRepository.existsById(courseId)) {
+            throw new AppException(ErrorCode.COURSE_NOT_FOUND);
+        }
+        List<CourseClass> classes = courseClassRepository
+                .findByCourseIdAndIsDeletedFalseOrderByStartDateAsc(courseId);
+
+        return classes.stream()
+                .map(courseMapper::toClassResponse)
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    public CourseClassResponse getClassDetail(Long classId) {
+        CourseClass courseClass = courseClassRepository.findByIdAndIsDeletedFalse(classId)
+                .orElseThrow(() -> new AppException(ErrorCode.CLASS_NOT_FOUND));
+
+        return courseMapper.toClassResponse(courseClass);
+    }
+}
+

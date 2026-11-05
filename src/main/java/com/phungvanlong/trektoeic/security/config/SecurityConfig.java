@@ -64,11 +64,14 @@ public class SecurityConfig {
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(
                                 "/auth/me",
-                                "/api/v1/auth/me"
+                                "/api/v1/auth/me",
+                                "/api/v1/enrollments/my"
                         ).authenticated()
                         .requestMatchers(
                                 "/auth/**",
                                 "/api/v1/auth/**",
+                                "/api/v1/courses/**",
+                                "/api/v1/enrollments/**",
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**",
                                 "/swagger-ui.html",

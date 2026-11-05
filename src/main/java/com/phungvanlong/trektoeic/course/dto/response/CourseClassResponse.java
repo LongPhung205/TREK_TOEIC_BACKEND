@@ -1,0 +1,39 @@
+package com.phungvanlong.trektoeic.course.dto.response;
+
+import com.phungvanlong.trektoeic.course.enums.ClassStatus;
+import com.phungvanlong.trektoeic.course.enums.LearningFormat;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+import java.time.LocalDate;
+
+/**
+ * Response DTO for scheduled course class.
+ */
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+public class CourseClassResponse {
+
+    private Long id;
+    private Long courseId;
+    private String courseName;
+    private Long teacherId;
+    private String classCode;
+    private String className;
+    private LearningFormat learningFormat;
+    private String scheduleText;
+    private String roomOrLink;
+    private LocalDate startDate;
+    private LocalDate endDate;
+    private Integer maxStudents;
+    private Integer currentStudents;
+    private Integer remainingSeats;
+    private ClassStatus status;
+}
+

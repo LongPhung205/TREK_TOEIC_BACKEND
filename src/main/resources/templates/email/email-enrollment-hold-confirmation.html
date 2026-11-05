@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Xác nhận giữ chỗ khóa học - TREK TOEIC</title>
+</head>
+<body style="margin: 0; padding: 24px; background-color: #f1f5f9; font-family: 'Segoe UI', Arial, sans-serif;">
+  <div style="max-width: 620px; margin: 0 auto; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);">
+    
+    <!-- Header -->
+    <div style="background: linear-gradient(135deg, #1e3a8a 0%, #0284c7 100%); padding: 32px 24px; text-align: center;">
+      <h1 style="color: #ffffff; margin: 0; font-size: 24px; font-weight: 800; letter-spacing: 1.5px;">TREK TOEIC CENTER</h1>
+      <p style="color: #e0f2fe; margin: 8px 0 0 0; font-size: 13px; text-transform: uppercase; letter-spacing: 2px;">Xác nhận đăng ký giữ chỗ khóa học</p>
+    </div>
+
+    <!-- Body Content -->
+    <div style="padding: 32px 24px;">
+      <p style="font-size: 16px; color: #1e293b; margin-top: 0;">Kính gửi <strong th:text="${studentName}">Học viên</strong>,</p>
+      <p style="font-size: 14px; color: #475569; line-height: 1.6;">
+        Cảm ơn Quý học viên đã tin tưởng và đăng ký khóa học luyện thi TOEIC tại <strong>Hệ Thống Đào Tạo TREK TOEIC</strong>. Đơn đăng ký giữ chỗ của bạn đã được tiếp nhận thành công.
+      </p>
+
+      <!-- Enrollment Code Box -->
+      <div style="background-color: #f0f9ff; border: 2px dashed #0284c7; border-radius: 12px; padding: 20px; text-align: center; margin: 24px 0;">
+        <div style="font-size: 12px; font-weight: 700; color: #0369a1; text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 6px;">MÃ ĐƠN ĐĂNG KÝ / THAM CHIẾU THANH TOÁN</div>
+        <div style="font-size: 32px; font-weight: 900; color: #1e3a8a; letter-spacing: 3px;" th:text="${enrollmentCode}">DK202411001</div>
+        <div style="font-size: 12px; color: #64748b; margin-top: 8px;">Khi chuyển khoản học phí, vui lòng ghi nội dung là <strong>Mã đơn đăng ký</strong> ở trên để hệ thống tự động kích hoạt tài khoản.</div>
+      </div>
+
+      <!-- Course & Class Details Table -->
+      <h3 style="font-size: 15px; color: #0f172a; border-bottom: 2px solid #f1f5f9; padding-bottom: 8px; margin-bottom: 12px;">Chi tiết đăng ký lớp học</h3>
+      <table style="width: 100%; border-collapse: collapse; font-size: 14px; color: #334155; margin-bottom: 24px;">
+        <tr>
+          <td style="padding: 8px 0; color: #64748b;">Học viên:</td>
+          <td style="padding: 8px 0; font-weight: 600; text-align: right;" th:text="${studentName}">Nguyễn Văn A</td>
+        </tr>
+        <tr>
+          <td style="padding: 8px 0; color: #64748b;">Khóa học:</td>
+          <td style="padding: 8px 0; font-weight: 600; text-align: right;" th:text="${courseName}">Luyện thi TOEIC 650+</td>
+        </tr>
+        <tr>
+          <td style="padding: 8px 0; color: #64748b;">Lớp học:</td>
+          <td style="padding: 8px 0; font-weight: 600; text-align: right; color: #0284c7;" th:text="${className}">Lớp TOEIC 650+ K18 Online</td>
+        </tr>
+        <tr>
+          <td style="padding: 8px 0; color: #64748b;">Lịch học dự kiến:</td>
+          <td style="padding: 8px 0; font-weight: 600; text-align: right;" th:text="${scheduleText}">Thứ 2, 4, 6 (19:30 - 21:00)</td>
+        </tr>
+        <tr>
+          <td style="padding: 8px 0; color: #64748b; font-weight: 700;">Học phí cần đóng:</td>
+          <td style="padding: 8px 0; font-weight: 800; font-size: 17px; color: #047857; text-align: right;" th:text="${formattedFee}">4.800.000 VNĐ</td>
+        </tr>
+        <tr>
+          <td style="padding: 8px 0; color: #b91c1c; font-weight: 700;">Hạn chót giữ chỗ:</td>
+          <td style="padding: 8px 0; font-weight: 700; color: #b91c1c; text-align: right;" th:text="${formattedDeadline}">19:00 - 06/11/2026 (Trong 24 giờ)</td>
+        </tr>
+      </table>
+
+      <!-- Expiration Warning Banner -->
+      <div style="background-color: #fffbeb; border-left: 4px solid #f59e0b; padding: 14px; border-radius: 4px; margin-bottom: 20px;">
+        <p style="font-size: 13px; color: #92400e; margin: 0; line-height: 1.5;">
+          <strong>Lưu ý quan trọng:</strong> Chỗ ngồi của bạn được giữ tạm thời trong vòng <strong>24 giờ</strong>. Sau thời gian này, nếu học phí chưa được hoàn tất, hệ thống sẽ tự động hủy đơn và chuyển nhượng chỗ cho học viên khác trong danh sách chờ.
+        </p>
+      </div>
+
+      <!-- Support Hotline -->
+      <p style="font-size: 13px; color: #64748b; line-height: 1.6; background-color: #f8fafc; padding: 14px; border-radius: 8px;">
+        Nếu bạn cần hỗ trợ kiểm tra trình độ đầu vào hoặc tư vấn xếp ca học, vui lòng liên hệ hotline tư vấn tuyển sinh: <strong style="color: #0284c7;">0961.472.686</strong>.
+      </p>
+    </div>
+
+    <!-- Footer -->
+    <div style="background-color: #f8fafc; border-top: 1px solid #e2e8f0; padding: 16px 24px; text-align: center;">
+      <p style="font-size: 12px; color: #94a3b8; margin: 0;">TREK TOEIC CENTER - Hệ thống đào tạo và khảo thí TOEIC chuẩn quốc tế</p>
+      <p style="font-size: 11px; color: #cbd5e1; margin: 4px 0 0 0;">Email này được gửi tự động từ hệ thống quản trị học vụ TREK_TOEIC.</p>
+    </div>
+
+  </div>
+</body>
+</html>
+
