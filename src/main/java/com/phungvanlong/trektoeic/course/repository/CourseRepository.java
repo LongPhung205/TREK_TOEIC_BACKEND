@@ -16,5 +16,6 @@ public interface CourseRepository extends JpaRepository<Course, Long>, JpaSpecif
     Optional<Course> findByCourseCodeAndIsDeletedFalse(String courseCode);
 
     Optional<Course> findByIdAndIsDeletedFalse(Long id);
-}
 
+    long countByIsDeletedFalse();
+}

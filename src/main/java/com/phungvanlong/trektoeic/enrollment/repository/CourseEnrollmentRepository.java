@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -53,5 +54,13 @@ public interface CourseEnrollmentRepository extends JpaRepository<CourseEnrollme
             EnrollmentStatus status,
             LocalDateTime now
     );
-}
 
+    long countByStatusAndIsDeletedFalse(EnrollmentStatus status);
+
+    long countByIsDeletedFalse();
+
+    @Query("SELECT COALESCE(SUM(e.finalFee), 0) FROM CourseEnrollment e WHERE e.status = :status AND e.isDeleted = false")
+    BigDecimal sumFinalFeeByStatus(@Param("status") EnrollmentStatus status);
+
+    List<CourseEnrollment> findTop10ByIsDeletedFalseOrderByCreatedAtDesc();
+}

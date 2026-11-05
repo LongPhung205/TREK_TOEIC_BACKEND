@@ -31,5 +31,9 @@ public interface PromotionVoucherRepository extends JpaRepository<PromotionVouch
     @QueryHints({@QueryHint(name = "jakarta.persistence.lock.timeout", value = "3000")})
     @Query("SELECT v FROM PromotionVoucher v WHERE v.voucherCode = :voucherCode AND v.isDeleted = false")
     Optional<PromotionVoucher> findByVoucherCodeWithLock(@Param("voucherCode") String voucherCode);
-}
 
+    long countByIsDeletedFalse();
+
+    @Query("SELECT COALESCE(SUM(v.usedCount), 0) FROM PromotionVoucher v WHERE v.isDeleted = false")
+    Long sumUsedCount();
+}

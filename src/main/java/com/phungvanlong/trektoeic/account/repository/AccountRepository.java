@@ -1,6 +1,7 @@
 package com.phungvanlong.trektoeic.account.repository;
 
 import com.phungvanlong.trektoeic.account.entity.Account;
+import com.phungvanlong.trektoeic.account.enums.RoleType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
@@ -22,5 +23,8 @@ public interface AccountRepository extends JpaRepository<Account, Long>, JpaSpec
     boolean existsByEmail(String email);
 
     boolean existsByPhoneNumber(String phoneNumber);
-}
 
+    long countByIsDeletedFalse();
+
+    long countByRoleRoleCodeAndIsDeletedFalse(RoleType roleCode);
+}

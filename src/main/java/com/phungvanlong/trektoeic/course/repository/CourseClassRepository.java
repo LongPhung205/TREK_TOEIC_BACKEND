@@ -39,5 +39,10 @@ public interface CourseClassRepository extends JpaRepository<CourseClass, Long> 
     @QueryHints({@QueryHint(name = "jakarta.persistence.lock.timeout", value = "3000")})
     @Query("SELECT c FROM CourseClass c WHERE c.id = :id AND c.isDeleted = false")
     Optional<CourseClass> findByIdWithLock(@Param("id") Long id);
-}
 
+    long countByStatusAndIsDeletedFalse(ClassStatus status);
+
+    long countByIsDeletedFalse();
+
+    List<CourseClass> findByIsDeletedFalseOrderByStartDateAsc();
+}
