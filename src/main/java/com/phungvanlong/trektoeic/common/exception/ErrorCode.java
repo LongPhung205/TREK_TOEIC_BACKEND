@@ -54,7 +54,10 @@ public enum ErrorCode {
     ENROLLMENT_ALREADY_EXISTS(1042, "Học viên với số điện thoại hoặc email này đã đăng ký giữ chỗ trong lớp học", HttpStatus.BAD_REQUEST),
     TERMS_NOT_AGREED(1043, "Vui lòng tích đồng ý với quy chế đào tạo của trung tâm trước khi đăng ký", HttpStatus.BAD_REQUEST),
     ENROLLMENT_CANNOT_BE_CONFIRMED(1044, "Đơn đăng ký đã hết hạn hoặc đã bị hủy, không thể xác nhận thanh toán", HttpStatus.BAD_REQUEST),
-    RATE_LIMIT_EXCEEDED(1045, "Bạn đã gửi yêu cầu quá nhiều lần. Vui lòng chờ ít phút và thử lại.", HttpStatus.TOO_MANY_REQUESTS);
+    RATE_LIMIT_EXCEEDED(1045, "Bạn đã gửi yêu cầu quá nhiều lần. Vui lòng chờ ít phút và thử lại.", HttpStatus.TOO_MANY_REQUESTS),
+    COURSE_CODE_EXISTED(1046, "Mã khóa học đã tồn tại trên hệ thống", HttpStatus.BAD_REQUEST),
+    CLASS_CODE_EXISTED(1047, "Mã lớp học đã tồn tại trên hệ thống", HttpStatus.BAD_REQUEST),
+    VOUCHER_CODE_EXISTED(1048, "Mã giảm giá đã tồn tại trên hệ thống", HttpStatus.BAD_REQUEST);
 
     private final int code;
     private final String message;
