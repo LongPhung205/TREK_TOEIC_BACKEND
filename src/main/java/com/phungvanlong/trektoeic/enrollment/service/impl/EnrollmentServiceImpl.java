@@ -57,6 +57,10 @@ public class EnrollmentServiceImpl implements EnrollmentService {
     @Override
     @Transactional
     public EnrollmentResponse createEnrollment(Long currentUserId, CreateEnrollmentRequest request) {
+        if (currentUserId == null) {
+            throw new AppException(ErrorCode.UNAUTHORIZED);
+        }
+
         if (!request.isTermsAgreed()) {
             throw new AppException(ErrorCode.TERMS_NOT_AGREED);
         }
@@ -115,6 +119,12 @@ public class EnrollmentServiceImpl implements EnrollmentService {
         // Generate collision-safe unique enrollment code
         String enrollmentCode = generateUniqueEnrollmentCode();
         LocalDateTime holdExpiresAt = LocalDateTime.now().plusHours(24);
+        if (courseClass.getStartDate() != null) {
+            LocalDateTime classStartDateTime = courseClass.getStartDate().atStartOfDay();
+            if (classStartDateTime.isBefore(holdExpiresAt)) {
+                holdExpiresAt = classStartDateTime;
+            }
+        }
 
         CourseEnrollment enrollment = CourseEnrollment.builder()
                 .enrollmentCode(enrollmentCode)

@@ -135,3 +135,4 @@ class AdminVoucherServiceTest {
         assertEquals(VoucherStatus.DISABLED, result.getStatus());
     }
 }
+

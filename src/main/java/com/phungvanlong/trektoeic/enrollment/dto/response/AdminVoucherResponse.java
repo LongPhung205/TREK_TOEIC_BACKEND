@@ -34,3 +34,4 @@ public class AdminVoucherResponse {
     private VoucherStatus status;
     private boolean active;
 }
+

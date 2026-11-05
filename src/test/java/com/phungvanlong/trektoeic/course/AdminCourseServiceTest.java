@@ -151,3 +151,4 @@ class AdminCourseServiceTest {
         assertEquals(ErrorCode.CLASS_CODE_EXISTED, ex.getErrorCode());
     }
 }
+

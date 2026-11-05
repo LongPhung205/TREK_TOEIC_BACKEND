@@ -165,6 +165,12 @@ class EnrollmentServiceTest {
     }
 
     @Test
+    void testCreateEnrollment_Unauthenticated_ThrowsException() {
+        AppException ex = assertThrows(AppException.class, () -> enrollmentService.createEnrollment(null, validRequest));
+        assertEquals(ErrorCode.UNAUTHORIZED, ex.getErrorCode());
+    }
+
+    @Test
     void testCreateEnrollment_TermsNotAgreed_ThrowsException() {
         validRequest.setTermsAgreed(false);
 

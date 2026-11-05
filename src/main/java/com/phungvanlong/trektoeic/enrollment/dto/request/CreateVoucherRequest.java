@@ -54,3 +54,4 @@ public class CreateVoucherRequest {
     @Min(value = 1, message = "Giới hạn lượt dùng tối thiểu là 1")
     private Integer usageLimit;
 }
+
