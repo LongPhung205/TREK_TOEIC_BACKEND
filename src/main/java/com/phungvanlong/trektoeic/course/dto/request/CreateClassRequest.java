@@ -1,7 +1,6 @@
 package com.phungvanlong.trektoeic.course.dto.request;
 
 import com.phungvanlong.trektoeic.course.enums.LearningFormat;
-import jakarta.validation.constraints.FutureOrPresent;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -55,3 +54,4 @@ public class CreateClassRequest {
 
     private Long teacherId;
 }
+
