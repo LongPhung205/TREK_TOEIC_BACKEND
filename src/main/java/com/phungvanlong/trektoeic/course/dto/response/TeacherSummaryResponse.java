@@ -24,3 +24,4 @@ public class TeacherSummaryResponse {
     private Integer toeicScore;
     private String specialization;
 }
+

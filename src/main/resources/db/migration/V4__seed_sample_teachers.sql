@@ -40,3 +40,4 @@ UPDATE course_class SET teacher_id = 101 WHERE class_code IN ('TOEIC800_K10_ONLI
 
 -- Đảm bảo sequence account_id không bị xung đột
 SELECT setval('account_id_seq', (SELECT MAX(id) FROM account));
+
