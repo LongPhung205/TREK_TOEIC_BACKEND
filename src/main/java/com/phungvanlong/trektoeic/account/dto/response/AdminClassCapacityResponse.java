@@ -26,7 +26,9 @@ public class AdminClassCapacityResponse {
     private String courseName;
     private LearningFormat learningFormat;
     private String scheduleText;
+    private String roomOrLink;
     private LocalDate startDate;
+    private LocalDate endDate;
     private int maxStudents;
     private int currentStudents;
     private int remainingSeats;
