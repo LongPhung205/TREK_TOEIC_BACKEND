@@ -7,6 +7,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 /**
  * High-level summary metrics response for Admin Dashboard.
@@ -30,5 +31,7 @@ public class AdminDashboardStatsResponse {
     private BigDecimal totalRevenue;
     private long totalVouchersUsed;
     private double classOccupancyRate;
+    private long nearlyFullClassesCount;
+    private List<AdminTargetScoreStatResponse> targetScoreStats;
 }
 

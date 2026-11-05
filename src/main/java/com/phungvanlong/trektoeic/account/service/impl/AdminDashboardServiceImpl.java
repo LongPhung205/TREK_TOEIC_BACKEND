@@ -3,6 +3,7 @@ package com.phungvanlong.trektoeic.account.service.impl;
 import com.phungvanlong.trektoeic.account.dto.response.AdminClassCapacityResponse;
 import com.phungvanlong.trektoeic.account.dto.response.AdminDashboardStatsResponse;
 import com.phungvanlong.trektoeic.account.dto.response.AdminRecentEnrollmentResponse;
+import com.phungvanlong.trektoeic.account.dto.response.AdminTargetScoreStatResponse;
 import com.phungvanlong.trektoeic.account.enums.RoleType;
 import com.phungvanlong.trektoeic.account.repository.AccountRepository;
 import com.phungvanlong.trektoeic.account.service.AdminDashboardService;
@@ -22,6 +23,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 
 /**
  * Service implementation for Admin Central Dashboard analytics.
@@ -66,6 +69,46 @@ public class AdminDashboardServiceImpl implements AdminDashboardService {
                         .setScale(1, RoundingMode.HALF_UP).doubleValue()
                 : 0.0;
 
+        long nearlyFullClasses = classes.stream()
+                .filter(c -> {
+                    int max = c.getMaxStudents() != null ? c.getMaxStudents() : 0;
+                    int current = c.getCurrentStudents() != null ? c.getCurrentStudents() : 0;
+                    int remaining = max - current;
+                    return remaining > 0 && remaining <= 5;
+                })
+                .count();
+
+        // Calculate Target Score Distribution from actual course classes in database
+        Map<Integer, Long> scoreStudentMap = new TreeMap<>();
+        long totalEnrolledInClasses = 0;
+        for (CourseClass c : classes) {
+            if (c.getCourse() != null && c.getCourse().getTargetScore() != null) {
+                int score = c.getCourse().getTargetScore();
+                int current = c.getCurrentStudents() != null ? c.getCurrentStudents() : 0;
+                scoreStudentMap.put(score, scoreStudentMap.getOrDefault(score, 0L) + current);
+                totalEnrolledInClasses += current;
+            }
+        }
+
+        final long finalEnrolledTotal = totalEnrolledInClasses;
+        List<AdminTargetScoreStatResponse> targetScoreStats = scoreStudentMap.entrySet().stream()
+                .map(entry -> {
+                    int score = entry.getKey();
+                    long count = entry.getValue();
+                    double pct = finalEnrolledTotal > 0
+                            ? BigDecimal.valueOf((count * 100.0) / finalEnrolledTotal).setScale(1, RoundingMode.HALF_UP).doubleValue()
+                            : 0.0;
+                    String label = formatTargetScoreLabel(score);
+                    return AdminTargetScoreStatResponse.builder()
+                            .targetScore(score)
+                            .label(label)
+                            .studentCount(count)
+                            .percentage(pct)
+                            .build();
+                })
+                .sorted((a, b) -> Integer.compare(b.getTargetScore(), a.getTargetScore()))
+                .toList();
+
         return AdminDashboardStatsResponse.builder()
                 .totalAccounts(totalAccounts)
                 .totalStudents(totalStudents)
@@ -79,7 +122,21 @@ public class AdminDashboardServiceImpl implements AdminDashboardService {
                 .totalRevenue(totalRevenue != null ? totalRevenue : BigDecimal.ZERO)
                 .totalVouchersUsed(vouchersUsed != null ? vouchersUsed : 0L)
                 .classOccupancyRate(classOccupancyRate)
+                .nearlyFullClassesCount(nearlyFullClasses)
+                .targetScoreStats(targetScoreStats)
                 .build();
+    }
+
+    private String formatTargetScoreLabel(int targetScore) {
+        if (targetScore >= 800) {
+            return "Mục tiêu TOEIC " + targetScore + "+ (Master / Cao Cấp)";
+        } else if (targetScore >= 650) {
+            return "Mục tiêu TOEIC " + targetScore + "+ (Chuyên Sâu / Bứt Phá)";
+        } else if (targetScore >= 600) {
+            return "Mục tiêu TOEIC " + targetScore + "+ (Luyện Thi Cấp Tốc)";
+        } else {
+            return "Mục tiêu TOEIC " + targetScore + "+ (Nền Tảng Căn Bản)";
+        }
     }
 
     @Override
