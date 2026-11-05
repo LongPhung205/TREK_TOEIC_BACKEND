@@ -2,6 +2,7 @@ package com.phungvanlong.trektoeic.course.service;
 
 import com.phungvanlong.trektoeic.common.dto.PageResponse;
 import com.phungvanlong.trektoeic.course.dto.request.CreateClassRequest;
+import com.phungvanlong.trektoeic.course.dto.request.UpdateClassRequest;
 import com.phungvanlong.trektoeic.course.dto.request.CreateCourseRequest;
 import com.phungvanlong.trektoeic.course.dto.request.CourseFilterRequest;
 import com.phungvanlong.trektoeic.course.dto.request.UpdateCourseRequest;
@@ -35,6 +36,8 @@ public interface CourseService {
     void deleteCourse(Long courseId);
 
     CourseClassResponse createClass(Long courseId, CreateClassRequest request);
+
+    CourseClassResponse updateClass(Long classId, UpdateClassRequest request);
 
     CourseClassResponse updateClassStatus(Long classId, ClassStatus status);
 

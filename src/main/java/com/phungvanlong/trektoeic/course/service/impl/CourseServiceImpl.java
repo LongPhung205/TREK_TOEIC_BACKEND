@@ -4,6 +4,7 @@ import com.phungvanlong.trektoeic.common.dto.PageResponse;
 import com.phungvanlong.trektoeic.common.exception.AppException;
 import com.phungvanlong.trektoeic.common.exception.ErrorCode;
 import com.phungvanlong.trektoeic.course.dto.request.CreateClassRequest;
+import com.phungvanlong.trektoeic.course.dto.request.UpdateClassRequest;
 import com.phungvanlong.trektoeic.course.dto.request.CreateCourseRequest;
 import com.phungvanlong.trektoeic.course.dto.request.CourseFilterRequest;
 import com.phungvanlong.trektoeic.course.dto.request.UpdateCourseRequest;
@@ -248,6 +249,39 @@ public class CourseServiceImpl implements CourseService {
         courseRepository.save(course);
         courseClassRepository.saveAll(classes);
         log.info("Soft-deleted course {}: {}", course.getCourseCode(), course.getCourseName());
+    }
+
+    @Override
+    @Transactional
+    public CourseClassResponse updateClass(Long classId, UpdateClassRequest request) {
+        CourseClass courseClass = courseClassRepository.findByIdAndIsDeletedFalse(classId)
+                .orElseThrow(() -> new AppException(ErrorCode.CLASS_NOT_FOUND));
+
+        int current = courseClass.getCurrentStudents() != null ? courseClass.getCurrentStudents() : 0;
+        if (request.getMaxStudents() < current) {
+            throw new AppException(ErrorCode.INVALID_KEY,
+                    "Sĩ số tối đa (" + request.getMaxStudents() + " HV) không được nhỏ hơn số học viên hiện tại (" + current + " HV)");
+        }
+
+        if (request.getEndDate().isBefore(request.getStartDate())) {
+            throw new AppException(ErrorCode.INVALID_KEY, "Ngày bế giảng không được diễn ra trước ngày khai giảng");
+        }
+
+        courseClass.setClassName(request.getClassName().trim());
+        courseClass.setLearningFormat(request.getLearningFormat());
+        courseClass.setScheduleText(request.getScheduleText().trim());
+        courseClass.setRoomOrLink(request.getRoomOrLink() != null ? request.getRoomOrLink().trim() : null);
+        courseClass.setStartDate(request.getStartDate());
+        courseClass.setEndDate(request.getEndDate());
+        courseClass.setMaxStudents(request.getMaxStudents());
+        courseClass.setStatus(request.getStatus());
+        if (request.getTeacherId() != null) {
+            courseClass.setTeacherId(request.getTeacherId());
+        }
+
+        CourseClass updated = courseClassRepository.save(courseClass);
+        log.info("Updated class {}: name={}, max={}, status={}", updated.getClassCode(), updated.getClassName(), updated.getMaxStudents(), updated.getStatus());
+        return courseMapper.toClassResponse(updated);
     }
 
     @Override

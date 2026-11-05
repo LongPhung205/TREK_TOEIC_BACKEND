@@ -3,6 +3,7 @@ package com.phungvanlong.trektoeic.course.controller;
 import com.phungvanlong.trektoeic.common.dto.ApiResponse;
 import com.phungvanlong.trektoeic.common.storage.FileStorageService;
 import com.phungvanlong.trektoeic.course.dto.request.CreateClassRequest;
+import com.phungvanlong.trektoeic.course.dto.request.UpdateClassRequest;
 import com.phungvanlong.trektoeic.course.dto.request.CreateCourseRequest;
 import com.phungvanlong.trektoeic.course.dto.request.UpdateCourseRequest;
 import com.phungvanlong.trektoeic.course.dto.response.CourseClassResponse;
@@ -81,6 +82,15 @@ public class AdminCourseController {
         CourseClassResponse response = courseService.createClass(courseId, request);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success("Mở lớp học mới thành công", response));
+    }
+
+    @PutMapping("/classes/{classId}")
+    @Operation(summary = "Cập nhật thông tin chi tiết lớp học")
+    public ResponseEntity<ApiResponse<CourseClassResponse>> updateClass(
+            @PathVariable Long classId,
+            @Valid @RequestBody UpdateClassRequest request) {
+        CourseClassResponse response = courseService.updateClass(classId, request);
+        return ResponseEntity.ok(ApiResponse.success("Cập nhật thông tin lớp học thành công", response));
     }
 
     @PatchMapping("/classes/{classId}/status")
