@@ -24,7 +24,7 @@ import java.util.List;
  * Public REST Controller for Course Catalog (DK01) and Course Details (DK02).
  */
 @RestController
-@RequestMapping("/api/v1/courses")
+@RequestMapping({"/courses", "/api/v1/courses"})
 @RequiredArgsConstructor
 public class CourseController {
 

@@ -58,7 +58,19 @@ public class EnrollmentServiceImpl implements EnrollmentService {
             throw new AppException(ErrorCode.TERMS_NOT_AGREED);
         }
 
-        // Prevent duplicate registration for both logged-in and guest users
+        // Acquire Pessimistic Write Lock on CourseClass to serialize concurrent registrations for this class
+        CourseClass courseClass = courseClassRepository.findByIdWithLock(request.getClassId())
+                .orElseThrow(() -> new AppException(ErrorCode.CLASS_NOT_FOUND));
+
+        if (courseClass.getStatus() != ClassStatus.OPEN) {
+            throw new AppException(ErrorCode.CLASS_NOT_OPEN);
+        }
+
+        if (courseClass.getCurrentStudents() >= courseClass.getMaxStudents()) {
+            throw new AppException(ErrorCode.CLASS_FULL);
+        }
+
+        // Prevent duplicate registration for both logged-in and guest users INSIDE the class lock
         List<EnrollmentStatus> activeStatuses = List.of(EnrollmentStatus.PENDING_PAYMENT, EnrollmentStatus.PAID);
         boolean duplicateExists = enrollmentRepository.existsActiveEnrollment(
                 request.getClassId(),
@@ -69,18 +81,6 @@ public class EnrollmentServiceImpl implements EnrollmentService {
         );
         if (duplicateExists) {
             throw new AppException(ErrorCode.ENROLLMENT_ALREADY_EXISTS);
-        }
-
-        // Acquire Pessimistic Write Lock on CourseClass
-        CourseClass courseClass = courseClassRepository.findByIdWithLock(request.getClassId())
-                .orElseThrow(() -> new AppException(ErrorCode.CLASS_NOT_FOUND));
-
-        if (courseClass.getStatus() != ClassStatus.OPEN) {
-            throw new AppException(ErrorCode.CLASS_NOT_OPEN);
-        }
-
-        if (courseClass.getCurrentStudents() >= courseClass.getMaxStudents()) {
-            throw new AppException(ErrorCode.CLASS_FULL);
         }
 
         Course course = courseClass.getCourse();
@@ -179,6 +179,72 @@ public class EnrollmentServiceImpl implements EnrollmentService {
                 .totalPages(page.getTotalPages())
                 .isLast(page.isLast())
                 .build();
+    }
+
+    @Override
+    @Transactional
+    public EnrollmentResponse confirmPayment(String enrollmentCode) {
+        CourseEnrollment enrollment = enrollmentRepository.findByEnrollmentCodeAndIsDeletedFalse(enrollmentCode)
+                .orElseThrow(() -> new AppException(ErrorCode.ENROLLMENT_NOT_FOUND));
+
+        if (enrollment.getStatus() == EnrollmentStatus.PAID) {
+            return enrollmentMapper.toResponse(enrollment);
+        }
+
+        if (enrollment.getStatus() == EnrollmentStatus.CANCELLED || enrollment.getStatus() == EnrollmentStatus.EXPIRED) {
+            throw new AppException(ErrorCode.ENROLLMENT_CANNOT_BE_CONFIRMED);
+        }
+
+        enrollment.setStatus(EnrollmentStatus.PAID);
+        CourseEnrollment saved = enrollmentRepository.save(enrollment);
+        log.info("Admin confirmed payment for enrollment code: {}", enrollmentCode);
+        return enrollmentMapper.toResponse(saved);
+    }
+
+    @Override
+    @Transactional
+    public EnrollmentResponse cancelEnrollment(String enrollmentCode, String reason) {
+        CourseEnrollment enrollment = enrollmentRepository.findByEnrollmentCodeAndIsDeletedFalse(enrollmentCode)
+                .orElseThrow(() -> new AppException(ErrorCode.ENROLLMENT_NOT_FOUND));
+
+        if (enrollment.getStatus() == EnrollmentStatus.CANCELLED) {
+            return enrollmentMapper.toResponse(enrollment);
+        }
+
+        EnrollmentStatus oldStatus = enrollment.getStatus();
+        enrollment.setStatus(EnrollmentStatus.CANCELLED);
+        if (reason != null && !reason.trim().isEmpty()) {
+            enrollment.setNote((enrollment.getNote() != null ? enrollment.getNote() + " | Lý do hủy: " : "Lý do hủy: ") + reason.trim());
+        }
+
+        // If the enrollment was active, release the seat back to the class
+        if (oldStatus == EnrollmentStatus.PENDING_PAYMENT || oldStatus == EnrollmentStatus.PAID) {
+            CourseClass courseClass = enrollment.getCourseClass();
+            if (courseClass != null) {
+                int current = courseClass.getCurrentStudents();
+                if (current > 0) {
+                    courseClass.setCurrentStudents(current - 1);
+                }
+                if (courseClass.getStatus() == ClassStatus.FULL) {
+                    courseClass.setStatus(ClassStatus.OPEN);
+                }
+                courseClassRepository.save(courseClass);
+            }
+
+            // Refund promotion voucher used count if applied
+            PromotionVoucher voucher = enrollment.getVoucher();
+            if (voucher != null) {
+                int usedCount = voucher.getUsedCount();
+                if (usedCount > 0) {
+                    voucher.setUsedCount(usedCount - 1);
+                }
+                promotionVoucherRepository.save(voucher);
+            }
+        }
+
+        CourseEnrollment saved = enrollmentRepository.save(enrollment);
+        log.info("Admin cancelled enrollment code: {}, oldStatus: {}, reason: {}", enrollmentCode, oldStatus, reason);
+        return enrollmentMapper.toResponse(saved);
     }
 
     private String generateUniqueEnrollmentCode() {

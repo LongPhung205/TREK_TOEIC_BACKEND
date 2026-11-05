@@ -65,12 +65,15 @@ public class SecurityConfig {
                         .requestMatchers(
                                 "/auth/me",
                                 "/api/v1/auth/me",
+                                "/enrollments/my",
                                 "/api/v1/enrollments/my"
                         ).authenticated()
                         .requestMatchers(
                                 "/auth/**",
                                 "/api/v1/auth/**",
+                                "/courses/**",
                                 "/api/v1/courses/**",
+                                "/enrollments/**",
                                 "/api/v1/enrollments/**",
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**",

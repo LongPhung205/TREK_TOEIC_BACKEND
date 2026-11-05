@@ -174,6 +174,7 @@ class EnrollmentServiceTest {
 
     @Test
     void testCreateEnrollment_DuplicateActiveEnrollment_ThrowsException() {
+        when(courseClassRepository.findByIdWithLock(10L)).thenReturn(Optional.of(testClass));
         when(enrollmentRepository.existsActiveEnrollment(eq(10L), eq(1L), eq("nguyenvana@gmail.com"), eq("0987654321"), any()))
                 .thenReturn(true);
 
@@ -184,8 +185,6 @@ class EnrollmentServiceTest {
     @Test
     void testCreateEnrollment_ClassFull_ThrowsException() {
         testClass.setCurrentStudents(30);
-        when(enrollmentRepository.existsActiveEnrollment(eq(10L), eq(1L), eq("nguyenvana@gmail.com"), eq("0987654321"), any()))
-                .thenReturn(false);
         when(courseClassRepository.findByIdWithLock(10L)).thenReturn(Optional.of(testClass));
 
         AppException ex = assertThrows(AppException.class, () -> enrollmentService.createEnrollment(1L, validRequest));
@@ -195,8 +194,6 @@ class EnrollmentServiceTest {
     @Test
     void testCreateEnrollment_ClassNotOpen_ThrowsException() {
         testClass.setStatus(ClassStatus.CLOSED);
-        when(enrollmentRepository.existsActiveEnrollment(eq(10L), eq(1L), eq("nguyenvana@gmail.com"), eq("0987654321"), any()))
-                .thenReturn(false);
         when(courseClassRepository.findByIdWithLock(10L)).thenReturn(Optional.of(testClass));
 
         AppException ex = assertThrows(AppException.class, () -> enrollmentService.createEnrollment(1L, validRequest));

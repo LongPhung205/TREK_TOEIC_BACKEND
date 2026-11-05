@@ -36,5 +36,22 @@ public interface EnrollmentService {
      * @return Paginated enrollment history
      */
     PageResponse<EnrollmentResponse> getMyEnrollments(Long currentUserId, Pageable pageable);
+
+    /**
+     * Admin action: Confirm payment for an enrollment, marking it as PAID.
+     *
+     * @param enrollmentCode Unique enrollment reservation code
+     * @return Updated enrollment response
+     */
+    EnrollmentResponse confirmPayment(String enrollmentCode);
+
+    /**
+     * Admin action: Manually cancel an enrollment, immediately releasing occupied seat and refunding voucher.
+     *
+     * @param enrollmentCode Unique enrollment reservation code
+     * @param reason Optional cancellation reason
+     * @return Updated enrollment response
+     */
+    EnrollmentResponse cancelEnrollment(String enrollmentCode, String reason);
 }
 

@@ -1,10 +1,12 @@
 package com.phungvanlong.trektoeic.course.service;
 
+import com.phungvanlong.trektoeic.common.dto.PageResponse;
 import com.phungvanlong.trektoeic.common.exception.AppException;
 import com.phungvanlong.trektoeic.common.exception.ErrorCode;
 import com.phungvanlong.trektoeic.course.dto.response.CourseCategoryResponse;
 import com.phungvanlong.trektoeic.course.dto.response.CourseClassResponse;
 import com.phungvanlong.trektoeic.course.dto.response.CourseDetailResponse;
+import com.phungvanlong.trektoeic.course.dto.response.CourseSummaryResponse;
 import com.phungvanlong.trektoeic.course.entity.Course;
 import com.phungvanlong.trektoeic.course.entity.CourseCategory;
 import com.phungvanlong.trektoeic.course.entity.CourseClass;
@@ -12,6 +14,7 @@ import com.phungvanlong.trektoeic.course.enums.ClassStatus;
 import com.phungvanlong.trektoeic.course.enums.CourseStatus;
 import com.phungvanlong.trektoeic.course.enums.LearningFormat;
 import com.phungvanlong.trektoeic.course.mapper.CourseMapper;
+import com.phungvanlong.trektoeic.course.dto.request.CourseFilterRequest;
 import com.phungvanlong.trektoeic.course.repository.CourseCategoryRepository;
 import com.phungvanlong.trektoeic.course.repository.CourseClassRepository;
 import com.phungvanlong.trektoeic.course.repository.CourseRepository;
@@ -22,15 +25,22 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -165,5 +175,24 @@ class CourseServiceTest {
 
         AppException ex = assertThrows(AppException.class, () -> courseService.getClassDetail(999L));
         assertEquals(ErrorCode.CLASS_NOT_FOUND, ex.getErrorCode());
+    }
+
+    @Test
+    void testGetCourses_Success() {
+        Page<Course> page = new PageImpl<>(List.of(testCourse));
+        List<Object[]> mockCounts = Collections.singletonList(new Object[]{10L, 2L});
+        when(courseRepository.findAll(any(Specification.class), any(Pageable.class))).thenReturn(page);
+        when(courseClassRepository.countOpenClassesByCourseIds(eq(List.of(10L)), eq(ClassStatus.OPEN)))
+                .thenReturn(mockCounts);
+        when(courseMapper.toSummaryResponse(testCourse, 2)).thenReturn(
+                CourseSummaryResponse.builder().id(10L).courseCode("TOEIC-650").openClassesCount(2).build()
+        );
+
+        CourseFilterRequest filter = CourseFilterRequest.builder().page(0).size(10).build();
+        PageResponse<CourseSummaryResponse> result = courseService.getCourses(filter);
+
+        assertNotNull(result);
+        assertEquals(1, result.getContent().size());
+        assertEquals(2, result.getContent().get(0).getOpenClassesCount());
     }
 }

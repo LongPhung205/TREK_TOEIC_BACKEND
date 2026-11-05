@@ -21,3 +21,4 @@ public class AdminTargetScoreStatResponse {
     private long studentCount;
     private double percentage;
 }
+

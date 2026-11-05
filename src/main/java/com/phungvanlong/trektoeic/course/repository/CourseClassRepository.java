@@ -45,4 +45,10 @@ public interface CourseClassRepository extends JpaRepository<CourseClass, Long> 
     long countByIsDeletedFalse();
 
     List<CourseClass> findByIsDeletedFalseOrderByStartDateAsc();
+
+    /**
+     * Batch count active/open classes grouped by course ID in a single query to eliminate N+1 problem.
+     */
+    @Query("SELECT c.course.id, COUNT(c) FROM CourseClass c WHERE c.course.id IN :courseIds AND c.status = :status AND c.isDeleted = false GROUP BY c.course.id")
+    List<Object[]> countOpenClassesByCourseIds(@Param("courseIds") List<Long> courseIds, @Param("status") ClassStatus status);
 }

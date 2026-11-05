@@ -28,7 +28,9 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
@@ -66,12 +68,20 @@ public class CourseServiceImpl implements CourseService {
 
         Page<Course> coursePage = courseRepository.findAll(spec, pageable);
 
+        // Batch fetch open class count for all courses on the current page in a single query (fixes N+1 problem)
+        List<Long> courseIds = coursePage.getContent().stream().map(Course::getId).toList();
+        Map<Long, Integer> openClassCountMap = new HashMap<>();
+        if (!courseIds.isEmpty()) {
+            List<Object[]> counts = courseClassRepository.countOpenClassesByCourseIds(courseIds, ClassStatus.OPEN);
+            for (Object[] row : counts) {
+                Long cId = (Long) row[0];
+                Number count = (Number) row[1];
+                openClassCountMap.put(cId, count.intValue());
+            }
+        }
+
         List<CourseSummaryResponse> content = coursePage.getContent().stream()
-                .map(course -> {
-                    List<CourseClass> openClasses = courseClassRepository
-                            .findByCourseIdAndStatusAndIsDeletedFalseOrderByStartDateAsc(course.getId(), ClassStatus.OPEN);
-                    return courseMapper.toSummaryResponse(course, openClasses.size());
-                })
+                .map(course -> courseMapper.toSummaryResponse(course, openClassCountMap.getOrDefault(course.getId(), 0)))
                 .collect(Collectors.toList());
 
         return PageResponse.<CourseSummaryResponse>builder()

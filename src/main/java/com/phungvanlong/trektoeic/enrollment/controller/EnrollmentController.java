@@ -32,7 +32,7 @@ import org.springframework.web.bind.annotation.RestController;
  * REST Controller for Course Registration and Seat Reservations (DK03 & DK04).
  */
 @RestController
-@RequestMapping("/api/v1/enrollments")
+@RequestMapping({"/enrollments", "/api/v1/enrollments"})
 @RequiredArgsConstructor
 @Tag(name = "Enrollment Management", description = "Các API Đăng ký ghi danh khóa học & Giữ chỗ 24 giờ (DK03 - DK04)")
 public class EnrollmentController {
