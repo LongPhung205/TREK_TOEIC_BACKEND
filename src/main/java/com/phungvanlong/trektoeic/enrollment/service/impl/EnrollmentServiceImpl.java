@@ -1,8 +1,10 @@
 package com.phungvanlong.trektoeic.enrollment.service.impl;
 
+import com.phungvanlong.trektoeic.account.enums.RoleType;
 import com.phungvanlong.trektoeic.common.dto.PageResponse;
 import com.phungvanlong.trektoeic.common.exception.AppException;
 import com.phungvanlong.trektoeic.common.exception.ErrorCode;
+import com.phungvanlong.trektoeic.common.util.SecurityUtils;
 import com.phungvanlong.trektoeic.course.entity.Course;
 import com.phungvanlong.trektoeic.course.entity.CourseClass;
 import com.phungvanlong.trektoeic.course.enums.ClassStatus;
@@ -18,6 +20,7 @@ import com.phungvanlong.trektoeic.enrollment.repository.CourseEnrollmentReposito
 import com.phungvanlong.trektoeic.enrollment.repository.PromotionVoucherRepository;
 import com.phungvanlong.trektoeic.enrollment.service.EnrollmentService;
 import com.phungvanlong.trektoeic.enrollment.service.VoucherService;
+import com.phungvanlong.trektoeic.security.user.UserPrincipal;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
@@ -155,7 +158,40 @@ public class EnrollmentServiceImpl implements EnrollmentService {
     public EnrollmentResponse getEnrollmentByCode(String enrollmentCode) {
         CourseEnrollment enrollment = enrollmentRepository.findByEnrollmentCodeAndIsDeletedFalse(enrollmentCode)
                 .orElseThrow(() -> new AppException(ErrorCode.ENROLLMENT_NOT_FOUND));
-        return enrollmentMapper.toResponse(enrollment);
+        EnrollmentResponse response = enrollmentMapper.toResponse(enrollment);
+
+        // IDOR protection: mask personal data if caller is neither owner nor admin
+        UserPrincipal principal = SecurityUtils.getCurrentUserPrincipal();
+        boolean isOwner = principal != null && enrollment.getAccountId() != null
+                && principal.getId().equals(enrollment.getAccountId());
+        boolean isAdmin = principal != null && principal.getRole() == RoleType.ADMIN;
+
+        if (!isOwner && !isAdmin) {
+            response.setStudentPhone(maskPhone(response.getStudentPhone()));
+            response.setStudentEmail(maskEmail(response.getStudentEmail()));
+        }
+
+        return response;
+    }
+
+    private String maskPhone(String phone) {
+        if (phone == null || phone.length() < 7) {
+            return "***";
+        }
+        return phone.substring(0, 3) + "****" + phone.substring(phone.length() - 3);
+    }
+
+    private String maskEmail(String email) {
+        if (email == null || !email.contains("@")) {
+            return "***";
+        }
+        String[] parts = email.split("@", 2);
+        String name = parts[0];
+        String domain = parts[1];
+        if (name.length() <= 2) {
+            return name.charAt(0) + "***@" + domain;
+        }
+        return name.charAt(0) + "***" + name.charAt(name.length() - 1) + "@" + domain;
     }
 
     @Override

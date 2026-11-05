@@ -53,7 +53,8 @@ public enum ErrorCode {
     ENROLLMENT_NOT_FOUND(1041, "Không tìm thấy thông tin đơn đăng ký ghi danh", HttpStatus.NOT_FOUND),
     ENROLLMENT_ALREADY_EXISTS(1042, "Học viên với số điện thoại hoặc email này đã đăng ký giữ chỗ trong lớp học", HttpStatus.BAD_REQUEST),
     TERMS_NOT_AGREED(1043, "Vui lòng tích đồng ý với quy chế đào tạo của trung tâm trước khi đăng ký", HttpStatus.BAD_REQUEST),
-    ENROLLMENT_CANNOT_BE_CONFIRMED(1044, "Đơn đăng ký đã hết hạn hoặc đã bị hủy, không thể xác nhận thanh toán", HttpStatus.BAD_REQUEST);
+    ENROLLMENT_CANNOT_BE_CONFIRMED(1044, "Đơn đăng ký đã hết hạn hoặc đã bị hủy, không thể xác nhận thanh toán", HttpStatus.BAD_REQUEST),
+    RATE_LIMIT_EXCEEDED(1045, "Bạn đã gửi yêu cầu quá nhiều lần. Vui lòng chờ ít phút và thử lại.", HttpStatus.TOO_MANY_REQUESTS);
 
     private final int code;
     private final String message;

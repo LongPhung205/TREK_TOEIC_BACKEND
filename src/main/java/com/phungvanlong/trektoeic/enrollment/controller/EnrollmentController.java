@@ -12,8 +12,10 @@ import com.phungvanlong.trektoeic.enrollment.dto.response.EnrollmentResponse;
 import com.phungvanlong.trektoeic.enrollment.dto.response.VoucherApplyResponse;
 import com.phungvanlong.trektoeic.enrollment.service.EnrollmentService;
 import com.phungvanlong.trektoeic.enrollment.service.VoucherService;
+import com.phungvanlong.trektoeic.security.ratelimit.RateLimiterService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
@@ -39,11 +41,17 @@ public class EnrollmentController {
 
     private final EnrollmentService enrollmentService;
     private final VoucherService voucherService;
+    private final RateLimiterService rateLimiterService;
 
     @PostMapping("/apply-voucher")
     @Operation(summary = "Kiểm tra và tính toán giảm giá voucher (DK03)")
     public ResponseEntity<ApiResponse<VoucherApplyResponse>> applyVoucher(
-            @Valid @RequestBody ApplyVoucherRequest request) {
+            @Valid @RequestBody ApplyVoucherRequest request,
+            HttpServletRequest servletRequest) {
+        String clientIp = rateLimiterService.resolveClientIp(servletRequest);
+        if (!rateLimiterService.tryAcquire(clientIp, "apply-voucher", 15, 60)) {
+            throw new AppException(ErrorCode.RATE_LIMIT_EXCEEDED);
+        }
         VoucherApplyResponse response = voucherService.applyVoucher(request);
         return ResponseEntity.ok(ApiResponse.success(MessageConstants.Enrollment.APPLY_VOUCHER_SUCCESS, response));
     }
