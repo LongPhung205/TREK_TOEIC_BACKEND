@@ -10,6 +10,7 @@ import org.springframework.data.jpa.repository.QueryHints;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -19,6 +20,12 @@ import java.util.Optional;
 public interface PromotionVoucherRepository extends JpaRepository<PromotionVoucher, Long> {
 
     Optional<PromotionVoucher> findByVoucherCodeAndIsDeletedFalse(String voucherCode);
+
+    boolean existsByVoucherCodeAndIsDeletedFalse(String voucherCode);
+
+    Optional<PromotionVoucher> findByIdAndIsDeletedFalse(Long id);
+
+    List<PromotionVoucher> findAllByIsDeletedFalseOrderByCreatedAtDesc();
 
     /**
      * Fetch PromotionVoucher using Pessimistic Write Lock (SELECT ... FOR UPDATE)

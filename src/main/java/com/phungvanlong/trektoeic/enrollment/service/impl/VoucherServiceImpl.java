@@ -6,6 +6,8 @@ import com.phungvanlong.trektoeic.course.entity.Course;
 import com.phungvanlong.trektoeic.course.entity.CourseClass;
 import com.phungvanlong.trektoeic.course.repository.CourseClassRepository;
 import com.phungvanlong.trektoeic.enrollment.dto.request.ApplyVoucherRequest;
+import com.phungvanlong.trektoeic.enrollment.dto.request.CreateVoucherRequest;
+import com.phungvanlong.trektoeic.enrollment.dto.response.AdminVoucherResponse;
 import com.phungvanlong.trektoeic.enrollment.dto.response.VoucherApplyResponse;
 import com.phungvanlong.trektoeic.enrollment.entity.PromotionVoucher;
 import com.phungvanlong.trektoeic.enrollment.enums.DiscountType;
@@ -20,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * Service implementation for validating promotion vouchers and calculating fee discounts.
@@ -115,6 +118,84 @@ public class VoucherServiceImpl implements VoucherService {
         if (voucher.getMinOrderValue() != null && orderValue.compareTo(voucher.getMinOrderValue()) < 0) {
             throw new AppException(ErrorCode.VOUCHER_MIN_ORDER_NOT_MET);
         }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<AdminVoucherResponse> getAllVouchers() {
+        List<PromotionVoucher> vouchers = promotionVoucherRepository.findAllByIsDeletedFalseOrderByCreatedAtDesc();
+        return vouchers.stream().map(this::toAdminVoucherResponse).toList();
+    }
+
+    @Override
+    @Transactional
+    public AdminVoucherResponse createVoucher(CreateVoucherRequest request) {
+        String code = request.getVoucherCode().trim().toUpperCase();
+        if (promotionVoucherRepository.existsByVoucherCodeAndIsDeletedFalse(code)) {
+            throw new AppException(ErrorCode.VOUCHER_CODE_EXISTED);
+        }
+
+        PromotionVoucher voucher = PromotionVoucher.builder()
+                .voucherCode(code)
+                .voucherName(request.getVoucherName().trim())
+                .discountType(request.getDiscountType())
+                .discountValue(request.getDiscountValue())
+                .maxDiscountAmount(request.getMaxDiscountAmount())
+                .minOrderValue(request.getMinOrderValue())
+                .startDate(request.getStartDate())
+                .endDate(request.getEndDate())
+                .usageLimit(request.getUsageLimit())
+                .usedCount(0)
+                .status(VoucherStatus.ACTIVE)
+                .build();
+
+        PromotionVoucher saved = promotionVoucherRepository.save(voucher);
+        log.info("Created new promotional voucher: {} - {}", saved.getVoucherCode(), saved.getVoucherName());
+        return toAdminVoucherResponse(saved);
+    }
+
+    @Override
+    @Transactional
+    public AdminVoucherResponse toggleVoucherStatus(Long voucherId) {
+        PromotionVoucher voucher = promotionVoucherRepository.findByIdAndIsDeletedFalse(voucherId)
+                .orElseThrow(() -> new AppException(ErrorCode.VOUCHER_NOT_FOUND));
+
+        if (voucher.getStatus() == VoucherStatus.ACTIVE) {
+            voucher.setStatus(VoucherStatus.DISABLED);
+        } else {
+            voucher.setStatus(VoucherStatus.ACTIVE);
+        }
+
+        PromotionVoucher updated = promotionVoucherRepository.save(voucher);
+        log.info("Toggled voucher {} status to {}", updated.getVoucherCode(), updated.getStatus());
+        return toAdminVoucherResponse(updated);
+    }
+
+    private AdminVoucherResponse toAdminVoucherResponse(PromotionVoucher v) {
+        LocalDateTime now = LocalDateTime.now();
+        boolean isActive = v.getStatus() == VoucherStatus.ACTIVE
+                && !now.isBefore(v.getStartDate())
+                && !now.isAfter(v.getEndDate())
+                && (v.getUsageLimit() == null || v.getUsedCount() < v.getUsageLimit());
+
+        int remaining = v.getUsageLimit() != null ? Math.max(0, v.getUsageLimit() - v.getUsedCount()) : 0;
+
+        return AdminVoucherResponse.builder()
+                .id(v.getId())
+                .voucherCode(v.getVoucherCode())
+                .voucherName(v.getVoucherName())
+                .discountType(v.getDiscountType())
+                .discountValue(v.getDiscountValue())
+                .maxDiscountAmount(v.getMaxDiscountAmount())
+                .minOrderValue(v.getMinOrderValue())
+                .startDate(v.getStartDate())
+                .endDate(v.getEndDate())
+                .usageLimit(v.getUsageLimit())
+                .usedCount(v.getUsedCount())
+                .remainingUsage(remaining)
+                .status(v.getStatus())
+                .active(isActive)
+                .build();
     }
 }
 
