@@ -29,7 +29,7 @@ public class MinioStorageServiceImpl implements FileStorageService {
     private String publicUrl;
 
     private static final List<String> ALLOWED_IMAGE_EXTENSIONS = List.of(".jpg", ".jpeg", ".png", ".webp");
-    private static final long MAX_IMAGE_SIZE = 5 * 1024 * 1024; // 5MB
+    private static final long MAX_IMAGE_SIZE = 10 * 1024 * 1024; // 10MB
 
     @Override
     public String uploadFile(String folder, MultipartFile file) {

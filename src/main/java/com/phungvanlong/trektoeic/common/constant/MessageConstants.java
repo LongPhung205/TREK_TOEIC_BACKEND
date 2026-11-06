@@ -38,5 +38,22 @@ public final class MessageConstants {
         public static final String UPDATE_STATUS_SUCCESS = "Cập nhật trạng thái tài khoản thành công";
         public static final String UPDATE_ROLE_SUCCESS = "Cập nhật vai trò tài khoản thành công";
     }
-}
 
+    public static final class Course {
+        private Course() {}
+
+        public static final String GET_COURSES_SUCCESS = "Lấy danh sách khóa học thành công";
+        public static final String GET_COURSE_DETAIL_SUCCESS = "Lấy thông tin chi tiết khóa học thành công";
+        public static final String GET_CATEGORIES_SUCCESS = "Lấy danh mục khóa học thành công";
+        public static final String GET_CLASSES_SUCCESS = "Lấy danh sách lớp học thành công";
+    }
+
+    public static final class Enrollment {
+        private Enrollment() {}
+
+        public static final String APPLY_VOUCHER_SUCCESS = "Áp dụng mã giảm giá thành công";
+        public static final String CREATE_ENROLLMENT_SUCCESS = "Đăng ký giữ chỗ khóa học thành công. Vui lòng hoàn tất học phí trong 24 giờ.";
+        public static final String GET_ENROLLMENT_SUCCESS = "Tra cứu đơn đăng ký thành công";
+        public static final String GET_MY_ENROLLMENTS_SUCCESS = "Lấy danh sách đơn đăng ký thành công";
+    }
+}

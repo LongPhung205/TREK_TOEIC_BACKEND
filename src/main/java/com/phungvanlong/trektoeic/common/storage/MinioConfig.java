@@ -33,30 +33,30 @@ public class MinioConfig {
                 .credentials(accessKey, secretKey)
                 .build();
 
-        // Tự động kiểm tra và tạo bucket mặc định nếu chưa tồn tại
+        // Tự động kiểm tra và cấu hình bucket + chính sách public read
         try {
             boolean bucketExists = client.bucketExists(BucketExistsArgs.builder().bucket(bucketName).build());
             if (!bucketExists) {
                 client.makeBucket(MakeBucketArgs.builder().bucket(bucketName).build());
                 log.info("Successfully created default MinIO bucket: {}", bucketName);
-
-                // Thiết lập chính sách public read cho thư mục avatars/*
-                String policy = """
-                        {
-                            "Version": "2012-10-17",
-                            "Statement": [
-                                {
-                                    "Effect": "Allow",
-                                    "Principal": {"AWS": ["*"]},
-                                    "Action": ["s3:GetObject"],
-                                    "Resource": ["arn:aws:s3:::%s/avatars/*"]
-                                }
-                            ]
-                        }
-                        """.formatted(bucketName);
-                client.setBucketPolicy(SetBucketPolicyArgs.builder().bucket(bucketName).config(policy).build());
-                log.info("Configured public read policy for avatars in bucket {}", bucketName);
             }
+
+            // Thiết lập chính sách public read (s3:GetObject) cho toàn bộ tài nguyên công khai trong bucket (courses, avatars, v.v.)
+            String policy = """
+                    {
+                        "Version": "2012-10-17",
+                        "Statement": [
+                            {
+                                "Effect": "Allow",
+                                "Principal": {"AWS": ["*"]},
+                                "Action": ["s3:GetObject"],
+                                "Resource": ["arn:aws:s3:::%s/*"]
+                            }
+                        ]
+                    }
+                    """.formatted(bucketName);
+            client.setBucketPolicy(SetBucketPolicyArgs.builder().bucket(bucketName).config(policy).build());
+            log.info("Configured public read policy for all assets in bucket: {}", bucketName);
         } catch (Exception e) {
             log.warn("MinIO bucket initialization notice: {}. Continuing application startup.", e.getMessage());
         }
@@ -64,4 +64,3 @@ public class MinioConfig {
         return client;
     }
 }
-

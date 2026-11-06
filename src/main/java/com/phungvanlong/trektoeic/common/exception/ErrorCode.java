@@ -33,12 +33,33 @@ public enum ErrorCode {
     UNAUTHORIZED(1020, "Chưa xác thực danh tính. Vui lòng đăng nhập lại.", HttpStatus.UNAUTHORIZED),
     ACCESS_DENIED(1021, "Bạn không có quyền truy cập vào tài nguyên này", HttpStatus.FORBIDDEN),
     EMAIL_SEND_FAILED(1022, "Không thể gửi email thông báo. Vui lòng thử lại sau.", HttpStatus.INTERNAL_SERVER_ERROR),
-    FILE_TOO_LARGE(1023, "Dung lượng tệp vượt quá giới hạn tối đa cho phép (5MB)", HttpStatus.BAD_REQUEST),
+    FILE_TOO_LARGE(1023, "Dung lượng tệp vượt quá giới hạn tối đa cho phép (10MB)", HttpStatus.BAD_REQUEST),
     FILE_INVALID_FORMAT(1024, "Định dạng tệp không được hỗ trợ. Chỉ chấp nhận các định dạng ảnh: JPG, PNG, WEBP", HttpStatus.BAD_REQUEST),
     FILE_STORAGE_FAILED(1025, "Không thể lưu trữ tệp tin. Vui lòng thử lại sau.", HttpStatus.INTERNAL_SERVER_ERROR),
     CURRENT_PASSWORD_INCORRECT(1026, "Mật khẩu hiện tại không chính xác", HttpStatus.BAD_REQUEST),
     NEW_PASSWORD_SAME_AS_OLD(1027, "Mật khẩu mới không được trùng với mật khẩu hiện tại", HttpStatus.BAD_REQUEST),
-    SESSION_NOT_FOUND(1028, "Không tìm thấy phiên làm việc yêu cầu", HttpStatus.NOT_FOUND);
+    SESSION_NOT_FOUND(1028, "Không tìm thấy phiên làm việc yêu cầu", HttpStatus.NOT_FOUND),
+    COURSE_NOT_FOUND(1030, "Không tìm thấy thông tin khóa học", HttpStatus.NOT_FOUND),
+    CATEGORY_NOT_FOUND(1031, "Không tìm thấy danh mục khóa học", HttpStatus.NOT_FOUND),
+    CLASS_NOT_FOUND(1032, "Không tìm thấy thông tin lớp học", HttpStatus.NOT_FOUND),
+    CLASS_FULL(1033, "Lớp học đã đủ sĩ số học viên, vui lòng chọn lớp học khác", HttpStatus.BAD_REQUEST),
+    CLASS_NOT_OPEN(1034, "Lớp học hiện tại không mở tiếp nhận đăng ký", HttpStatus.BAD_REQUEST),
+    VOUCHER_NOT_FOUND(1035, "Mã giảm giá không tồn tại trên hệ thống", HttpStatus.NOT_FOUND),
+    VOUCHER_EXPIRED(1036, "Mã giảm giá đã hết thời hạn áp dụng", HttpStatus.BAD_REQUEST),
+    VOUCHER_NOT_STARTED(1037, "Mã giảm giá chưa đến thời điểm có hiệu lực", HttpStatus.BAD_REQUEST),
+    VOUCHER_INACTIVE(1038, "Mã giảm giá đã bị tạm ngừng kích hoạt", HttpStatus.BAD_REQUEST),
+    VOUCHER_LIMIT_EXCEEDED(1039, "Mã giảm giá đã hết lượt sử dụng cho phép", HttpStatus.BAD_REQUEST),
+    VOUCHER_MIN_ORDER_NOT_MET(1040, "Đơn đăng ký chưa đạt giá trị tối thiểu để áp dụng mã giảm giá này", HttpStatus.BAD_REQUEST),
+    ENROLLMENT_NOT_FOUND(1041, "Không tìm thấy thông tin đơn đăng ký ghi danh", HttpStatus.NOT_FOUND),
+    ENROLLMENT_ALREADY_EXISTS(1042, "Học viên với số điện thoại hoặc email này đã đăng ký giữ chỗ trong lớp học", HttpStatus.BAD_REQUEST),
+    TERMS_NOT_AGREED(1043, "Vui lòng tích đồng ý với quy chế đào tạo của trung tâm trước khi đăng ký", HttpStatus.BAD_REQUEST),
+    ENROLLMENT_CANNOT_BE_CONFIRMED(1044, "Đơn đăng ký đã hết hạn hoặc đã bị hủy, không thể xác nhận thanh toán", HttpStatus.BAD_REQUEST),
+    RATE_LIMIT_EXCEEDED(1045, "Bạn đã gửi yêu cầu quá nhiều lần. Vui lòng chờ ít phút và thử lại.", HttpStatus.TOO_MANY_REQUESTS),
+    COURSE_CODE_EXISTED(1046, "Mã khóa học đã tồn tại trên hệ thống", HttpStatus.BAD_REQUEST),
+    CLASS_CODE_EXISTED(1047, "Mã lớp học đã tồn tại trên hệ thống", HttpStatus.BAD_REQUEST),
+    VOUCHER_CODE_EXISTED(1048, "Mã giảm giá đã tồn tại trên hệ thống", HttpStatus.BAD_REQUEST),
+    COURSE_HAS_ACTIVE_STUDENTS(1049, "Khóa học đang có lớp học có học viên đăng ký, không thể xóa trực tiếp. Vui lòng chuyển trạng thái sang Tạm Dừng hoặc Lưu Trữ.", HttpStatus.BAD_REQUEST),
+    CLASS_HAS_ACTIVE_STUDENTS(1050, "Lớp học đã có học viên đăng ký giữ chỗ, không thể xóa. Vui lòng chuyển trạng thái sang Đã Đóng.", HttpStatus.BAD_REQUEST);
 
     private final int code;
     private final String message;
@@ -49,5 +70,16 @@ public enum ErrorCode {
         this.message = message;
         this.httpStatus = httpStatus;
     }
-}
 
+    public int getCode() {
+        return code;
+    }
+
+    public String getMessage() {
+        return message;
+    }
+
+    public HttpStatus getHttpStatus() {
+        return httpStatus;
+    }
+}

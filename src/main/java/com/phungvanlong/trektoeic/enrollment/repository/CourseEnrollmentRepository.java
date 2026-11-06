@@ -1,0 +1,66 @@
+package com.phungvanlong.trektoeic.enrollment.repository;
+
+import com.phungvanlong.trektoeic.enrollment.entity.CourseEnrollment;
+import com.phungvanlong.trektoeic.enrollment.enums.EnrollmentStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * Spring Data JPA repository for CourseEnrollment.
+ */
+@Repository
+public interface CourseEnrollmentRepository extends JpaRepository<CourseEnrollment, Long> {
+
+    Optional<CourseEnrollment> findByEnrollmentCodeAndIsDeletedFalse(String enrollmentCode);
+
+    boolean existsByEnrollmentCode(String enrollmentCode);
+
+    Page<CourseEnrollment> findByAccountIdAndIsDeletedFalseOrderByCreatedAtDesc(Long accountId, Pageable pageable);
+
+    /**
+     * Check if an active enrollment already exists for this class by accountId, email, or phone number.
+     * Prevents duplicate bookings from both logged-in users and guest visitors.
+     */
+    @Query("SELECT COUNT(e) > 0 FROM CourseEnrollment e " +
+           "WHERE e.courseClass.id = :classId " +
+           "AND e.isDeleted = false " +
+           "AND e.status IN (:activeStatuses) " +
+           "AND (" +
+           "     (:accountId IS NOT NULL AND e.accountId = :accountId) " +
+           "     OR LOWER(e.studentEmail) = LOWER(:email) " +
+           "     OR e.studentPhone = :phone" +
+           ")")
+    boolean existsActiveEnrollment(
+            @Param("classId") Long classId,
+            @Param("accountId") Long accountId,
+            @Param("email") String email,
+            @Param("phone") String phone,
+            @Param("activeStatuses") List<EnrollmentStatus> activeStatuses
+    );
+
+    /**
+     * Find all expired pending enrollments for background scheduled cleanup.
+     */
+    List<CourseEnrollment> findByStatusAndHoldExpiresAtBeforeAndIsDeletedFalse(
+            EnrollmentStatus status,
+            LocalDateTime now
+    );
+
+    long countByStatusAndIsDeletedFalse(EnrollmentStatus status);
+
+    long countByIsDeletedFalse();
+
+    @Query("SELECT COALESCE(SUM(e.finalFee), 0) FROM CourseEnrollment e WHERE e.status = :status AND e.isDeleted = false")
+    BigDecimal sumFinalFeeByStatus(@Param("status") EnrollmentStatus status);
+
+    List<CourseEnrollment> findTop10ByIsDeletedFalseOrderByCreatedAtDesc();
+}

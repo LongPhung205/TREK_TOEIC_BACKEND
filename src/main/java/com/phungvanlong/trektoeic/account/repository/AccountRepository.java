@@ -1,12 +1,14 @@
 package com.phungvanlong.trektoeic.account.repository;
 
 import com.phungvanlong.trektoeic.account.entity.Account;
+import com.phungvanlong.trektoeic.account.enums.RoleType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -22,5 +24,11 @@ public interface AccountRepository extends JpaRepository<Account, Long>, JpaSpec
     boolean existsByEmail(String email);
 
     boolean existsByPhoneNumber(String phoneNumber);
-}
 
+    long countByIsDeletedFalse();
+
+    long countByRoleRoleCodeAndIsDeletedFalse(RoleType roleCode);
+
+    @Query("SELECT a FROM Account a JOIN FETCH a.role r LEFT JOIN FETCH a.userProfile p WHERE r.roleCode = com.phungvanlong.trektoeic.account.enums.RoleType.TEACHER AND a.isDeleted = false AND a.statusAccount = com.phungvanlong.trektoeic.account.enums.AccountStatus.ACTIVE ORDER BY p.fullName ASC")
+    List<Account> findActiveTeachers();
+}

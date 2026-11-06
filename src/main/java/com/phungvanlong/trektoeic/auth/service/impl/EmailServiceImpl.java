@@ -12,7 +12,12 @@ import org.springframework.stereotype.Service;
 import org.thymeleaf.TemplateEngine;
 import org.thymeleaf.context.Context;
 
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.text.NumberFormat;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 
 @Slf4j
 @Service
@@ -27,6 +32,8 @@ public class EmailServiceImpl implements EmailService {
 
     @Value("${app.mail.from-name:TREK TOEIC Center}")
     private String fromName;
+
+    private static final DateTimeFormatter DATE_TIME_FORMATTER = DateTimeFormatter.ofPattern("HH:mm - dd/MM/yyyy");
 
     @Async
     @Override
@@ -119,5 +126,53 @@ public class EmailServiceImpl implements EmailService {
             log.error("Failed to send password changed alert email to {}: {}", toEmail, ex.getMessage());
         }
     }
-}
 
+    @Async
+    @Override
+    public void sendEnrollmentHoldEmail(
+            String toEmail,
+            String studentName,
+            String enrollmentCode,
+            String courseName,
+            String className,
+            String scheduleText,
+            BigDecimal finalFee,
+            LocalDateTime holdExpiresAt
+    ) {
+        log.info("Sending enrollment hold confirmation email for code {} to {}", enrollmentCode, toEmail);
+        try {
+            Context context = new Context();
+            context.setVariable("studentName", studentName);
+            context.setVariable("enrollmentCode", enrollmentCode);
+            context.setVariable("courseName", courseName);
+            context.setVariable("className", className);
+            context.setVariable("scheduleText", scheduleText);
+
+            NumberFormat currencyFormat = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("vi-VN"));
+            String formattedFee = finalFee != null ? currencyFormat.format(finalFee) : "0 đ";
+            context.setVariable("formattedFee", formattedFee);
+
+            String formattedDeadline = holdExpiresAt != null ? holdExpiresAt.format(DATE_TIME_FORMATTER) : "";
+            context.setVariable("formattedDeadline", formattedDeadline);
+
+            String htmlContent = templateEngine.process("email/email-enrollment-hold-confirmation", context);
+
+            MimeMessage message = mailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(
+                    message,
+                    MimeMessageHelper.MULTIPART_MODE_MIXED_RELATED,
+                    StandardCharsets.UTF_8.name()
+            );
+
+            helper.setFrom(fromEmail, fromName);
+            helper.setTo(toEmail);
+            helper.setSubject("[TREK TOEIC] Xác nhận đăng ký giữ chỗ khóa học: " + enrollmentCode);
+            helper.setText(htmlContent, true);
+
+            mailSender.send(message);
+            log.info("Successfully sent enrollment hold email to {}", toEmail);
+        } catch (Exception ex) {
+            log.error("Failed to send enrollment hold email for code {}: {}", enrollmentCode, ex.getMessage());
+        }
+    }
+}

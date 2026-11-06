@@ -23,6 +23,10 @@ public interface AdminAccountService {
 
     void updateAccountRole(Long accountId, AdminUpdateRoleRequest request, Long adminId, String clientIp, String userAgent);
 
+    AccountProfileResponse updateAccount(Long accountId, com.phungvanlong.trektoeic.account.dto.request.AdminUpdateAccountRequest request, Long adminId, String clientIp, String userAgent);
+
+    String uploadAccountAvatar(Long accountId, org.springframework.web.multipart.MultipartFile file, Long adminId, String clientIp, String userAgent);
+
     PageResponse<AccountAuditLogResponse> getAllAuditLogs(AuditActionType actionType, LocalDate startDate, LocalDate endDate, Pageable pageable);
 }
 

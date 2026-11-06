@@ -1,5 +1,8 @@
 package com.phungvanlong.trektoeic.auth.service;
 
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+
 /**
  * Service for sending asynchronous transactional emails with Thymeleaf HTML templates.
  */
@@ -33,5 +36,27 @@ public interface EmailService {
      * @param device Device/browser info
      */
     void sendPasswordChangedAlertEmail(String toEmail, String fullName, String changeTime, String ipAddress, String device);
-}
 
+    /**
+     * Send enrollment seat reservation confirmation email (24-hour hold).
+     *
+     * @param toEmail Recipient email address
+     * @param studentName Student full name
+     * @param enrollmentCode Unique enrollment code (e.g. DK202411001)
+     * @param courseName Name of course
+     * @param className Name of class
+     * @param scheduleText Class schedule description
+     * @param finalFee Amount to be paid
+     * @param holdExpiresAt Expiration deadline of reservation
+     */
+    void sendEnrollmentHoldEmail(
+            String toEmail,
+            String studentName,
+            String enrollmentCode,
+            String courseName,
+            String className,
+            String scheduleText,
+            BigDecimal finalFee,
+            LocalDateTime holdExpiresAt
+    );
+}
