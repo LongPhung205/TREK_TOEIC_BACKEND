@@ -14,12 +14,12 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class VerifyOtpRequest {
 
-    @NotBlank(message = "Email không được để trống")
-    @Email(message = "Định dạng email không hợp lệ")
+    @NotBlank(message = "{validation.not_blank}")
+    @Email(message = "{validation.invalid_email}")
     private String email;
 
-    @NotBlank(message = "Mã OTP không được để trống")
-    @Pattern(regexp = "^\\d{6}$", message = "Mã OTP phải gồm đúng 6 chữ số")
+    @NotBlank(message = "{validation.not_blank}")
+    @Pattern(regexp = "^\\d{6}$", message = "{validation.otp_format}")
     private String otp;
 }
 

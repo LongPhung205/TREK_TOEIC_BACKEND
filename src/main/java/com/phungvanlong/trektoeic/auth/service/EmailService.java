@@ -2,6 +2,7 @@ package com.phungvanlong.trektoeic.auth.service;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.Locale;
 
 /**
  * Service for sending asynchronous transactional emails with Thymeleaf HTML templates.
@@ -18,6 +19,11 @@ public interface EmailService {
     void sendOtpEmail(String toEmail, String fullName, String otp);
 
     /**
+     * Send account registration OTP email with specific locale.
+     */
+    void sendOtpEmail(String toEmail, String fullName, String otp, Locale locale);
+
+    /**
      * Send password reset email containing secure reset link.
      *
      * @param toEmail Recipient email address
@@ -25,6 +31,11 @@ public interface EmailService {
      * @param resetLink Full reset URL
      */
     void sendResetPasswordEmail(String toEmail, String fullName, String resetLink);
+
+    /**
+     * Send password reset email with specific locale.
+     */
+    void sendResetPasswordEmail(String toEmail, String fullName, String resetLink, Locale locale);
 
     /**
      * Send security warning email after password change.
@@ -38,16 +49,12 @@ public interface EmailService {
     void sendPasswordChangedAlertEmail(String toEmail, String fullName, String changeTime, String ipAddress, String device);
 
     /**
+     * Send security warning email with specific locale.
+     */
+    void sendPasswordChangedAlertEmail(String toEmail, String fullName, String changeTime, String ipAddress, String device, Locale locale);
+
+    /**
      * Send enrollment seat reservation confirmation email (24-hour hold).
-     *
-     * @param toEmail Recipient email address
-     * @param studentName Student full name
-     * @param enrollmentCode Unique enrollment code (e.g. DK202411001)
-     * @param courseName Name of course
-     * @param className Name of class
-     * @param scheduleText Class schedule description
-     * @param finalFee Amount to be paid
-     * @param holdExpiresAt Expiration deadline of reservation
      */
     void sendEnrollmentHoldEmail(
             String toEmail,
@@ -58,5 +65,20 @@ public interface EmailService {
             String scheduleText,
             BigDecimal finalFee,
             LocalDateTime holdExpiresAt
+    );
+
+    /**
+     * Send enrollment seat reservation confirmation email with specific locale.
+     */
+    void sendEnrollmentHoldEmail(
+            String toEmail,
+            String studentName,
+            String enrollmentCode,
+            String courseName,
+            String className,
+            String scheduleText,
+            BigDecimal finalFee,
+            LocalDateTime holdExpiresAt,
+            Locale locale
     );
 }
