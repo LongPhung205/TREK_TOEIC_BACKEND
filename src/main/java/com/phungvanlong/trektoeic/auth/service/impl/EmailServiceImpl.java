@@ -1,6 +1,7 @@
 package com.phungvanlong.trektoeic.auth.service.impl;
 
 import com.phungvanlong.trektoeic.auth.service.EmailService;
+import com.phungvanlong.trektoeic.common.util.MessageUtils;
 import jakarta.mail.internet.MimeMessage;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -34,13 +35,21 @@ public class EmailServiceImpl implements EmailService {
     private String fromName;
 
     private static final DateTimeFormatter DATE_TIME_FORMATTER = DateTimeFormatter.ofPattern("HH:mm - dd/MM/yyyy");
+    private static final Locale DEFAULT_LOCALE = Locale.forLanguageTag("vi-VN");
 
     @Async
     @Override
     public void sendOtpEmail(String toEmail, String fullName, String otp) {
-        log.info("Sending OTP activation email to {}", toEmail);
+        sendOtpEmail(toEmail, fullName, otp, DEFAULT_LOCALE);
+    }
+
+    @Async
+    @Override
+    public void sendOtpEmail(String toEmail, String fullName, String otp, Locale locale) {
+        Locale targetLocale = (locale != null) ? locale : DEFAULT_LOCALE;
+        log.info("Sending OTP activation email to {} with locale {}", toEmail, targetLocale);
         try {
-            Context context = new Context();
+            Context context = new Context(targetLocale);
             context.setVariable("fullName", fullName);
             context.setVariable("otp", otp);
 
@@ -53,9 +62,14 @@ public class EmailServiceImpl implements EmailService {
                     StandardCharsets.UTF_8.name()
             );
 
+            String subject = MessageUtils.getMessage("email.otp.subject", null, targetLocale);
+            if (subject == null || subject.equals("email.otp.subject")) {
+                subject = "[TREK TOEIC] Mã xác thực tài khoản của bạn";
+            }
+
             helper.setFrom(fromEmail, fromName);
             helper.setTo(toEmail);
-            helper.setSubject("[TREK TOEIC] Mã xác thực tài khoản của bạn");
+            helper.setSubject(subject);
             helper.setText(htmlContent, true);
 
             mailSender.send(message);
@@ -68,11 +82,19 @@ public class EmailServiceImpl implements EmailService {
     @Async
     @Override
     public void sendResetPasswordEmail(String toEmail, String fullName, String resetLink) {
-        log.info("Sending reset password email to {}", toEmail);
+        sendResetPasswordEmail(toEmail, fullName, resetLink, DEFAULT_LOCALE);
+    }
+
+    @Async
+    @Override
+    public void sendResetPasswordEmail(String toEmail, String fullName, String resetLink, Locale locale) {
+        Locale targetLocale = (locale != null) ? locale : DEFAULT_LOCALE;
+        log.info("Sending reset password email to {} with locale {}", toEmail, targetLocale);
         try {
-            Context context = new Context();
+            Context context = new Context(targetLocale);
             context.setVariable("fullName", fullName);
             context.setVariable("resetLink", resetLink);
+            context.setVariable("resetUrl", resetLink);
 
             String htmlContent = templateEngine.process("email/email-reset-password", context);
 
@@ -83,9 +105,14 @@ public class EmailServiceImpl implements EmailService {
                     StandardCharsets.UTF_8.name()
             );
 
+            String subject = MessageUtils.getMessage("email.reset.subject", null, targetLocale);
+            if (subject == null || subject.equals("email.reset.subject")) {
+                subject = "[TREK TOEIC] Hướng dẫn khôi phục mật khẩu";
+            }
+
             helper.setFrom(fromEmail, fromName);
             helper.setTo(toEmail);
-            helper.setSubject("[TREK TOEIC] Hướng dẫn khôi phục mật khẩu");
+            helper.setSubject(subject);
             helper.setText(htmlContent, true);
 
             mailSender.send(message);
@@ -98,9 +125,16 @@ public class EmailServiceImpl implements EmailService {
     @Async
     @Override
     public void sendPasswordChangedAlertEmail(String toEmail, String fullName, String changeTime, String ipAddress, String device) {
-        log.info("Sending password changed alert email to {}", toEmail);
+        sendPasswordChangedAlertEmail(toEmail, fullName, changeTime, ipAddress, device, DEFAULT_LOCALE);
+    }
+
+    @Async
+    @Override
+    public void sendPasswordChangedAlertEmail(String toEmail, String fullName, String changeTime, String ipAddress, String device, Locale locale) {
+        Locale targetLocale = (locale != null) ? locale : DEFAULT_LOCALE;
+        log.info("Sending password changed alert email to {} with locale {}", toEmail, targetLocale);
         try {
-            Context context = new Context();
+            Context context = new Context(targetLocale);
             context.setVariable("fullName", fullName);
             context.setVariable("changeTime", changeTime);
             context.setVariable("ipAddress", ipAddress);
@@ -115,9 +149,14 @@ public class EmailServiceImpl implements EmailService {
                     StandardCharsets.UTF_8.name()
             );
 
+            String subject = MessageUtils.getMessage("email.password_changed.subject", null, targetLocale);
+            if (subject == null || subject.equals("email.password_changed.subject")) {
+                subject = "[TREK TOEIC] Cảnh báo bảo mật: Mật khẩu của bạn vừa được thay đổi";
+            }
+
             helper.setFrom(fromEmail, fromName);
             helper.setTo(toEmail);
-            helper.setSubject("[TREK TOEIC] Cảnh báo bảo mật: Mật khẩu của bạn vừa được thay đổi");
+            helper.setSubject(subject);
             helper.setText(htmlContent, true);
 
             mailSender.send(message);
@@ -139,16 +178,33 @@ public class EmailServiceImpl implements EmailService {
             BigDecimal finalFee,
             LocalDateTime holdExpiresAt
     ) {
-        log.info("Sending enrollment hold confirmation email for code {} to {}", enrollmentCode, toEmail);
+        sendEnrollmentHoldEmail(toEmail, studentName, enrollmentCode, courseName, className, scheduleText, finalFee, holdExpiresAt, DEFAULT_LOCALE);
+    }
+
+    @Async
+    @Override
+    public void sendEnrollmentHoldEmail(
+            String toEmail,
+            String studentName,
+            String enrollmentCode,
+            String courseName,
+            String className,
+            String scheduleText,
+            BigDecimal finalFee,
+            LocalDateTime holdExpiresAt,
+            Locale locale
+    ) {
+        Locale targetLocale = (locale != null) ? locale : DEFAULT_LOCALE;
+        log.info("Sending enrollment hold confirmation email for code {} to {} with locale {}", enrollmentCode, toEmail, targetLocale);
         try {
-            Context context = new Context();
+            Context context = new Context(targetLocale);
             context.setVariable("studentName", studentName);
             context.setVariable("enrollmentCode", enrollmentCode);
             context.setVariable("courseName", courseName);
             context.setVariable("className", className);
             context.setVariable("scheduleText", scheduleText);
 
-            NumberFormat currencyFormat = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("vi-VN"));
+            NumberFormat currencyFormat = NumberFormat.getCurrencyInstance(targetLocale);
             String formattedFee = finalFee != null ? currencyFormat.format(finalFee) : "0 đ";
             context.setVariable("formattedFee", formattedFee);
 

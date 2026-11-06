@@ -32,18 +32,21 @@ import com.phungvanlong.trektoeic.auth.service.OtpService;
 import com.phungvanlong.trektoeic.auth.service.TokenBlacklistService;
 import com.phungvanlong.trektoeic.common.exception.AppException;
 import com.phungvanlong.trektoeic.common.exception.ErrorCode;
+import com.phungvanlong.trektoeic.common.util.MessageUtils;
 import com.phungvanlong.trektoeic.common.util.SecurityUtils;
 import com.phungvanlong.trektoeic.security.jwt.JwtTokenProvider;
 import io.jsonwebtoken.Claims;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
+import java.util.Locale;
 import java.util.UUID;
 
 @Slf4j
@@ -91,7 +94,7 @@ public class AuthServiceImpl implements AuthService {
         }
 
         if (request.getTargetScore() != null && request.getTargetScore() % 5 != 0) {
-            throw new AppException(ErrorCode.VALIDATION_FAILED, "Điểm mục tiêu TOEIC phải chia hết cho 5");
+            throw new AppException(ErrorCode.VALIDATION_FAILED, MessageUtils.getMessage("validation.target_score_divisible_by_5"));
         }
 
         String passwordHash = passwordEncoder.encode(request.getPassword());
@@ -111,12 +114,13 @@ public class AuthServiceImpl implements AuthService {
         // Sinh mã OTP 6 số và lưu vào Redis
         String otp = otpService.generateOtp(request.getEmail());
 
-        // Gửi email OTP kích hoạt bất đồng bộ
-        emailService.sendOtpEmail(request.getEmail(), request.getFullName(), otp);
+        // Gửi email OTP kích hoạt bất đồng bộ với Locale hiện tại
+        Locale locale = LocaleContextHolder.getLocale();
+        emailService.sendOtpEmail(request.getEmail(), request.getFullName(), otp, locale);
 
         return RegisterResponse.builder()
                 .email(request.getEmail())
-                .message("Mã xác thực OTP đã được gửi về email của bạn.")
+                .message(MessageUtils.getMessage("auth.otp_sent_to_email"))
                 .cooldownSeconds(60)
                 .build();
     }
@@ -179,7 +183,7 @@ public class AuthServiceImpl implements AuthService {
 
         RegisterTempData tempData = otpService.getRegistrationData(email, RegisterTempData.class);
         if (tempData == null) {
-            throw new AppException(ErrorCode.USER_NOT_FOUND, "Không tìm thấy yêu cầu đăng ký tương ứng hoặc phiên đã hết hạn");
+            throw new AppException(ErrorCode.USER_NOT_FOUND, MessageUtils.getMessage("auth.registration_session_expired"));
         }
 
         if (!otpService.canResendOtp(email)) {
@@ -187,7 +191,8 @@ public class AuthServiceImpl implements AuthService {
         }
 
         String newOtp = otpService.generateOtp(email);
-        emailService.sendOtpEmail(email, tempData.getFullName(), newOtp);
+        Locale locale = LocaleContextHolder.getLocale();
+        emailService.sendOtpEmail(email, tempData.getFullName(), newOtp, locale);
         log.info("Resent OTP for email={}", email);
     }
 
@@ -204,7 +209,7 @@ public class AuthServiceImpl implements AuthService {
             if (account.getLockUntil().isAfter(LocalDateTime.now())) {
                 long remainingMinutes = java.time.Duration.between(LocalDateTime.now(), account.getLockUntil()).toMinutes() + 1;
                 throw new AppException(ErrorCode.ACCOUNT_LOCKED,
-                        String.format("Tài khoản tạm thời bị khóa do đăng nhập sai %d lần liên tiếp. Vui lòng thử lại sau %d phút.", maxFailedAttempts, remainingMinutes));
+                        MessageUtils.getMessage("auth.account_locked_attempts", maxFailedAttempts, remainingMinutes));
             } else {
                 // Khóa đã hết hạn, mở khóa lại
                 account.setLockUntil(null);
@@ -229,13 +234,13 @@ public class AuthServiceImpl implements AuthService {
                 account.setLockUntil(LocalDateTime.now().plusMinutes(lockDurationMinutes));
                 accountRepository.saveAndFlush(account);
                 throw new AppException(ErrorCode.ACCOUNT_LOCKED,
-                        String.format("Tài khoản tạm thời bị khóa do đăng nhập sai %d lần liên tiếp. Vui lòng thử lại sau %d phút.", maxFailedAttempts, lockDurationMinutes));
+                        MessageUtils.getMessage("auth.account_locked_attempts", maxFailedAttempts, lockDurationMinutes));
             }
 
             accountRepository.saveAndFlush(account);
             int remainingAttempts = maxFailedAttempts - attempts;
             throw new AppException(ErrorCode.INVALID_CREDENTIALS,
-                    String.format("Tài khoản hoặc mật khẩu không chính xác. Bạn còn %d lần thử trước khi tài khoản bị khóa tạm thời.", remainingAttempts));
+                    MessageUtils.getMessage("auth.invalid_credentials_remaining", remainingAttempts));
         }
 
         // Đăng nhập thành công -> reset failed attempts
@@ -391,7 +396,7 @@ public class AuthServiceImpl implements AuthService {
         String email = request.getEmail().trim().toLowerCase();
 
         Account account = accountRepository.findByEmail(email)
-                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND, "Không tìm thấy tài khoản với email đã cung cấp"));
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND, MessageUtils.getMessage("auth.account_not_found_email")));
 
         // Vô hiệu hóa mọi token đặt lại mật khẩu cũ chưa sử dụng của tài khoản
         passwordResetTokenRepository.invalidateActiveTokensByAccount(account);
@@ -411,7 +416,8 @@ public class AuthServiceImpl implements AuthService {
         String fullName = profile != null ? profile.getFullName() : "Học viên";
         String resetLink = baseUrl + "/auth/reset-password?token=" + token;
 
-        emailService.sendResetPasswordEmail(email, fullName, resetLink);
+        Locale locale = LocaleContextHolder.getLocale();
+        emailService.sendResetPasswordEmail(email, fullName, resetLink, locale);
         log.info("Issued password reset token for email {}", email);
     }
 

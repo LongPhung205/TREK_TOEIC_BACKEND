@@ -35,6 +35,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.LocalDateTime;
+import java.util.Locale;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -131,7 +132,7 @@ class AuthServiceTest {
         assertNotNull(response);
         assertEquals("student@test.com", response.getEmail());
         verify(otpService).saveRegistrationData(eq("student@test.com"), any(RegisterTempData.class), eq(300L));
-        verify(emailService).sendOtpEmail("student@test.com", "Nguyen Van B", "123456");
+        verify(emailService).sendOtpEmail(eq("student@test.com"), eq("Nguyen Van B"), eq("123456"), any(Locale.class));
     }
 
     @Test
@@ -296,7 +297,7 @@ class AuthServiceTest {
 
         verify(passwordResetTokenRepository).invalidateActiveTokensByAccount(account);
         verify(passwordResetTokenRepository).save(any(PasswordResetToken.class));
-        verify(emailService).sendResetPasswordEmail(eq("student@test.com"), eq("Học viên"), anyString());
+        verify(emailService).sendResetPasswordEmail(eq("student@test.com"), eq("Học viên"), anyString(), any(Locale.class));
     }
 
     @Test

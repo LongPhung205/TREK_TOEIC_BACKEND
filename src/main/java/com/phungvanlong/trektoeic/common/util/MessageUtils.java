@@ -42,5 +42,12 @@ public class MessageUtils {
             return code;
         }
     }
+
+    /**
+     * Overload supporting args array first and Locale last.
+     */
+    public static String getMessage(String code, Object[] args, Locale locale) {
+        return getMessage(code, locale, args);
+    }
 }
 
