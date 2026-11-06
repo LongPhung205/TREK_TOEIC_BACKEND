@@ -1,8 +1,8 @@
 package com.phungvanlong.trektoeic.course.controller;
 
-import com.phungvanlong.trektoeic.common.constant.MessageConstants;
 import com.phungvanlong.trektoeic.common.dto.ApiResponse;
 import com.phungvanlong.trektoeic.common.dto.PageResponse;
+import com.phungvanlong.trektoeic.common.util.MessageUtils;
 import com.phungvanlong.trektoeic.course.dto.request.CourseFilterRequest;
 import com.phungvanlong.trektoeic.course.dto.response.CourseCategoryResponse;
 import com.phungvanlong.trektoeic.course.dto.response.CourseClassResponse;
@@ -33,7 +33,7 @@ public class CourseController {
     @GetMapping("/categories")
     public ResponseEntity<ApiResponse<List<CourseCategoryResponse>>> getCategories() {
         List<CourseCategoryResponse> categories = courseService.getAllCategories();
-        return ResponseEntity.ok(ApiResponse.success(MessageConstants.Course.GET_CATEGORIES_SUCCESS, categories));
+        return ResponseEntity.ok(ApiResponse.success(MessageUtils.getMessage("course.get_categories_success"), categories));
     }
 
     @GetMapping
@@ -59,24 +59,24 @@ public class CourseController {
                 .build();
 
         PageResponse<CourseSummaryResponse> pageResult = courseService.getCourses(filter);
-        return ResponseEntity.ok(ApiResponse.success(MessageConstants.Course.GET_COURSES_SUCCESS, pageResult));
+        return ResponseEntity.ok(ApiResponse.success(MessageUtils.getMessage("course.get_courses_success"), pageResult));
     }
 
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<CourseDetailResponse>> getCourseDetail(@PathVariable Long id) {
         CourseDetailResponse detail = courseService.getCourseDetail(id);
-        return ResponseEntity.ok(ApiResponse.success(MessageConstants.Course.GET_COURSE_DETAIL_SUCCESS, detail));
+        return ResponseEntity.ok(ApiResponse.success(MessageUtils.getMessage("course.get_course_detail_success"), detail));
     }
 
     @GetMapping("/{id}/classes")
     public ResponseEntity<ApiResponse<List<CourseClassResponse>>> getCourseClasses(@PathVariable Long id) {
         List<CourseClassResponse> classes = courseService.getCourseClasses(id);
-        return ResponseEntity.ok(ApiResponse.success(MessageConstants.Course.GET_CLASSES_SUCCESS, classes));
+        return ResponseEntity.ok(ApiResponse.success(MessageUtils.getMessage("course.get_classes_success"), classes));
     }
 
     @GetMapping("/classes/{classId}")
     public ResponseEntity<ApiResponse<CourseClassResponse>> getClassDetail(@PathVariable Long classId) {
         CourseClassResponse classDetail = courseService.getClassDetail(classId);
-        return ResponseEntity.ok(ApiResponse.success(MessageConstants.Course.GET_CLASSES_SUCCESS, classDetail));
+        return ResponseEntity.ok(ApiResponse.success(MessageUtils.getMessage("course.get_classes_success"), classDetail));
     }
 }

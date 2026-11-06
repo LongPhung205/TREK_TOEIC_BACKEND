@@ -21,35 +21,35 @@ import java.time.LocalDate;
 @AllArgsConstructor
 public class CreateClassRequest {
 
-    @NotNull(message = "ID khóa học không được để trống")
+    @NotNull(message = "{validation.not_null}")
     private Long courseId;
 
-    @NotBlank(message = "Mã lớp học không được để trống")
-    @Size(max = 50, message = "Mã lớp học tối đa 50 ký tự")
+    @NotBlank(message = "{validation.not_blank}")
+    @Size(max = 50, message = "{validation.size_max}")
     private String classCode;
 
-    @NotBlank(message = "Tên lớp học không được để trống")
-    @Size(max = 150, message = "Tên lớp học tối đa 150 ký tự")
+    @NotBlank(message = "{validation.not_blank}")
+    @Size(max = 150, message = "{validation.size_max}")
     private String className;
 
-    @NotNull(message = "Hình thức đào tạo không được để trống")
+    @NotNull(message = "{validation.not_null}")
     private LearningFormat learningFormat;
 
-    @NotBlank(message = "Lịch học không được để trống")
-    @Size(max = 100, message = "Lịch học tối đa 100 ký tự")
+    @NotBlank(message = "{validation.not_blank}")
+    @Size(max = 100, message = "{validation.size_max}")
     private String scheduleText;
 
-    @Size(max = 255, message = "Phòng học hoặc link học tối đa 255 ký tự")
+    @Size(max = 255, message = "{validation.size_max}")
     private String roomOrLink;
 
-    @NotNull(message = "Ngày khai giảng không được để trống")
+    @NotNull(message = "{validation.not_null}")
     private LocalDate startDate;
 
-    @NotNull(message = "Ngày kết thúc không được để trống")
+    @NotNull(message = "{validation.not_null}")
     private LocalDate endDate;
 
-    @NotNull(message = "Sĩ số tối đa không được để trống")
-    @Min(value = 1, message = "Sĩ số tối đa phải ít nhất 1 học viên")
+    @NotNull(message = "{validation.not_null}")
+    @Min(value = 1, message = "{validation.min_value}")
     private Integer maxStudents;
 
     private Long teacherId;
