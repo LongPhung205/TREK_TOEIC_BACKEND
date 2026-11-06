@@ -24,10 +24,13 @@ import com.phungvanlong.trektoeic.security.user.UserPrincipal;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Locale;
 
 import java.math.BigDecimal;
 import java.security.SecureRandom;
@@ -144,6 +147,9 @@ public class EnrollmentServiceImpl implements EnrollmentService {
 
         CourseEnrollment savedEnrollment = enrollmentRepository.save(enrollment);
 
+        // Capture locale from HTTP thread before async event handling
+        Locale locale = LocaleContextHolder.getLocale();
+
         // Publish domain event for decoupled email notification
         eventPublisher.publishEvent(new EnrollmentCreatedEvent(
                 this,
@@ -154,7 +160,8 @@ public class EnrollmentServiceImpl implements EnrollmentService {
                 courseClass.getClassName(),
                 courseClass.getScheduleText(),
                 savedEnrollment.getFinalFee(),
-                savedEnrollment.getHoldExpiresAt()
+                savedEnrollment.getHoldExpiresAt(),
+                locale
         ));
 
         log.info("Created enrollment reservation code: {} for student: {} in class: {}",

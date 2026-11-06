@@ -5,6 +5,7 @@ import org.springframework.context.ApplicationEvent;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.Locale;
 
 /**
  * Domain event published when a course enrollment seat reservation is created.
@@ -20,6 +21,7 @@ public class EnrollmentCreatedEvent extends ApplicationEvent {
     private final String scheduleText;
     private final BigDecimal finalFee;
     private final LocalDateTime holdExpiresAt;
+    private final Locale locale;
 
     public EnrollmentCreatedEvent(
             Object source,
@@ -32,6 +34,21 @@ public class EnrollmentCreatedEvent extends ApplicationEvent {
             BigDecimal finalFee,
             LocalDateTime holdExpiresAt
     ) {
+        this(source, toEmail, studentName, enrollmentCode, courseName, className, scheduleText, finalFee, holdExpiresAt, Locale.forLanguageTag("vi"));
+    }
+
+    public EnrollmentCreatedEvent(
+            Object source,
+            String toEmail,
+            String studentName,
+            String enrollmentCode,
+            String courseName,
+            String className,
+            String scheduleText,
+            BigDecimal finalFee,
+            LocalDateTime holdExpiresAt,
+            Locale locale
+    ) {
         super(source);
         this.toEmail = toEmail;
         this.studentName = studentName;
@@ -41,6 +58,7 @@ public class EnrollmentCreatedEvent extends ApplicationEvent {
         this.scheduleText = scheduleText;
         this.finalFee = finalFee;
         this.holdExpiresAt = holdExpiresAt;
+        this.locale = locale != null ? locale : Locale.forLanguageTag("vi");
     }
 }
 

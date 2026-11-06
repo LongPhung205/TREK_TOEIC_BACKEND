@@ -23,35 +23,35 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 public class CreateVoucherRequest {
 
-    @NotBlank(message = "Mã voucher không được để trống")
-    @Size(max = 30, message = "Mã voucher tối đa 30 ký tự")
+    @NotBlank(message = "{validation.not_blank}")
+    @Size(max = 30, message = "{validation.size_max}")
     private String voucherCode;
 
-    @NotBlank(message = "Tên chiến dịch/voucher không được để trống")
-    @Size(max = 150, message = "Tên voucher tối đa 150 ký tự")
+    @NotBlank(message = "{validation.not_blank}")
+    @Size(max = 150, message = "{validation.size_max}")
     private String voucherName;
 
-    @NotNull(message = "Loại giảm giá không được để trống")
+    @NotNull(message = "{validation.not_null}")
     private DiscountType discountType;
 
-    @NotNull(message = "Giá trị giảm giá không được để trống")
-    @DecimalMin(value = "0.0", inclusive = false, message = "Giá trị giảm giá phải lớn hơn 0")
+    @NotNull(message = "{validation.not_null}")
+    @DecimalMin(value = "0.0", inclusive = false, message = "{validation.decimal_min}")
     private BigDecimal discountValue;
 
-    @DecimalMin(value = "0.0", message = "Mức giảm tối đa không được âm")
+    @DecimalMin(value = "0.0", message = "{validation.decimal_min}")
     private BigDecimal maxDiscountAmount;
 
-    @DecimalMin(value = "0.0", message = "Giá trị đơn tối thiểu không được âm")
+    @DecimalMin(value = "0.0", message = "{validation.decimal_min}")
     private BigDecimal minOrderValue;
 
-    @NotNull(message = "Thời điểm bắt đầu không được để trống")
+    @NotNull(message = "{validation.not_null}")
     private LocalDateTime startDate;
 
-    @NotNull(message = "Thời điểm kết thúc không được để trống")
+    @NotNull(message = "{validation.not_null}")
     private LocalDateTime endDate;
 
-    @NotNull(message = "Giới hạn số lượt dùng không được để trống")
-    @Min(value = 1, message = "Giới hạn lượt dùng tối thiểu là 1")
+    @NotNull(message = "{validation.not_null}")
+    @Min(value = 1, message = "{validation.min_value}")
     private Integer usageLimit;
 }
 

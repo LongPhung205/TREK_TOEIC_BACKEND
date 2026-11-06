@@ -22,38 +22,38 @@ import java.math.BigDecimal;
 @AllArgsConstructor
 public class CreateCourseRequest {
 
-    @NotBlank(message = "Mã khóa học không được để trống")
-    @Size(max = 50, message = "Mã khóa học tối đa 50 ký tự")
+    @NotBlank(message = "{validation.not_blank}")
+    @Size(max = 50, message = "{validation.size_max}")
     private String courseCode;
 
-    @NotBlank(message = "Tên khóa học không được để trống")
-    @Size(max = 200, message = "Tên khóa học tối đa 200 ký tự")
+    @NotBlank(message = "{validation.not_blank}")
+    @Size(max = 200, message = "{validation.size_max}")
     private String courseName;
 
-    @NotNull(message = "Danh mục khóa học không được để trống")
+    @NotNull(message = "{validation.not_null}")
     private Long categoryId;
 
-    @NotNull(message = "Mục tiêu điểm số không được để trống")
-    @Min(value = 0, message = "Điểm mục tiêu tối thiểu là 0")
-    @Max(value = 990, message = "Điểm mục tiêu tối đa là 990")
+    @NotNull(message = "{validation.not_null}")
+    @Min(value = 0, message = "{validation.min_value}")
+    @Max(value = 990, message = "{validation.max_value}")
     private Integer targetScore;
 
-    @NotNull(message = "Thời lượng học (tuần) không được để trống")
-    @Min(value = 1, message = "Thời lượng tối thiểu 1 tuần")
+    @NotNull(message = "{validation.not_null}")
+    @Min(value = 1, message = "{validation.min_value}")
     private Integer durationWeeks;
 
-    @NotNull(message = "Tổng số buổi học không được để trống")
-    @Min(value = 1, message = "Tổng số buổi học tối thiểu 1 buổi")
+    @NotNull(message = "{validation.not_null}")
+    @Min(value = 1, message = "{validation.min_value}")
     private Integer totalSessions;
 
-    @NotNull(message = "Học phí gốc không được để trống")
-    @DecimalMin(value = "0.0", inclusive = true, message = "Học phí gốc không được âm")
+    @NotNull(message = "{validation.not_null}")
+    @DecimalMin(value = "0.0", inclusive = true, message = "{validation.decimal_min}")
     private BigDecimal originalFee;
 
-    @DecimalMin(value = "0.0", inclusive = true, message = "Học phí ưu đãi không được âm")
+    @DecimalMin(value = "0.0", inclusive = true, message = "{validation.decimal_min}")
     private BigDecimal discountedFee;
 
-    @Size(max = 255, message = "Đường dẫn ảnh banner tối đa 255 ký tự")
+    @Size(max = 255, message = "{validation.size_max}")
     private String bannerUrl;
 
     private String syllabus;
