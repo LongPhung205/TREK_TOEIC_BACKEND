@@ -1,0 +1,36 @@
+package com.phungvanlong.trektoeic.course.dto.response;
+
+import com.phungvanlong.trektoeic.course.enums.CourseStatus;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+import java.math.BigDecimal;
+
+/**
+ * Summary card response DTO for Course Catalog (DK01).
+ */
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+public class CourseSummaryResponse {
+
+    private Long id;
+    private String courseCode;
+    private String courseName;
+    private Long categoryId;
+    private String categoryName;
+    private Integer targetScore;
+    private Integer durationWeeks;
+    private Integer totalSessions;
+    private BigDecimal originalFee;
+    private BigDecimal discountedFee;
+    private String bannerUrl;
+    private CourseStatus status;
+    private int openClassesCount;
+}
+

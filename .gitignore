@@ -1,8 +1,47 @@
 HELP.md
 target/
-.mvn/wrapper/maven-wrapper.jar
+!.mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
 !**/src/test/**/target/
+
+### Environment & Secrets (TUYỆT ĐỐI KHÔNG COMMIT LÊN GIT) ###
+.env
+.env.*
+*.env
+!.env.example
+!.env.sample
+
+# Profile configurations (Bảo mật - Chặn toàn bộ file dev, prod, local)
+application-*.properties
+application-*.yml
+application-*.yaml
+!application.properties
+!application.yml
+!application.yaml
+!application-*.properties.example
+!application-*.yml.example
+
+### AI Agent Configurations (Local only) ###
+.agents/
+.agent/
+_agents/
+_agent/
+
+### Keystores, Certificates & Private Keys ###
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+*.crt
+*.der
+
+### Logs & Diagnostics ###
+*.log
+logs/
+*.dump
+*.hprof
 
 ### STS ###
 .apt_generated
@@ -15,6 +54,8 @@ target/
 
 ### IntelliJ IDEA ###
 .idea
+!.idea/codeStyles/
+!.idea/codeStyles/**
 *.iws
 *.iml
 *.ipr
@@ -31,3 +72,7 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### OS & Temporary files ###
+.DS_Store
+Thumbs.db

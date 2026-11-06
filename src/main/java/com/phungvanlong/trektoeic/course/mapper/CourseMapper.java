@@ -1,0 +1,119 @@
+package com.phungvanlong.trektoeic.course.mapper;
+
+import com.phungvanlong.trektoeic.course.dto.response.CourseCategoryResponse;
+import com.phungvanlong.trektoeic.course.dto.response.CourseClassResponse;
+import com.phungvanlong.trektoeic.course.dto.response.CourseDetailResponse;
+import com.phungvanlong.trektoeic.course.dto.response.CourseSummaryResponse;
+import com.phungvanlong.trektoeic.course.entity.Course;
+import com.phungvanlong.trektoeic.course.entity.CourseCategory;
+import com.phungvanlong.trektoeic.course.entity.CourseClass;
+import com.phungvanlong.trektoeic.course.enums.ClassStatus;
+import org.springframework.stereotype.Component;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Collectors;
+
+/**
+ * Entity to DTO mapper for Course domain.
+ */
+@Component
+public class CourseMapper {
+
+    public CourseCategoryResponse toCategoryResponse(CourseCategory category) {
+        if (category == null) {
+            return null;
+        }
+        return CourseCategoryResponse.builder()
+                .id(category.getId())
+                .categoryCode(category.getCategoryCode())
+                .categoryName(category.getCategoryName())
+                .description(category.getDescription())
+                .build();
+    }
+
+    public CourseClassResponse toClassResponse(CourseClass courseClass) {
+        if (courseClass == null) {
+            return null;
+        }
+        int max = courseClass.getMaxStudents() != null ? courseClass.getMaxStudents() : 0;
+        int current = courseClass.getCurrentStudents() != null ? courseClass.getCurrentStudents() : 0;
+        int remaining = Math.max(0, max - current);
+
+        String teacherName = null;
+        if (courseClass.getTeacher() != null && courseClass.getTeacher().getUserProfile() != null) {
+            teacherName = courseClass.getTeacher().getUserProfile().getFullName();
+        }
+
+        return CourseClassResponse.builder()
+                .id(courseClass.getId())
+                .courseId(courseClass.getCourse() != null ? courseClass.getCourse().getId() : null)
+                .courseName(courseClass.getCourse() != null ? courseClass.getCourse().getCourseName() : null)
+                .courseBannerUrl(courseClass.getCourse() != null ? courseClass.getCourse().getBannerUrl() : null)
+                .teacherId(courseClass.getTeacherId())
+                .teacherName(teacherName)
+                .classCode(courseClass.getClassCode())
+                .className(courseClass.getClassName())
+                .learningFormat(courseClass.getLearningFormat())
+                .scheduleText(courseClass.getScheduleText())
+                .roomOrLink(courseClass.getRoomOrLink())
+                .startDate(courseClass.getStartDate())
+                .endDate(courseClass.getEndDate())
+                .maxStudents(max)
+                .currentStudents(current)
+                .remainingSeats(remaining)
+                .status(courseClass.getStatus())
+                .build();
+    }
+
+    public CourseSummaryResponse toSummaryResponse(Course course, int openClassesCount) {
+        if (course == null) {
+            return null;
+        }
+        return CourseSummaryResponse.builder()
+                .id(course.getId())
+                .courseCode(course.getCourseCode())
+                .courseName(course.getCourseName())
+                .categoryId(course.getCategory() != null ? course.getCategory().getId() : null)
+                .categoryName(course.getCategory() != null ? course.getCategory().getCategoryName() : null)
+                .targetScore(course.getTargetScore())
+                .durationWeeks(course.getDurationWeeks())
+                .totalSessions(course.getTotalSessions())
+                .originalFee(course.getOriginalFee())
+                .discountedFee(course.getDiscountedFee())
+                .bannerUrl(course.getBannerUrl())
+                .status(course.getStatus())
+                .openClassesCount(openClassesCount)
+                .build();
+    }
+
+    public CourseDetailResponse toDetailResponse(Course course, List<CourseClass> classes) {
+        if (course == null) {
+            return null;
+        }
+        List<CourseClassResponse> classResponses = new ArrayList<>();
+        if (classes != null) {
+            classResponses = classes.stream()
+                    .map(this::toClassResponse)
+                    .collect(Collectors.toList());
+        }
+
+        return CourseDetailResponse.builder()
+                .id(course.getId())
+                .courseCode(course.getCourseCode())
+                .courseName(course.getCourseName())
+                .categoryId(course.getCategory() != null ? course.getCategory().getId() : null)
+                .categoryName(course.getCategory() != null ? course.getCategory().getCategoryName() : null)
+                .targetScore(course.getTargetScore())
+                .durationWeeks(course.getDurationWeeks())
+                .totalSessions(course.getTotalSessions())
+                .originalFee(course.getOriginalFee())
+                .discountedFee(course.getDiscountedFee())
+                .bannerUrl(course.getBannerUrl())
+                .syllabus(course.getSyllabus())
+                .status(course.getStatus())
+                .classes(classResponses)
+                .build();
+    }
+}
+
