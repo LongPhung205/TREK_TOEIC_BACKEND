@@ -15,6 +15,7 @@ import com.phungvanlong.trektoeic.common.constant.PaginationConstants;
 import com.phungvanlong.trektoeic.common.dto.ApiResponse;
 import com.phungvanlong.trektoeic.common.dto.PageResponse;
 import com.phungvanlong.trektoeic.common.util.IpUtils;
+import com.phungvanlong.trektoeic.common.util.MessageUtils;
 import com.phungvanlong.trektoeic.common.util.SecurityUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -85,7 +86,7 @@ public class AdminAccountController {
         String userAgent = IpUtils.getUserAgent(servletRequest);
 
         adminAccountService.updateAccountStatus(accountId, request, adminId, clientIp, userAgent);
-        return ResponseEntity.ok(ApiResponse.success(MessageConstants.Account.UPDATE_STATUS_SUCCESS, null));
+        return ResponseEntity.ok(ApiResponse.success(MessageUtils.getMessage("account.update_status_success"), null));
     }
 
     @PatchMapping("/{accountId}/role")
@@ -100,7 +101,7 @@ public class AdminAccountController {
         String userAgent = IpUtils.getUserAgent(servletRequest);
 
         adminAccountService.updateAccountRole(accountId, request, adminId, clientIp, userAgent);
-        return ResponseEntity.ok(ApiResponse.success(MessageConstants.Account.UPDATE_ROLE_SUCCESS, null));
+        return ResponseEntity.ok(ApiResponse.success(MessageUtils.getMessage("account.update_role_success"), null));
     }
 
     @PutMapping("/{accountId}")
@@ -115,7 +116,7 @@ public class AdminAccountController {
         String userAgent = IpUtils.getUserAgent(servletRequest);
 
         AccountProfileResponse response = adminAccountService.updateAccount(accountId, request, adminId, clientIp, userAgent);
-        return ResponseEntity.ok(ApiResponse.success("Cập nhật thông tin tài khoản thành công", response));
+        return ResponseEntity.ok(ApiResponse.success(MessageUtils.getMessage("account.update_account_success"), response));
     }
 
     @PostMapping(value = "/{accountId}/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -130,7 +131,7 @@ public class AdminAccountController {
         String userAgent = IpUtils.getUserAgent(servletRequest);
 
         String avatarUrl = adminAccountService.uploadAccountAvatar(accountId, file, adminId, clientIp, userAgent);
-        return ResponseEntity.ok(ApiResponse.success(MessageConstants.Account.UPLOAD_AVATAR_SUCCESS, avatarUrl));
+        return ResponseEntity.ok(ApiResponse.success(MessageUtils.getMessage("account.upload_avatar_success"), avatarUrl));
     }
 
     @GetMapping("/audit-logs")
