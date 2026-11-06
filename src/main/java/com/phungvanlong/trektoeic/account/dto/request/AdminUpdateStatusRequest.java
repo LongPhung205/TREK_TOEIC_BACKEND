@@ -15,7 +15,7 @@ import lombok.Setter;
 @Builder
 public class AdminUpdateStatusRequest {
 
-    @NotNull(message = "Trạng thái tài khoản không được để trống")
+    @NotNull(message = "{validation.not_null}")
     private AccountStatus status;
 
     private String reason;

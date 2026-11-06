@@ -17,4 +17,3 @@ public class ForgotPasswordRequest {
     @Email(message = "{validation.invalid_email}")
     private String email;
 }
-

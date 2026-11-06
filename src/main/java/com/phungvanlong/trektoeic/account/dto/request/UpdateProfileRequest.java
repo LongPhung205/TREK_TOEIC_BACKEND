@@ -22,37 +22,37 @@ import java.time.LocalDate;
 @Builder
 public class UpdateProfileRequest {
 
-    @NotBlank(message = "Họ và tên không được để trống")
-    @Size(max = 100, message = "Họ và tên tối đa 100 ký tự")
-    @Pattern(regexp = "^[\\p{L}\\s]+$", message = "Họ và tên chỉ được chứa chữ cái và khoảng trắng")
+    @NotBlank(message = "{validation.not_blank}")
+    @Size(max = 100, message = "{validation.size_max}")
+    @Pattern(regexp = "^[\\p{L}\\s]+$", message = "{validation.full_name_letters_only}")
     private String fullName;
 
-    @NotBlank(message = "Số điện thoại không được để trống")
-    @Pattern(regexp = "^0\\d{9}$", message = "Số điện thoại phải gồm đúng 10 chữ số và bắt đầu bằng số 0")
+    @NotBlank(message = "{validation.not_blank}")
+    @Pattern(regexp = "^0\\d{9}$", message = "{validation.invalid_phone}")
     private String phoneNumber;
 
     private Gender gender;
 
-    @PastOrPresent(message = "Ngày sinh không hợp lệ (không được lớn hơn ngày hiện tại)")
+    @PastOrPresent(message = "{validation.past_or_present}")
     private LocalDate dateOfBirth;
 
-    @Size(max = 255, message = "Địa chỉ liên hệ tối đa 255 ký tự")
+    @Size(max = 255, message = "{validation.size_max}")
     private String address;
 
-    @Size(max = 500, message = "Tiểu sử giới thiệu tối đa 500 ký tự")
+    @Size(max = 500, message = "{validation.size_max}")
     private String bio;
 
     // Trường thông tin chuyên biệt cho STUDENT
-    @Min(value = 10, message = "Mục tiêu điểm TOEIC tối thiểu là 10")
-    @Max(value = 990, message = "Mục tiêu điểm TOEIC tối đa là 990")
+    @Min(value = 10, message = "{validation.min_value}")
+    @Max(value = 990, message = "{validation.max_value}")
     private Integer targetScore;
 
     // Trường thông tin chuyên biệt cho TEACHER
-    @Size(max = 150, message = "Chuyên môn giảng dạy tối đa 150 ký tự")
+    @Size(max = 150, message = "{validation.size_max}")
     private String specialization;
 
-    @Min(value = 0, message = "Số năm kinh nghiệm không được âm")
-    @Max(value = 60, message = "Số năm kinh nghiệm không hợp lệ")
+    @Min(value = 0, message = "{validation.min_value}")
+    @Max(value = 60, message = "{validation.max_value}")
     private Integer experienceYears;
 
     private String certificateDetails;

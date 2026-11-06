@@ -37,6 +37,7 @@ import com.phungvanlong.trektoeic.common.util.SecurityUtils;
 import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -51,6 +52,7 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 @Service
 @RequiredArgsConstructor
@@ -216,7 +218,8 @@ public class AccountServiceImpl implements AccountService {
         String changeTime = DateTimeFormatter.ofPattern("HH:mm:ss dd/MM/yyyy").format(LocalDateTime.now());
         String device = userAgent != null ? userAgent : "Trình duyệt Web";
 
-        emailService.sendPasswordChangedAlertEmail(account.getEmail(), fullName, changeTime, clientIp, device);
+        Locale locale = LocaleContextHolder.getLocale();
+        emailService.sendPasswordChangedAlertEmail(account.getEmail(), fullName, changeTime, clientIp, device, locale);
         log.info("Successfully changed password and sent security email for accountId={}", accountId);
     }
 

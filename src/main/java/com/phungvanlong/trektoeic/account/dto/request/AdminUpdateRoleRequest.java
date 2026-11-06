@@ -15,6 +15,6 @@ import lombok.Setter;
 @Builder
 public class AdminUpdateRoleRequest {
 
-    @NotNull(message = "Vai trò không được để trống")
+    @NotNull(message = "{validation.not_null}")
     private RoleType role;
 }
