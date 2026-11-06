@@ -222,7 +222,8 @@ public class EmailServiceImpl implements EmailService {
 
             helper.setFrom(fromEmail, fromName);
             helper.setTo(toEmail);
-            helper.setSubject("[TREK TOEIC] Xác nhận đăng ký giữ chỗ khóa học: " + enrollmentCode);
+            String subject = MessageUtils.getMessage("email.enrollment_hold.subject", new Object[]{enrollmentCode}, targetLocale);
+            helper.setSubject(subject);
             helper.setText(htmlContent, true);
 
             mailSender.send(message);
