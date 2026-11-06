@@ -30,6 +30,9 @@ public class CreateCourseRequest {
     @Size(max = 200, message = "{validation.size_max}")
     private String courseName;
 
+    @Size(max = 200, message = "{validation.size_max}")
+    private String courseNameEn;
+
     @NotNull(message = "{validation.not_null}")
     private Long categoryId;
 

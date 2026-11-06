@@ -22,6 +22,7 @@ public class CourseSummaryResponse {
     private Long id;
     private String courseCode;
     private String courseName;
+    private String courseNameEn;
     private Long categoryId;
     private String categoryName;
     private Integer targetScore;

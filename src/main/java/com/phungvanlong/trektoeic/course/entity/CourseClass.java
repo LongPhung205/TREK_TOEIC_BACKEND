@@ -56,6 +56,9 @@ public class CourseClass extends BaseAuditEntity {
     @Column(name = "class_name", nullable = false, length = 150)
     private String className;
 
+    @Column(name = "class_name_en", length = 150)
+    private String classNameEn;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "learning_format", nullable = false, length = 20)
     @Builder.Default

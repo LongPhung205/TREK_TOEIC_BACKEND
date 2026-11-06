@@ -26,6 +26,9 @@ public class UpdateClassRequest {
     @Size(max = 150, message = "{validation.size_max}")
     private String className;
 
+    @Size(max = 150, message = "{validation.size_max}")
+    private String classNameEn;
+
     @NotNull(message = "{validation.not_null}")
     private LearningFormat learningFormat;
 

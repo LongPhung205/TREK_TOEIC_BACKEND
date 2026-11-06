@@ -151,9 +151,14 @@ public class CourseServiceImpl implements CourseService {
         CourseCategory category = courseCategoryRepository.findById(request.getCategoryId())
                 .orElseThrow(() -> new AppException(ErrorCode.CATEGORY_NOT_FOUND));
 
+        String courseNameEn = (request.getCourseNameEn() != null && !request.getCourseNameEn().isBlank())
+                ? request.getCourseNameEn().trim()
+                : request.getCourseName().trim();
+
         Course course = Course.builder()
                 .courseCode(courseCode)
                 .courseName(request.getCourseName().trim())
+                .courseNameEn(courseNameEn)
                 .category(category)
                 .targetScore(request.getTargetScore())
                 .durationWeeks(request.getDurationWeeks())
@@ -182,10 +187,15 @@ public class CourseServiceImpl implements CourseService {
             throw new AppException(ErrorCode.CLASS_CODE_EXISTED);
         }
 
+        String classNameEn = (request.getClassNameEn() != null && !request.getClassNameEn().isBlank())
+                ? request.getClassNameEn().trim()
+                : request.getClassName().trim();
+
         CourseClass courseClass = CourseClass.builder()
                 .course(course)
                 .classCode(classCode)
                 .className(request.getClassName().trim())
+                .classNameEn(classNameEn)
                 .learningFormat(request.getLearningFormat())
                 .scheduleText(request.getScheduleText().trim())
                 .roomOrLink(request.getRoomOrLink())
@@ -212,6 +222,9 @@ public class CourseServiceImpl implements CourseService {
                 .orElseThrow(() -> new AppException(ErrorCode.CATEGORY_NOT_FOUND));
 
         course.setCourseName(request.getCourseName().trim());
+        if (request.getCourseNameEn() != null && !request.getCourseNameEn().isBlank()) {
+            course.setCourseNameEn(request.getCourseNameEn().trim());
+        }
         course.setCategory(category);
         course.setTargetScore(request.getTargetScore());
         course.setDurationWeeks(request.getDurationWeeks());
@@ -276,6 +289,9 @@ public class CourseServiceImpl implements CourseService {
         }
 
         courseClass.setClassName(request.getClassName().trim());
+        if (request.getClassNameEn() != null && !request.getClassNameEn().isBlank()) {
+            courseClass.setClassNameEn(request.getClassNameEn().trim());
+        }
         courseClass.setLearningFormat(request.getLearningFormat());
         courseClass.setScheduleText(request.getScheduleText().trim());
         courseClass.setRoomOrLink(request.getRoomOrLink() != null ? request.getRoomOrLink().trim() : null);

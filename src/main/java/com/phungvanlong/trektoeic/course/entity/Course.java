@@ -51,6 +51,9 @@ public class Course extends BaseAuditEntity {
     @Column(name = "course_name", nullable = false, length = 200)
     private String courseName;
 
+    @Column(name = "course_name_en", length = 200)
+    private String courseNameEn;
+
     @Column(name = "target_score", nullable = false)
     private Integer targetScore;
 

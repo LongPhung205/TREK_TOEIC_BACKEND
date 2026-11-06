@@ -23,11 +23,13 @@ public class CourseClassResponse {
     private Long id;
     private Long courseId;
     private String courseName;
+    private String courseNameEn;
     private String courseBannerUrl;
     private Long teacherId;
     private String teacherName;
     private String classCode;
     private String className;
+    private String classNameEn;
     private LearningFormat learningFormat;
     private String scheduleText;
     private String roomOrLink;
