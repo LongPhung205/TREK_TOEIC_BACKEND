@@ -21,25 +21,25 @@ import lombok.Setter;
 @Builder
 public class CreateEnrollmentRequest {
 
-    @NotNull(message = "Vui lòng chọn lớp học để đăng ký")
+    @NotNull(message = "{validation.not_null}")
     private Long classId;
 
-    @NotBlank(message = "Họ và tên không được để trống")
+    @NotBlank(message = "{validation.not_blank}")
     private String studentName;
 
-    @NotBlank(message = "Số điện thoại không được để trống")
-    @Pattern(regexp = "^0[0-9]{9}$", message = "Số điện thoại không đúng định dạng 10 chữ số bắt đầu bằng số 0")
+    @NotBlank(message = "{validation.not_blank}")
+    @Pattern(regexp = "^0[0-9]{9}$", message = "{validation.invalid_phone}")
     private String studentPhone;
 
-    @NotBlank(message = "Email không được để trống")
-    @Email(message = "Email không đúng định dạng chuẩn")
+    @NotBlank(message = "{validation.not_blank}")
+    @Email(message = "{validation.invalid_email}")
     private String studentEmail;
 
     private String voucherCode;
 
     private String note;
 
-    @AssertTrue(message = "Vui lòng đồng ý với quy chế đào tạo của trung tâm trước khi đăng ký")
+    @AssertTrue(message = "{validation.terms_must_be_agreed}")
     private boolean termsAgreed;
 }
 

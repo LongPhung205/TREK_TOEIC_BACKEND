@@ -1,10 +1,10 @@
 package com.phungvanlong.trektoeic.enrollment.controller;
 
-import com.phungvanlong.trektoeic.common.constant.MessageConstants;
 import com.phungvanlong.trektoeic.common.dto.ApiResponse;
 import com.phungvanlong.trektoeic.common.dto.PageResponse;
 import com.phungvanlong.trektoeic.common.exception.AppException;
 import com.phungvanlong.trektoeic.common.exception.ErrorCode;
+import com.phungvanlong.trektoeic.common.util.MessageUtils;
 import com.phungvanlong.trektoeic.common.util.SecurityUtils;
 import com.phungvanlong.trektoeic.enrollment.dto.request.ApplyVoucherRequest;
 import com.phungvanlong.trektoeic.enrollment.dto.request.CreateEnrollmentRequest;
@@ -54,7 +54,7 @@ public class EnrollmentController {
             throw new AppException(ErrorCode.RATE_LIMIT_EXCEEDED);
         }
         VoucherApplyResponse response = voucherService.applyVoucher(request);
-        return ResponseEntity.ok(ApiResponse.success(MessageConstants.Enrollment.APPLY_VOUCHER_SUCCESS, response));
+        return ResponseEntity.ok(ApiResponse.success(MessageUtils.getMessage("enrollment.apply_voucher_success"), response));
     }
 
     @PostMapping
@@ -63,7 +63,7 @@ public class EnrollmentController {
             @Valid @RequestBody CreateEnrollmentRequest request) {
         Long currentUserId = SecurityUtils.getCurrentUserId();
         EnrollmentResponse response = enrollmentService.createEnrollment(currentUserId, request);
-        return ResponseEntity.ok(ApiResponse.success(MessageConstants.Enrollment.CREATE_ENROLLMENT_SUCCESS, response));
+        return ResponseEntity.ok(ApiResponse.success(MessageUtils.getMessage("enrollment.create_enrollment_success"), response));
     }
 
     @GetMapping("/{enrollmentCode}")
@@ -71,7 +71,7 @@ public class EnrollmentController {
     public ResponseEntity<ApiResponse<EnrollmentResponse>> getEnrollmentByCode(
             @PathVariable String enrollmentCode) {
         EnrollmentResponse response = enrollmentService.getEnrollmentByCode(enrollmentCode);
-        return ResponseEntity.ok(ApiResponse.success(MessageConstants.Enrollment.GET_ENROLLMENT_SUCCESS, response));
+        return ResponseEntity.ok(ApiResponse.success(MessageUtils.getMessage("enrollment.get_enrollment_success"), response));
     }
 
     @GetMapping("/my")
@@ -87,7 +87,7 @@ public class EnrollmentController {
 
         Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
         PageResponse<EnrollmentResponse> response = enrollmentService.getMyEnrollments(currentUserId, pageable);
-        return ResponseEntity.ok(ApiResponse.success(MessageConstants.Enrollment.GET_MY_ENROLLMENTS_SUCCESS, response));
+        return ResponseEntity.ok(ApiResponse.success(MessageUtils.getMessage("enrollment.get_my_enrollments_success"), response));
     }
 
     @PatchMapping("/{enrollmentCode}/cancel")
@@ -100,7 +100,7 @@ public class EnrollmentController {
             throw new AppException(ErrorCode.UNAUTHORIZED);
         }
         EnrollmentResponse response = enrollmentService.cancelEnrollment(enrollmentCode, reason);
-        return ResponseEntity.ok(ApiResponse.success("Hủy đơn giữ chỗ thành công", response));
+        return ResponseEntity.ok(ApiResponse.success(MessageUtils.getMessage("enrollment.cancel_success"), response));
     }
 
     @PatchMapping("/{enrollmentCode}/confirm-payment")
@@ -108,7 +108,7 @@ public class EnrollmentController {
     public ResponseEntity<ApiResponse<EnrollmentResponse>> confirmPayment(
             @PathVariable String enrollmentCode) {
         EnrollmentResponse response = enrollmentService.confirmPayment(enrollmentCode);
-        return ResponseEntity.ok(ApiResponse.success("Xác nhận thanh toán học phí thành công", response));
+        return ResponseEntity.ok(ApiResponse.success(MessageUtils.getMessage("enrollment.confirm_payment_success"), response));
     }
 }
 
