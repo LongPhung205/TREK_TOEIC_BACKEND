@@ -1,6 +1,7 @@
 package com.phungvanlong.trektoeic.common.exception;
 
 import com.phungvanlong.trektoeic.common.dto.ApiResponse;
+import io.swagger.v3.oas.annotations.Hidden;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -18,6 +19,7 @@ import java.util.Map;
  * Centralized exception handling across all controllers.
  */
 @Slf4j
+@Hidden
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
