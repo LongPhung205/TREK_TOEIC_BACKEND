@@ -31,7 +31,7 @@ public class SessionNotificationService {
     public void notifySessionAdjustment(ScheduledSession session, String adjustmentType, String note) {
         Long classId = session.getCourseClass().getId();
         List<CourseEnrollment> enrollments = enrollmentRepository
-                .findByCourseClassIdAndStatusAndIsDeletedFalse(classId, EnrollmentStatus.CONFIRMED);
+                .findByCourseClassIdAndStatusAndIsDeletedFalse(classId, EnrollmentStatus.PAID);
 
         if (enrollments.isEmpty()) {
             log.info("No confirmed students found for class id {} to notify about session adjustment {}", classId, session.getId());

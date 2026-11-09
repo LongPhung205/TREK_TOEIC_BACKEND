@@ -16,4 +16,6 @@ public interface StudentSuspensionRepository extends JpaRepository<StudentSuspen
     List<StudentSuspension> findByCourseClassIdAndIsDeletedFalse(Long classId);
 
     List<StudentSuspension> findByStatusAndIsDeletedFalse(SuspensionStatus status);
+
+    List<StudentSuspension> findAllByIsDeletedFalseOrderByCreatedAtDesc();
 }
