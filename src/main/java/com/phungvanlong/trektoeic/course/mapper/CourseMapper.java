@@ -28,6 +28,7 @@ public class CourseMapper {
                 .id(category.getId())
                 .categoryCode(category.getCategoryCode())
                 .categoryName(category.getCategoryName())
+                .categoryNameEn(category.getCategoryNameEn() != null ? category.getCategoryNameEn() : category.getCategoryName())
                 .description(category.getDescription())
                 .build();
     }
@@ -79,6 +80,7 @@ public class CourseMapper {
                 .courseNameEn(course.getCourseNameEn())
                 .categoryId(course.getCategory() != null ? course.getCategory().getId() : null)
                 .categoryName(course.getCategory() != null ? course.getCategory().getCategoryName() : null)
+                .categoryNameEn(course.getCategory() != null ? (course.getCategory().getCategoryNameEn() != null ? course.getCategory().getCategoryNameEn() : course.getCategory().getCategoryName()) : null)
                 .targetScore(course.getTargetScore())
                 .durationWeeks(course.getDurationWeeks())
                 .totalSessions(course.getTotalSessions())
@@ -108,6 +110,7 @@ public class CourseMapper {
                 .courseNameEn(course.getCourseNameEn())
                 .categoryId(course.getCategory() != null ? course.getCategory().getId() : null)
                 .categoryName(course.getCategory() != null ? course.getCategory().getCategoryName() : null)
+                .categoryNameEn(course.getCategory() != null ? (course.getCategory().getCategoryNameEn() != null ? course.getCategory().getCategoryNameEn() : course.getCategory().getCategoryName()) : null)
                 .targetScore(course.getTargetScore())
                 .durationWeeks(course.getDurationWeeks())
                 .totalSessions(course.getTotalSessions())

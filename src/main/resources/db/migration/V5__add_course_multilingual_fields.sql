@@ -51,3 +51,4 @@ WHERE class_code = 'TOEICFAST_K05_ONLINE';
 -- 4. Đảm bảo fallback an toàn nếu có bản ghi khác chưa có tên tiếng Anh
 UPDATE course SET course_name_en = course_name WHERE course_name_en IS NULL;
 UPDATE course_class SET class_name_en = class_name WHERE class_name_en IS NULL;
+

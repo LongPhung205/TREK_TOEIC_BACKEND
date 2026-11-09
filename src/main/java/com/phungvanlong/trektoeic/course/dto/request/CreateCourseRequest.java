@@ -61,4 +61,3 @@ public class CreateCourseRequest {
 
     private String syllabus;
 }
-
