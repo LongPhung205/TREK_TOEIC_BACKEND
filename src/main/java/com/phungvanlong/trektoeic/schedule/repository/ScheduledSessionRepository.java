@@ -84,4 +84,30 @@ public interface ScheduledSessionRepository extends JpaRepository<ScheduledSessi
     );
 
     void deleteByCourseClassId(Long classId);
+
+    @Query("""
+        SELECT s FROM ScheduledSession s
+        JOIN FETCH s.courseClass c
+        JOIN FETCH c.course co
+        JOIN FETCH s.teacher t
+        LEFT JOIN FETCH t.userProfile up
+        LEFT JOIN FETCH s.classroom r
+        WHERE s.teacher.id = :teacherId
+          AND s.sessionDate BETWEEN :startDate AND :endDate
+          AND s.isDeleted = false
+        ORDER BY s.sessionDate ASC, s.startTime ASC
+    """)
+    List<ScheduledSession> findTeacherSessionsBetween(
+            @Param("teacherId") Long teacherId,
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate
+    );
+
+    long countByTeacherIdAndStatusAndIsDeletedFalse(Long teacherId, SessionStatus status);
+
+    long countByTeacherIdAndIsDeletedFalse(Long teacherId);
+
+    long countByTeacherIdAndSessionDateBetweenAndIsDeletedFalse(Long teacherId, LocalDate startDate, LocalDate endDate);
+
+    long countByTeacherIdAndSessionDateAndIsDeletedFalse(Long teacherId, LocalDate sessionDate);
 }
