@@ -23,6 +23,7 @@ public class TeacherClassSummaryResponse {
     private LearningFormat learningFormat;
     private String classroomName;
     private String roomOrLink;
+    private String bannerUrl;
     private Integer currentStudents;
     private Integer maxStudents;
     private Double capacityRatePercent;

@@ -27,6 +27,7 @@ public class ClassSummaryResponse {
     private LearningFormat learningFormat;
     private String scheduleText;
     private String roomOrLink;
+    private String bannerUrl;
     private LocalDate startDate;
     private LocalDate endDate;
     private int maxStudents;

@@ -44,6 +44,9 @@ public class CreateClassRequest {
     @Size(max = 255, message = "{validation.size_max}")
     private String roomOrLink;
 
+    @Size(max = 500, message = "{validation.size_max}")
+    private String bannerUrl;
+
     @NotNull(message = "{validation.not_null}")
     private LocalDate startDate;
 
@@ -57,4 +60,3 @@ public class CreateClassRequest {
 
     private java.util.List<com.phungvanlong.trektoeic.schedule.dto.request.ClassScheduleItemRequest> schedules;
 }
-

@@ -357,6 +357,7 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
                 .maxStudents(request.getMaxStudents())
                 .currentStudents(0)
                 .status(ClassStatus.OPEN)
+                .bannerUrl(request.getBannerUrl() != null && !request.getBannerUrl().isBlank() ? request.getBannerUrl().trim() : null)
                 .build();
 
         CourseClass savedClass = courseClassRepository.save(courseClass);
@@ -396,6 +397,9 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
         courseClass.setStartDate(request.getStartDate());
         courseClass.setMaxStudents(request.getMaxStudents());
         courseClass.setStatus(request.getStatus());
+        if (request.getBannerUrl() != null) {
+            courseClass.setBannerUrl(request.getBannerUrl().trim().isEmpty() ? null : request.getBannerUrl().trim());
+        }
 
         if (request.getEndDate() != null) {
             courseClass.setEndDate(request.getEndDate());
@@ -577,6 +581,7 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
                 .learningFormat(c.getLearningFormat())
                 .scheduleText(c.getScheduleText())
                 .roomOrLink(c.getRoomOrLink())
+                .bannerUrl(c.getBannerUrl() != null && !c.getBannerUrl().isBlank() ? c.getBannerUrl() : (c.getCourse() != null ? c.getCourse().getBannerUrl() : null))
                 .startDate(c.getStartDate())
                 .endDate(c.getEndDate())
                 .maxStudents(max)
