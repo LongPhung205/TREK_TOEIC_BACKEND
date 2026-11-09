@@ -11,6 +11,7 @@ import com.phungvanlong.trektoeic.course.enums.ClassStatus;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -42,8 +43,10 @@ public class CourseMapper {
         int remaining = Math.max(0, max - current);
 
         String teacherName = null;
+        String teacherAvatarUrl = null;
         if (courseClass.getTeacher() != null && courseClass.getTeacher().getUserProfile() != null) {
             teacherName = courseClass.getTeacher().getUserProfile().getFullName();
+            teacherAvatarUrl = courseClass.getTeacher().getUserProfile().getAvatarUrl();
         }
 
         return CourseClassResponse.builder()
@@ -55,6 +58,7 @@ public class CourseMapper {
                 .bannerUrl(courseClass.getBannerUrl() != null && !courseClass.getBannerUrl().isBlank() ? courseClass.getBannerUrl() : (courseClass.getCourse() != null ? courseClass.getCourse().getBannerUrl() : null))
                 .teacherId(courseClass.getTeacherId())
                 .teacherName(teacherName)
+                .teacherAvatarUrl(teacherAvatarUrl)
                 .classCode(courseClass.getClassCode())
                 .className(courseClass.getClassName())
                 .classNameEn(courseClass.getClassNameEn())
@@ -71,6 +75,10 @@ public class CourseMapper {
     }
 
     public CourseSummaryResponse toSummaryResponse(Course course, int openClassesCount) {
+        return toSummaryResponse(course, openClassesCount, Collections.emptyList());
+    }
+
+    public CourseSummaryResponse toSummaryResponse(Course course, int openClassesCount, List<CourseClassResponse> classes) {
         if (course == null) {
             return null;
         }
@@ -90,6 +98,7 @@ public class CourseMapper {
                 .bannerUrl(course.getBannerUrl())
                 .status(course.getStatus())
                 .openClassesCount(openClassesCount)
+                .classes(classes != null ? classes : Collections.emptyList())
                 .build();
     }
 

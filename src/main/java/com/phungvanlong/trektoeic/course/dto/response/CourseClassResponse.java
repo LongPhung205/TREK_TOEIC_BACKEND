@@ -28,6 +28,7 @@ public class CourseClassResponse {
     private String bannerUrl;
     private Long teacherId;
     private String teacherName;
+    private String teacherAvatarUrl;
     private String classCode;
     private String className;
     private String classNameEn;
