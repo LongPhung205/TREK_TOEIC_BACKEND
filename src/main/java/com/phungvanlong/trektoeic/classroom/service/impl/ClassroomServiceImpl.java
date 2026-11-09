@@ -59,7 +59,7 @@ public class ClassroomServiceImpl implements ClassroomService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<ClassroomResponse> getAvailableClassrooms(Campus campus, RoomType roomType, Integer minCapacity) {
+    public List<ClassroomResponse> getAvailableClassrooms(String campus, RoomType roomType, Integer minCapacity) {
         ClassroomFilterRequest filter = ClassroomFilterRequest.builder()
                 .campus(campus)
                 .roomType(roomType)

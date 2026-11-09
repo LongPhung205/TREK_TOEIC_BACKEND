@@ -29,7 +29,7 @@ public class AdminTimetableController {
     @GetMapping
     @Operation(summary = "Get weekly timetable matrix grid by campus and date in week")
     public ResponseEntity<ApiResponse<TimetableGridResponse>> getWeeklyTimetable(
-            @RequestParam(required = false) Campus campus,
+            @RequestParam(required = false) String campus,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date
     ) {
         TimetableGridResponse grid = timetableService.getWeeklyTimetable(campus, date);
@@ -39,7 +39,7 @@ public class AdminTimetableController {
     @GetMapping("/export-excel")
     @Operation(summary = "Export master weekly timetable to Excel (.xlsx)")
     public ResponseEntity<byte[]> exportTimetableExcel(
-            @RequestParam(required = false) Campus campus,
+            @RequestParam(required = false) String campus,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date
     ) {
         TimetableGridResponse grid = timetableService.getWeeklyTimetable(campus, date);

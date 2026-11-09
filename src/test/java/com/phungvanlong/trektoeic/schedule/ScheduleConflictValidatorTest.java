@@ -43,7 +43,7 @@ class ScheduleConflictValidatorTest {
         classroom = Classroom.builder()
                 .id(1L)
                 .code("CG-P201")
-                .campus(Campus.CAU_GIAY)
+                .campus("CAU_GIAY")
                 .roomType(RoomType.OFFLINE)
                 .capacity(25)
                 .status(ClassroomStatus.AVAILABLE)

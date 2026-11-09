@@ -19,7 +19,7 @@ public class ClassroomResponse {
 
     private Long id;
     private String code;
-    private Campus campus;
+    private String campus;
     private RoomType roomType;
     private Integer capacity;
     private List<String> equipmentTags;

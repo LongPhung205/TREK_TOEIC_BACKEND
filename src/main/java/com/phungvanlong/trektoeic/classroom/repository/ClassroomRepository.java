@@ -20,7 +20,7 @@ public interface ClassroomRepository extends JpaRepository<Classroom, Long>, Jpa
 
     boolean existsByCodeAndIdNotAndIsDeletedFalse(String code, Long id);
 
-    List<Classroom> findByCampusAndIsDeletedFalse(Campus campus);
+    List<Classroom> findByCampusAndIsDeletedFalse(String campus);
 
     List<Classroom> findByStatusAndIsDeletedFalse(ClassroomStatus status);
 
@@ -30,5 +30,7 @@ public interface ClassroomRepository extends JpaRepository<Classroom, Long>, Jpa
 
     List<Classroom> findByIsDeletedFalseOrderByCampusAscCodeAsc();
 
-    List<Classroom> findByCampusAndIsDeletedFalseOrderByCodeAsc(Campus campus);
+    List<Classroom> findByCampusAndIsDeletedFalseOrderByCodeAsc(String campus);
+
+    long countByCampusAndIsDeletedFalse(String campus);
 }

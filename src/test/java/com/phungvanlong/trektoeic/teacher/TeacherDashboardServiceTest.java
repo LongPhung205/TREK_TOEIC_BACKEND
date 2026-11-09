@@ -114,7 +114,7 @@ class TeacherDashboardServiceTest {
         Classroom classroom = Classroom.builder()
                 .id(1L)
                 .code("P.201")
-                .campus(Campus.CAU_GIAY)
+                .campus("CAU_GIAY")
                 .build();
 
         scheduledSession = ScheduledSession.builder()

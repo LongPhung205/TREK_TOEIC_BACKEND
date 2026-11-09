@@ -43,7 +43,7 @@ public class AdminSessionController {
     @GetMapping("/available-classrooms")
     @Operation(summary = "Get available physical classrooms without schedule conflicts")
     public ResponseEntity<ApiResponse<List<AvailableClassroomDto>>> getAvailableClassrooms(
-            @RequestParam(required = false) Campus campus,
+            @RequestParam(required = false) String campus,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.TIME) LocalTime startTime,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.TIME) LocalTime endTime,

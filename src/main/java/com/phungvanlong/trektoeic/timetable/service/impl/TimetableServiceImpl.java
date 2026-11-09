@@ -39,7 +39,7 @@ public class TimetableServiceImpl implements TimetableService {
     };
 
     @Override
-    public TimetableGridResponse getWeeklyTimetable(Campus campus, LocalDate dateInWeek) {
+    public TimetableGridResponse getWeeklyTimetable(String campus, LocalDate dateInWeek) {
         LocalDate target = dateInWeek != null ? dateInWeek : LocalDate.now();
         LocalDate weekStartDate = target.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
         LocalDate weekEndDate = weekStartDate.plusDays(6);
@@ -128,7 +128,7 @@ public class TimetableServiceImpl implements TimetableService {
             TimetableRoomRowDto onlineRow = TimetableRoomRowDto.builder()
                     .classroomId(null)
                     .classroomCode("ONLINE-VIRTUAL")
-                    .campus(Campus.CAU_GIAY)
+                    .campus("ONLINE")
                     .capacity(999)
                     .roomType(RoomType.ONLINE)
                     .status(ClassroomStatus.AVAILABLE)
@@ -180,7 +180,7 @@ public class TimetableServiceImpl implements TimetableService {
     }
 
     @Override
-    public byte[] exportWeeklyTimetableExcel(Campus campus, LocalDate dateInWeek) {
+    public byte[] exportWeeklyTimetableExcel(String campus, LocalDate dateInWeek) {
         TimetableGridResponse grid = getWeeklyTimetable(campus, dateInWeek);
         return excelExportService.exportWeeklyTimetable(grid);
     }

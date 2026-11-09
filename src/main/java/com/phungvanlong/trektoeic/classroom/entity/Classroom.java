@@ -26,9 +26,8 @@ public class Classroom extends BaseAuditEntity {
     @Column(name = "code", nullable = false, unique = true, length = 50)
     private String code;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "campus", nullable = false, length = 50)
-    private Campus campus;
+    private String campus;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "room_type", nullable = false, length = 20)

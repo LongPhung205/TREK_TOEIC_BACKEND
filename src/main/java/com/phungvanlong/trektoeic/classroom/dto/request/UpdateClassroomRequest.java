@@ -1,10 +1,10 @@
 package com.phungvanlong.trektoeic.classroom.dto.request;
 
-import com.phungvanlong.trektoeic.classroom.enums.Campus;
 import com.phungvanlong.trektoeic.classroom.enums.ClassroomStatus;
 import com.phungvanlong.trektoeic.classroom.enums.RoomType;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -19,8 +19,8 @@ import java.util.List;
 @AllArgsConstructor
 public class UpdateClassroomRequest {
 
-    @NotNull(message = "Cơ sở không được để trống")
-    private Campus campus;
+    @NotBlank(message = "Cơ sở không được để trống")
+    private String campus;
 
     @NotNull(message = "Loại phòng học không được để trống")
     private RoomType roomType;

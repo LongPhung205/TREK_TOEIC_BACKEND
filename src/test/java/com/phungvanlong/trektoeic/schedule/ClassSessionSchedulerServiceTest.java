@@ -95,7 +95,7 @@ class ClassSessionSchedulerServiceTest {
         classroom = Classroom.builder()
                 .id(100L)
                 .code("CG-P201")
-                .campus(Campus.CAU_GIAY)
+                .campus("CAU_GIAY")
                 .roomType(RoomType.OFFLINE)
                 .capacity(35)
                 .status(ClassroomStatus.AVAILABLE)

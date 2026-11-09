@@ -71,7 +71,7 @@ public class SessionCoordinationServiceImpl implements SessionCoordinationServic
     @Override
     @Transactional(readOnly = true)
     public List<AvailableClassroomDto> getAvailableClassrooms(
-            Campus campus,
+            String campus,
             LocalDate date,
             LocalTime startTime,
             LocalTime endTime,

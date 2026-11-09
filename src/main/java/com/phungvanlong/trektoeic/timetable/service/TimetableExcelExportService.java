@@ -55,7 +55,7 @@ public class TimetableExcelExportService {
             sheet1.addMergedRegion(new CellRangeAddress(0, 0, 0, 8));
 
             // Row 1: Subtitle & Date range
-            String campusText = grid.getSelectedCampus() != null ? grid.getSelectedCampus().name() : "TẤT CẢ CƠ SỞ";
+            String campusText = grid.getSelectedCampus() != null ? grid.getSelectedCampus() : "TẤT CẢ CƠ SỞ";
             String dateRange = grid.getWeekStartDate().format(DATE_FMT) + " - " + grid.getWeekEndDate().format(DATE_FMT);
             Row subRow = sheet1.createRow(rowIdx++);
             subRow.setHeightInPoints(20);
@@ -184,7 +184,7 @@ public class TimetableExcelExportService {
 
                 Cell c0 = r.createCell(0); c0.setCellValue(stt++); c0.setCellStyle(subHeaderStyle);
                 Cell c1 = r.createCell(1); c1.setCellValue(rowDto.getClassroomCode()); c1.setCellStyle(subHeaderStyle);
-                Cell c2 = r.createCell(2); c2.setCellValue(rowDto.getCampus() != null ? rowDto.getCampus().name() : ""); c2.setCellStyle(subHeaderStyle);
+                Cell c2 = r.createCell(2); c2.setCellValue(rowDto.getCampus() != null ? rowDto.getCampus() : ""); c2.setCellStyle(subHeaderStyle);
                 Cell c3 = r.createCell(3); c3.setCellValue(rowDto.getCapacity() != null ? rowDto.getCapacity() : 0); c3.setCellStyle(subHeaderStyle);
                 Cell c4 = r.createCell(4); c4.setCellValue(rowDto.getRoomType() != null ? rowDto.getRoomType().name() : ""); c4.setCellStyle(subHeaderStyle);
                 Cell c5 = r.createCell(5); c5.setCellValue(rowDto.getStatus() != null ? rowDto.getStatus().name() : ""); c5.setCellStyle(subHeaderStyle);

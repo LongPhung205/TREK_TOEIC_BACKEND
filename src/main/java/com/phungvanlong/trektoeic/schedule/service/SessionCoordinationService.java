@@ -16,7 +16,7 @@ public interface SessionCoordinationService {
 
     List<AvailableTeacherDto> getAvailableTeachersForSession(Long sessionId);
 
-    List<AvailableClassroomDto> getAvailableClassrooms(Campus campus, LocalDate date, LocalTime startTime, LocalTime endTime, Integer minCapacity);
+    List<AvailableClassroomDto> getAvailableClassrooms(String campus, LocalDate date, LocalTime startTime, LocalTime endTime, Integer minCapacity);
 
     ScheduledSessionResponse assignSubstitute(Long sessionId, AssignSubstituteRequest request);
 

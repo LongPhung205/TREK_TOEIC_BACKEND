@@ -15,7 +15,7 @@ import lombok.NoArgsConstructor;
 public class ClassroomFilterRequest {
 
     private String keyword;
-    private Campus campus;
+    private String campus;
     private RoomType roomType;
     private ClassroomStatus status;
     private Integer minCapacity;

@@ -18,7 +18,7 @@ public class TimetableGridResponse {
     private LocalDate weekStartDate;
     private LocalDate weekEndDate;
     private List<LocalDate> weekDates;
-    private Campus selectedCampus;
+    private String selectedCampus;
     private Integer totalRooms;
     private Integer totalSessionsInWeek;
     private Double averageUtilizationRate;

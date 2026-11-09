@@ -16,7 +16,7 @@ public interface ClassroomService {
 
     PageResponse<ClassroomResponse> getClassrooms(ClassroomFilterRequest filter, Pageable pageable);
 
-    List<ClassroomResponse> getAvailableClassrooms(Campus campus, RoomType roomType, Integer minCapacity);
+    List<ClassroomResponse> getAvailableClassrooms(String campus, RoomType roomType, Integer minCapacity);
 
     ClassroomResponse getClassroomById(Long id);
 
