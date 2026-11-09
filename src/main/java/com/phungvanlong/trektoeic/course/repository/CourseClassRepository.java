@@ -53,4 +53,10 @@ public interface CourseClassRepository extends JpaRepository<CourseClass, Long>,
      */
     @Query("SELECT c.course.id, COUNT(c) FROM CourseClass c WHERE c.course.id IN :courseIds AND c.status = :status AND c.isDeleted = false GROUP BY c.course.id")
     List<Object[]> countOpenClassesByCourseIds(@Param("courseIds") List<Long> courseIds, @Param("status") ClassStatus status);
+
+    List<CourseClass> findByTeacherIdAndIsDeletedFalseOrderByStartDateAsc(Long teacherId);
+
+    long countByTeacherIdAndStatusAndIsDeletedFalse(Long teacherId, ClassStatus status);
+
+    long countByTeacherIdAndIsDeletedFalse(Long teacherId);
 }
