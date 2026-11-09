@@ -1,15 +1,18 @@
 package com.phungvanlong.trektoeic.schedule;
 
 import com.phungvanlong.trektoeic.account.entity.Account;
+import com.phungvanlong.trektoeic.account.repository.AccountRepository;
 import com.phungvanlong.trektoeic.classroom.entity.Classroom;
 import com.phungvanlong.trektoeic.classroom.enums.Campus;
 import com.phungvanlong.trektoeic.classroom.enums.ClassroomStatus;
 import com.phungvanlong.trektoeic.classroom.enums.RoomType;
+import com.phungvanlong.trektoeic.classroom.repository.ClassroomRepository;
 import com.phungvanlong.trektoeic.course.entity.Course;
 import com.phungvanlong.trektoeic.course.entity.CourseClass;
 import com.phungvanlong.trektoeic.course.enums.ClassStatus;
 import com.phungvanlong.trektoeic.course.enums.LearningFormat;
 import com.phungvanlong.trektoeic.course.repository.CourseClassRepository;
+import com.phungvanlong.trektoeic.course.repository.CourseRepository;
 import com.phungvanlong.trektoeic.course.service.VietnamHolidayService;
 import com.phungvanlong.trektoeic.schedule.entity.ClassSchedule;
 import com.phungvanlong.trektoeic.schedule.entity.ScheduledSession;
@@ -49,6 +52,15 @@ class ClassSessionSchedulerServiceTest {
 
     @Mock
     private ScheduledSessionRepository scheduledSessionRepository;
+
+    @Mock
+    private ClassroomRepository classroomRepository;
+
+    @Mock
+    private CourseRepository courseRepository;
+
+    @Mock
+    private AccountRepository accountRepository;
 
     @Spy
     private VietnamHolidayService holidayService = new VietnamHolidayService();
@@ -187,5 +199,52 @@ class ClassSessionSchedulerServiceTest {
         // Ngày kết thúc của lớp học phải bằng ngày của buổi học cuối cùng
         LocalDate expectedEndDate = result.get(23).getSessionDate();
         assertEquals(expectedEndDate, courseClass.getEndDate());
+    }
+
+    @Test
+    @DisplayName("Xem trước lịch học tự động né ngày lễ trước khi mở lớp")
+    void testPreviewSchedule() {
+        when(courseRepository.findByIdAndIsDeletedFalse(1L)).thenReturn(Optional.of(course));
+
+        com.phungvanlong.trektoeic.schedule.dto.request.PreviewScheduleRequest req =
+                com.phungvanlong.trektoeic.schedule.dto.request.PreviewScheduleRequest.builder()
+                        .courseId(1L)
+                        .startDate(LocalDate.of(2026, 2, 9))
+                        .schedules(List.of(
+                                com.phungvanlong.trektoeic.schedule.dto.request.ClassScheduleItemRequest.builder()
+                                        .dayOfWeek(2).startTime(LocalTime.of(18, 0)).endTime(LocalTime.of(20, 0)).build(),
+                                com.phungvanlong.trektoeic.schedule.dto.request.ClassScheduleItemRequest.builder()
+                                        .dayOfWeek(4).startTime(LocalTime.of(18, 0)).endTime(LocalTime.of(20, 0)).build(),
+                                com.phungvanlong.trektoeic.schedule.dto.request.ClassScheduleItemRequest.builder()
+                                        .dayOfWeek(6).startTime(LocalTime.of(18, 0)).endTime(LocalTime.of(20, 0)).build()
+                        ))
+                        .build();
+
+        com.phungvanlong.trektoeic.schedule.dto.response.PreviewScheduleResponse preview = schedulerService.previewSchedule(req);
+
+        assertNotNull(preview);
+        assertEquals(24, preview.getTotalSessions());
+        assertEquals(24, preview.getSessions().size());
+        assertNotNull(preview.getCalculatedEndDate());
+    }
+
+    @Test
+    @DisplayName("Tính toán 4 thẻ KPI tuyển sinh và lớp học chính xác")
+    void testGetClassKpiStats() {
+        when(courseClassRepository.countByIsDeletedFalse()).thenReturn(10L);
+        when(courseClassRepository.countByStatusAndIsDeletedFalse(ClassStatus.OPEN)).thenReturn(6L);
+        when(courseClassRepository.countByStatusAndIsDeletedFalse(ClassStatus.IN_PROGRESS)).thenReturn(3L);
+
+        CourseClass c1 = CourseClass.builder().id(1L).currentStudents(20).build();
+        CourseClass c2 = CourseClass.builder().id(2L).currentStudents(25).build();
+        when(courseClassRepository.findByIsDeletedFalseOrderByStartDateAsc()).thenReturn(List.of(c1, c2));
+
+        com.phungvanlong.trektoeic.schedule.dto.response.ClassKpiStatsResponse stats = schedulerService.getClassKpiStats();
+
+        assertNotNull(stats);
+        assertEquals(10L, stats.getTotalClasses());
+        assertEquals(6L, stats.getOpenClasses());
+        assertEquals(3L, stats.getInProgressClasses());
+        assertEquals(45L, stats.getTotalStudents());
     }
 }

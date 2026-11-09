@@ -56,5 +56,7 @@ public class CreateClassRequest {
     private Integer maxStudents;
 
     private Long teacherId;
+
+    private java.util.List<com.phungvanlong.trektoeic.schedule.dto.request.ClassScheduleItemRequest> schedules;
 }
 

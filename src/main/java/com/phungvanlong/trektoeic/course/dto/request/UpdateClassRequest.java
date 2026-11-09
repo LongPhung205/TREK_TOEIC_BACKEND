@@ -53,5 +53,7 @@ public class UpdateClassRequest {
     private ClassStatus status;
 
     private Long teacherId;
+
+    private java.util.List<com.phungvanlong.trektoeic.schedule.dto.request.ClassScheduleItemRequest> schedules;
 }
 

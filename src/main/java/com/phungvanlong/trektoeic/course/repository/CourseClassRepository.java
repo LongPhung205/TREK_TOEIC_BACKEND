@@ -18,7 +18,7 @@ import java.util.Optional;
  * Spring Data JPA repository for CourseClass with Pessimistic Locking support.
  */
 @Repository
-public interface CourseClassRepository extends JpaRepository<CourseClass, Long> {
+public interface CourseClassRepository extends JpaRepository<CourseClass, Long>, org.springframework.data.jpa.repository.JpaSpecificationExecutor<CourseClass> {
 
     List<CourseClass> findByCourseIdAndIsDeletedFalseOrderByStartDateAsc(Long courseId);
 

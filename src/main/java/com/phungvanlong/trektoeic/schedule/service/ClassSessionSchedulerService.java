@@ -1,33 +1,46 @@
 package com.phungvanlong.trektoeic.schedule.service;
 
+import com.phungvanlong.trektoeic.common.dto.PageResponse;
+import com.phungvanlong.trektoeic.course.dto.request.CreateClassRequest;
+import com.phungvanlong.trektoeic.course.dto.request.UpdateClassRequest;
 import com.phungvanlong.trektoeic.course.entity.CourseClass;
+import com.phungvanlong.trektoeic.course.enums.ClassStatus;
+import com.phungvanlong.trektoeic.schedule.dto.request.ClassFilterRequest;
+import com.phungvanlong.trektoeic.schedule.dto.request.PreviewScheduleRequest;
+import com.phungvanlong.trektoeic.schedule.dto.response.ClassKpiStatsResponse;
+import com.phungvanlong.trektoeic.schedule.dto.response.ClassSummaryResponse;
+import com.phungvanlong.trektoeic.schedule.dto.response.PreviewScheduleResponse;
+import com.phungvanlong.trektoeic.schedule.dto.response.ScheduledSessionResponse;
 import com.phungvanlong.trektoeic.schedule.entity.ClassSchedule;
 import com.phungvanlong.trektoeic.schedule.entity.ScheduledSession;
+import org.springframework.data.domain.Pageable;
 
 import java.util.List;
 
 /**
- * Service to automatically generate scheduled sessions for a class while skipping holidays.
+ * Service to manage class rosters, schedule templates, and automated session progression.
  */
 public interface ClassSessionSchedulerService {
 
-    /**
-     * In-memory generation of scheduled sessions for simulation or validation.
-     *
-     * @param courseClass   the course class entity
-     * @param schedules     the weekly schedule templates
-     * @param totalSessions total sessions dynamically fetched from Course.totalSessions
-     * @return generated list of ScheduledSession objects
-     */
     List<ScheduledSession> generatePreviewSessions(CourseClass courseClass, List<ClassSchedule> schedules, int totalSessions);
 
-    /**
-     * Generates and persists the weekly schedules and scheduled sessions in the database.
-     * Automatically updates the class end_date to the date of the last session.
-     *
-     * @param classId   ID of the CourseClass
-     * @param schedules the weekly schedules to configure
-     * @return list of saved ScheduledSession entities
-     */
     List<ScheduledSession> generateAndPersistSessions(Long classId, List<ClassSchedule> schedules);
+
+    PreviewScheduleResponse previewSchedule(PreviewScheduleRequest request);
+
+    List<ScheduledSessionResponse> getClassSessions(Long classId);
+
+    ClassKpiStatsResponse getClassKpiStats();
+
+    PageResponse<ClassSummaryResponse> getClassList(ClassFilterRequest filter, Pageable pageable);
+
+    ClassSummaryResponse getClassSummary(Long classId);
+
+    ClassSummaryResponse createClassWithSchedule(CreateClassRequest request);
+
+    ClassSummaryResponse updateClassWithSchedule(Long classId, UpdateClassRequest request);
+
+    void updateClassStatus(Long classId, ClassStatus status);
+
+    void deleteClass(Long classId);
 }
