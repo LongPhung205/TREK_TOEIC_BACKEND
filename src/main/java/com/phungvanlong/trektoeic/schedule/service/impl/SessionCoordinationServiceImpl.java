@@ -270,6 +270,10 @@ public class SessionCoordinationServiceImpl implements SessionCoordinationServic
                 .id(session.getId())
                 .classId(session.getCourseClass() != null ? session.getCourseClass().getId() : null)
                 .classCode(session.getCourseClass() != null ? session.getCourseClass().getClassCode() : null)
+                .className(session.getCourseClass() != null ? session.getCourseClass().getClassName() : null)
+                .courseName(session.getCourseClass() != null && session.getCourseClass().getCourse() != null
+                        ? session.getCourseClass().getCourse().getCourseName() : null)
+                .learningFormat(session.getCourseClass() != null ? session.getCourseClass().getLearningFormat() : null)
                 .sessionNumber(session.getSessionNumber())
                 .sessionDate(session.getSessionDate())
                 .startTime(session.getStartTime())
