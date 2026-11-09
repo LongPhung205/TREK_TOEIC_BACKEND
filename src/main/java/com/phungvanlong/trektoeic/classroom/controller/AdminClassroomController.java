@@ -38,7 +38,7 @@ public class AdminClassroomController {
     @Operation(summary = "Lấy danh sách phòng học có phân trang và bộ lọc")
     public ResponseEntity<ApiResponse<PageResponse<ClassroomResponse>>> getClassrooms(
             @RequestParam(required = false) String keyword,
-            @RequestParam(required = false) Campus campus,
+            @RequestParam(required = false) String campus,
             @RequestParam(required = false) RoomType roomType,
             @RequestParam(required = false) ClassroomStatus status,
             @RequestParam(required = false) Integer minCapacity,
@@ -80,7 +80,7 @@ public class AdminClassroomController {
     @GetMapping("/available")
     @Operation(summary = "Lấy danh sách phòng khả dụng theo cơ sở và sức chứa để chọn trong modal tạo lớp")
     public ResponseEntity<ApiResponse<List<ClassroomResponse>>> getAvailableClassrooms(
-            @RequestParam(required = false) Campus campus,
+            @RequestParam(required = false) String campus,
             @RequestParam(required = false) RoomType roomType,
             @RequestParam(required = false) Integer minCapacity
     ) {

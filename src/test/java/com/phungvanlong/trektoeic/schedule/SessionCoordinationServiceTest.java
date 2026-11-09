@@ -83,7 +83,7 @@ class SessionCoordinationServiceTest {
         classroom1 = Classroom.builder()
                 .id(10L)
                 .code("CG-P201")
-                .campus(Campus.CAU_GIAY)
+                .campus("CAU_GIAY")
                 .capacity(30)
                 .build();
 

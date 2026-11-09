@@ -24,8 +24,8 @@ public class CreateClassroomRequest {
     @Size(max = 50, message = "Mã phòng học tối đa 50 ký tự")
     private String code;
 
-    @NotNull(message = "Cơ sở không được để trống")
-    private Campus campus;
+    @NotBlank(message = "Cơ sở không được để trống")
+    private String campus;
 
     @NotNull(message = "Loại phòng học không được để trống")
     private RoomType roomType;

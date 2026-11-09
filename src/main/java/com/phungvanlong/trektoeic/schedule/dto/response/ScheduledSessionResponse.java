@@ -30,7 +30,7 @@ public class ScheduledSessionResponse {
     private LocalTime endTime;
     private Long classroomId;
     private String classroomCode;
-    private Campus classroomCampus;
+    private String classroomCampus;
     private Long teacherId;
     private String teacherName;
     private Boolean isSubstitute;

@@ -18,7 +18,7 @@ import java.util.List;
 public class TimetableRoomRowDto {
     private Long classroomId;
     private String classroomCode;
-    private Campus campus;
+    private String campus;
     private Integer capacity;
     private RoomType roomType;
     private ClassroomStatus status;

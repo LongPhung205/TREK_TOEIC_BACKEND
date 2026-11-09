@@ -28,7 +28,7 @@ public class TimetableSessionDto {
     private LocalTime endTime;
     private Long classroomId;
     private String classroomCode;
-    private Campus campus;
+    private String campus;
     private Long teacherId;
     private String teacherName;
     private Boolean isSubstitute;

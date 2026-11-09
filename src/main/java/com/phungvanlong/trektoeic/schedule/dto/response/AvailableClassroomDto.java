@@ -14,7 +14,7 @@ import lombok.NoArgsConstructor;
 public class AvailableClassroomDto {
     private Long id;
     private String code;
-    private Campus campus;
+    private String campus;
     private Integer capacity;
     private RoomType roomType;
 }

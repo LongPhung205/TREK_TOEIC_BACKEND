@@ -67,7 +67,10 @@ public enum ErrorCode {
     SCHEDULE_CAPACITY_EXCEEDED(1055, "Sức chứa của phòng học nhỏ hơn sĩ số tối đa của lớp", HttpStatus.BAD_REQUEST),
     CLASS_SESSION_NOT_FOUND(1056, "Không tìm thấy buổi học yêu cầu", HttpStatus.NOT_FOUND),
     TRANSFER_REQUEST_NOT_FOUND(1057, "Không tìm thấy yêu cầu chuyển lớp", HttpStatus.NOT_FOUND),
-    SUSPENSION_REQUEST_NOT_FOUND(1058, "Không tìm thấy yêu cầu bảo lưu", HttpStatus.NOT_FOUND);
+    SUSPENSION_REQUEST_NOT_FOUND(1058, "Không tìm thấy yêu cầu bảo lưu", HttpStatus.NOT_FOUND),
+    CAMPUS_NOT_FOUND(1060, "Không tìm thấy thông tin cơ sở", HttpStatus.NOT_FOUND),
+    CAMPUS_CODE_EXISTED(1061, "Mã cơ sở đã tồn tại trên hệ thống", HttpStatus.BAD_REQUEST),
+    CAMPUS_HAS_CLASSROOMS(1062, "Cơ sở đang chứa phòng học trực thuộc, không thể xóa", HttpStatus.BAD_REQUEST);
 
     private final int code;
     private final String message;

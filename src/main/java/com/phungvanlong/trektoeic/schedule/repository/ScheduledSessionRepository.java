@@ -38,7 +38,7 @@ public interface ScheduledSessionRepository extends JpaRepository<ScheduledSessi
     List<ScheduledSession> findWeeklySessionsWithDetails(
             @Param("startDate") LocalDate startDate,
             @Param("endDate") LocalDate endDate,
-            @Param("campus") com.phungvanlong.trektoeic.classroom.enums.Campus campus
+            @Param("campus") String campus
     );
 
     long countByCourseClassIdAndStatusAndIsDeletedFalse(Long classId, SessionStatus status);

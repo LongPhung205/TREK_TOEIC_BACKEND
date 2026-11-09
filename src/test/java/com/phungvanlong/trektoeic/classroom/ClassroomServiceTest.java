@@ -53,7 +53,7 @@ class ClassroomServiceTest {
         existingRoom = Classroom.builder()
                 .id(1L)
                 .code("CG-P201")
-                .campus(Campus.CAU_GIAY)
+                .campus("CAU_GIAY")
                 .roomType(RoomType.OFFLINE)
                 .capacity(35)
                 .equipmentTags("[\"PROJECTOR\", \"SOUND_SYSTEM\"]")
@@ -66,7 +66,7 @@ class ClassroomServiceTest {
     void testCreateClassroomSuccess() {
         CreateClassroomRequest request = CreateClassroomRequest.builder()
                 .code("CG-P202")
-                .campus(Campus.CAU_GIAY)
+                .campus("CAU_GIAY")
                 .roomType(RoomType.HYBRID)
                 .capacity(30)
                 .equipmentTags(List.of("CAMERA_360", "PROJECTOR"))
@@ -83,7 +83,7 @@ class ClassroomServiceTest {
 
         assertNotNull(response);
         assertEquals("CG-P202", response.getCode());
-        assertEquals(Campus.CAU_GIAY, response.getCampus());
+        assertEquals("CAU_GIAY", response.getCampus());
         assertEquals(RoomType.HYBRID, response.getRoomType());
         assertEquals(30, response.getCapacity());
         assertEquals(ClassroomStatus.AVAILABLE, response.getStatus());
@@ -95,7 +95,7 @@ class ClassroomServiceTest {
     void testCreateClassroomDuplicateCodeThrowsException() {
         CreateClassroomRequest request = CreateClassroomRequest.builder()
                 .code("CG-P201")
-                .campus(Campus.CAU_GIAY)
+                .campus("CAU_GIAY")
                 .roomType(RoomType.OFFLINE)
                 .capacity(35)
                 .build();
@@ -111,7 +111,7 @@ class ClassroomServiceTest {
     @DisplayName("Cập nhật phòng học thành công")
     void testUpdateClassroomSuccess() {
         UpdateClassroomRequest request = UpdateClassroomRequest.builder()
-                .campus(Campus.BACH_KHOA)
+                .campus("BACH_KHOA")
                 .roomType(RoomType.OFFLINE)
                 .capacity(40)
                 .equipmentTags(List.of("PROJECTOR", "SOUND_SYSTEM", "AIR_CONDITIONER"))
@@ -124,7 +124,7 @@ class ClassroomServiceTest {
         ClassroomResponse response = classroomService.updateClassroom(1L, request);
 
         assertNotNull(response);
-        assertEquals(Campus.BACH_KHOA, response.getCampus());
+        assertEquals("BACH_KHOA", response.getCampus());
         assertEquals(40, response.getCapacity());
         assertEquals(ClassroomStatus.MAINTENANCE, response.getStatus());
         verify(classroomRepository).save(existingRoom);

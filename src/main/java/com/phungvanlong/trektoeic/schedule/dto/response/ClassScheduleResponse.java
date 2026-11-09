@@ -20,5 +20,5 @@ public class ClassScheduleResponse {
     private LocalTime endTime;
     private Long classroomId;
     private String classroomCode;
-    private Campus classroomCampus;
+    private String classroomCampus;
 }
