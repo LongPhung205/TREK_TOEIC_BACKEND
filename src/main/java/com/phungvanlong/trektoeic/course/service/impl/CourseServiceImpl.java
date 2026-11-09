@@ -215,6 +215,7 @@ public class CourseServiceImpl implements CourseService {
                 .currentStudents(0)
                 .teacherId(request.getTeacherId())
                 .status(ClassStatus.OPEN)
+                .bannerUrl(request.getBannerUrl() != null && !request.getBannerUrl().isBlank() ? request.getBannerUrl().trim() : null)
                 .build();
 
         CourseClass savedClass = courseClassRepository.save(courseClass);
@@ -315,6 +316,9 @@ public class CourseServiceImpl implements CourseService {
         courseClass.setStatus(request.getStatus());
         if (request.getTeacherId() != null) {
             courseClass.setTeacherId(request.getTeacherId());
+        }
+        if (request.getBannerUrl() != null) {
+            courseClass.setBannerUrl(request.getBannerUrl().trim().isEmpty() ? null : request.getBannerUrl().trim());
         }
 
         CourseClass updated = courseClassRepository.save(courseClass);

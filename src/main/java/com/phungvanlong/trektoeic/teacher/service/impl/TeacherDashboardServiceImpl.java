@@ -178,6 +178,7 @@ public class TeacherDashboardServiceImpl implements TeacherDashboardService {
                 .learningFormat(c.getLearningFormat())
                 .classroomName(c.getRoomOrLink())
                 .roomOrLink(c.getRoomOrLink())
+                .bannerUrl(c.getBannerUrl() != null && !c.getBannerUrl().isBlank() ? c.getBannerUrl() : (c.getCourse() != null ? c.getCourse().getBannerUrl() : null))
                 .currentStudents(current)
                 .maxStudents(max)
                 .capacityRatePercent(capacityRate)

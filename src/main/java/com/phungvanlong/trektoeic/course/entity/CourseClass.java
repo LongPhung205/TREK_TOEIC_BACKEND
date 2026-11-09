@@ -71,6 +71,9 @@ public class CourseClass extends BaseAuditEntity {
     @Column(name = "room_or_link", length = 255)
     private String roomOrLink;
 
+    @Column(name = "banner_url", length = 500)
+    private String bannerUrl;
+
     @Column(name = "start_date", nullable = false)
     private LocalDate startDate;
 
@@ -98,4 +101,3 @@ public class CourseClass extends BaseAuditEntity {
     @Builder.Default
     private java.util.List<com.phungvanlong.trektoeic.schedule.entity.ScheduledSession> sessions = new java.util.ArrayList<>();
 }
-
