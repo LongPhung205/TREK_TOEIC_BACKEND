@@ -18,10 +18,10 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 
 @RestController
-@RequestMapping("/api/v1/admin/timetable")
+@RequestMapping({"/api/v1/admin/timetable", "/admin/timetable"})
 @RequiredArgsConstructor
 @Tag(name = "Admin Timetable", description = "Endpoints for Master Timetable matrix grid and Excel export")
-@PreAuthorize("hasRole('ADMIN')")
+@PreAuthorize("hasAnyRole('ADMIN', 'ACADEMIC')")
 public class AdminTimetableController {
 
     private final TimetableService timetableService;
