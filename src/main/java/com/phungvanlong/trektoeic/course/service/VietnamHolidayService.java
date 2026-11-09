@@ -88,6 +88,13 @@ public class VietnamHolidayService {
             weekendHolidays.add(nationalDay);
         }
 
+        // 1.4. Ngày Nhà giáo Việt Nam (20/11) - Toàn trung tâm nghỉ học/nghỉ dạy tri ân thầy cô
+        LocalDate teachersDay = LocalDate.of(year, 11, 20);
+        holidays.put(teachersDay, "Ngày Nhà giáo Việt Nam (20/11)");
+        if (isWeekend(teachersDay)) {
+            weekendHolidays.add(teachersDay);
+        }
+
         // 2. CÁC NGÀY NGHỈ LỄ ÂM LỊCH (DÒ TỰ ĐỘNG QUA IBM ICU4J)
         // Duyệt toàn bộ các ngày từ 01/01 đến 31/05 Dương lịch để tìm Tết Nguyên Đán và Giỗ Tổ
         LocalDate scanStart = LocalDate.of(year, 1, 1);

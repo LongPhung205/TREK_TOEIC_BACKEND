@@ -136,7 +136,13 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
         // 1. Sinh danh sách buổi học tự động
         List<ScheduledSession> sessions = generatePreviewSessions(courseClass, schedules, totalSessions);
 
-        // 2. Chốt chặn kiểm tra xung đột phòng và giảng viên trước khi ghi nhận
+        // 2. Xóa lịch cũ của chính lớp này trước để tránh tự xung đột với lịch cũ của chính mình (Rollback nếu có lỗi)
+        scheduledSessionRepository.deleteByCourseClassId(classId);
+        classScheduleRepository.deleteByCourseClassId(classId);
+        scheduledSessionRepository.flush();
+        classScheduleRepository.flush();
+
+        // 3. Chốt chặn kiểm tra xung đột phòng và giảng viên trước khi ghi nhận
         for (ScheduledSession session : sessions) {
             if (session.getClassroom() != null) {
                 conflictValidator.validateRoomCapacity(session.getClassroom(), courseClass.getMaxStudents());
@@ -158,10 +164,6 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
                 );
             }
         }
-
-        // 3. Xóa lịch cũ nếu có
-        scheduledSessionRepository.deleteByCourseClassId(classId);
-        classScheduleRepository.deleteByCourseClassId(classId);
 
         // 4. Lưu class_schedules mới
         for (ClassSchedule schedule : schedules) {
