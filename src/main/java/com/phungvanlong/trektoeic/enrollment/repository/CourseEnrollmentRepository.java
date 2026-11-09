@@ -63,4 +63,6 @@ public interface CourseEnrollmentRepository extends JpaRepository<CourseEnrollme
     BigDecimal sumFinalFeeByStatus(@Param("status") EnrollmentStatus status);
 
     List<CourseEnrollment> findTop10ByIsDeletedFalseOrderByCreatedAtDesc();
+
+    List<CourseEnrollment> findByCourseClassIdAndStatusAndIsDeletedFalse(Long classId, EnrollmentStatus status);
 }
