@@ -23,6 +23,24 @@ public interface ScheduledSessionRepository extends JpaRepository<ScheduledSessi
     List<ScheduledSession> findBySessionDateBetweenAndIsDeletedFalseOrderBySessionDateAscStartTimeAsc(
             LocalDate startDate, LocalDate endDate);
 
+    @Query("""
+        SELECT s FROM ScheduledSession s
+        JOIN FETCH s.courseClass c
+        JOIN FETCH c.course co
+        JOIN FETCH s.teacher t
+        LEFT JOIN FETCH t.userProfile up
+        LEFT JOIN FETCH s.classroom r
+        WHERE s.sessionDate BETWEEN :startDate AND :endDate
+          AND s.isDeleted = false
+          AND (:campus IS NULL OR (r IS NOT NULL AND r.campus = :campus))
+        ORDER BY s.sessionDate ASC, s.startTime ASC
+    """)
+    List<ScheduledSession> findWeeklySessionsWithDetails(
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate,
+            @Param("campus") com.phungvanlong.trektoeic.classroom.enums.Campus campus
+    );
+
     long countByCourseClassIdAndStatusAndIsDeletedFalse(Long classId, SessionStatus status);
 
     /**

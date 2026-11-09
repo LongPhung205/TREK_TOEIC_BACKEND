@@ -33,6 +33,7 @@
         <springdoc.version>2.6.0</springdoc.version>
         <minio.version>8.5.17</minio.version>
         <icu4j.version>75.1</icu4j.version>
+        <poi.version>5.2.5</poi.version>
     </properties>
     <dependencies>
         <dependency>
@@ -105,6 +106,18 @@
             <groupId>com.ibm.icu</groupId>
             <artifactId>icu4j</artifactId>
             <version>${icu4j.version}</version>
+        </dependency>
+
+        <!-- Apache POI for Excel export -->
+        <dependency>
+            <groupId>org.apache.poi</groupId>
+            <artifactId>poi</artifactId>
+            <version>${poi.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.poi</groupId>
+            <artifactId>poi-ooxml</artifactId>
+            <version>${poi.version}</version>
         </dependency>
 
         <!-- SpringDoc OpenAPI (Swagger UI) -->
