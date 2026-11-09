@@ -18,4 +18,6 @@ public interface StudentClassTransferRepository extends JpaRepository<StudentCla
     List<StudentClassTransfer> findByToClassIdAndIsDeletedFalse(Long toClassId);
 
     List<StudentClassTransfer> findByStatusAndIsDeletedFalse(TransferStatus status);
+
+    List<StudentClassTransfer> findAllByIsDeletedFalseOrderByCreatedAtDesc();
 }
