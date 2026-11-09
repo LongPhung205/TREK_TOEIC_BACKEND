@@ -151,6 +151,13 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(errorCode.getHttpStatus()).body(response);
     }
 
+    @ExceptionHandler(org.springframework.web.servlet.resource.NoResourceFoundException.class)
+    public ResponseEntity<ApiResponse<Void>> handleNoResourceFound(org.springframework.web.servlet.resource.NoResourceFoundException ex) {
+        log.warn("Static or endpoint resource not found: {}", ex.getMessage());
+        ApiResponse<Void> response = ApiResponse.error(404, "Không tìm thấy tài nguyên hoặc endpoint yêu cầu: " + ex.getResourcePath());
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
+    }
+
     public ResponseEntity<ApiResponse<Void>> handleGeneralException(Exception ex) {
         return handleGeneralException(ex, LocaleContextHolder.getLocale());
     }

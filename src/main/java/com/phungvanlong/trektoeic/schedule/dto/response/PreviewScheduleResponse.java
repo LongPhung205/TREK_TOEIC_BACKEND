@@ -18,4 +18,5 @@ public class PreviewScheduleResponse {
     private LocalDate startDate;
     private LocalDate calculatedEndDate;
     private List<ScheduledSessionResponse> sessions;
+    private List<SkippedHolidayDto> skippedHolidays;
 }

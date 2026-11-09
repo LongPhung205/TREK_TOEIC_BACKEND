@@ -38,6 +38,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -200,11 +201,42 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
 
         LocalDate endDate = previewSessions.get(previewSessions.size() - 1).getSessionDate();
 
+        // Trích xuất các ngày lễ đã né trong khoảng thời gian diễn ra khóa học
+        Set<Integer> classDaysOfWeek = scheduleEntities.stream()
+                .map(ClassSchedule::getDayOfWeek)
+                .collect(Collectors.toSet());
+
+        List<SkippedHolidayDto> skippedHolidays = new ArrayList<>();
+        LocalDate scan = request.getStartDate();
+        while (!scan.isAfter(endDate)) {
+            int vnDayOfWeek = scan.getDayOfWeek().getValue() + 1;
+            if (classDaysOfWeek.contains(vnDayOfWeek) && holidayService.isHoliday(scan)) {
+                String holidayName = holidayService.getHolidayName(scan);
+                String dayName = switch (vnDayOfWeek) {
+                    case 2 -> "Thứ 2";
+                    case 3 -> "Thứ 3";
+                    case 4 -> "Thứ 4";
+                    case 5 -> "Thứ 5";
+                    case 6 -> "Thứ 6";
+                    case 7 -> "Thứ 7";
+                    case 8 -> "Chủ Nhật";
+                    default -> "Thứ " + vnDayOfWeek;
+                };
+                skippedHolidays.add(SkippedHolidayDto.builder()
+                        .date(scan)
+                        .holidayName(holidayName)
+                        .reason("Bỏ qua ca học " + dayName)
+                        .build());
+            }
+            scan = scan.plusDays(1);
+        }
+
         return PreviewScheduleResponse.builder()
                 .totalSessions(totalSessions)
                 .startDate(request.getStartDate())
                 .calculatedEndDate(endDate)
                 .sessions(sessionResponses)
+                .skippedHolidays(skippedHolidays)
                 .build();
     }
 
@@ -496,6 +528,11 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
                         .build())
                 .collect(Collectors.toList());
 
+        // Nếu lớp học chưa có bản ghi trong class_schedules nhưng có schedule_text, tự động trích xuất
+        if (scheduleResponses.isEmpty() && c.getScheduleText() != null && !c.getScheduleText().isBlank()) {
+            scheduleResponses = parseScheduleTextToResponses(c.getScheduleText());
+        }
+
         return ClassSummaryResponse.builder()
                 .id(c.getId())
                 .courseId(c.getCourse() != null ? c.getCourse().getId() : null)
@@ -544,5 +581,48 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
             sb.append(" (").append(items.get(0).getStartTime()).append(" - ").append(items.get(0).getEndTime()).append(")");
         }
         return sb.toString();
+    }
+
+    private List<ClassScheduleResponse> parseScheduleTextToResponses(String text) {
+        if (text == null || text.isBlank()) {
+            return Collections.emptyList();
+        }
+
+        LocalTime startTime = LocalTime.of(18, 0);
+        LocalTime endTime = LocalTime.of(20, 0);
+        java.util.regex.Matcher timeMatcher = java.util.regex.Pattern.compile("(\\d{1,2}:\\d{2})\\s*[-–]\\s*(\\d{1,2}:\\d{2})").matcher(text);
+        if (timeMatcher.find()) {
+            String s1 = timeMatcher.group(1).length() == 4 ? "0" + timeMatcher.group(1) : timeMatcher.group(1);
+            String s2 = timeMatcher.group(2).length() == 4 ? "0" + timeMatcher.group(2) : timeMatcher.group(2);
+            startTime = LocalTime.parse(s1);
+            endTime = LocalTime.parse(s2);
+        }
+
+        String dayPart = text.contains("(") ? text.substring(0, text.indexOf('(')) : text;
+        List<Integer> days = new ArrayList<>();
+
+        if (java.util.regex.Pattern.compile("chủ nhật|cn", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(dayPart).find()) {
+            days.add(8);
+        }
+
+        java.util.regex.Matcher dayMatcher = java.util.regex.Pattern.compile("[2-7]").matcher(dayPart);
+        while (dayMatcher.find()) {
+            int d = Integer.parseInt(dayMatcher.group());
+            if (!days.contains(d)) {
+                days.add(d);
+            }
+        }
+
+        Collections.sort(days);
+
+        final LocalTime finalStart = startTime;
+        final LocalTime finalEnd = endTime;
+        return days.stream()
+                .map(d -> ClassScheduleResponse.builder()
+                        .dayOfWeek(d)
+                        .startTime(finalStart)
+                        .endTime(finalEnd)
+                        .build())
+                .collect(Collectors.toList());
     }
 }
