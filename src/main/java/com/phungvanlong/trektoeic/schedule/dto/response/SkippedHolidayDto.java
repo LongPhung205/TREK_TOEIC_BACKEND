@@ -16,3 +16,4 @@ public class SkippedHolidayDto {
     private String holidayName;
     private String reason;
 }
+

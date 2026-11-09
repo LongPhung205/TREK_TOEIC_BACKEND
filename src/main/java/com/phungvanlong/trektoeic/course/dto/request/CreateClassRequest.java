@@ -38,7 +38,6 @@ public class CreateClassRequest {
     @NotNull(message = "{validation.not_null}")
     private LearningFormat learningFormat;
 
-    @NotBlank(message = "{validation.not_blank}")
     @Size(max = 100, message = "{validation.size_max}")
     private String scheduleText;
 
@@ -48,7 +47,6 @@ public class CreateClassRequest {
     @NotNull(message = "{validation.not_null}")
     private LocalDate startDate;
 
-    @NotNull(message = "{validation.not_null}")
     private LocalDate endDate;
 
     @NotNull(message = "{validation.not_null}")

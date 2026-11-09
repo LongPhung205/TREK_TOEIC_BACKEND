@@ -247,4 +247,59 @@ class ClassSessionSchedulerServiceTest {
         assertEquals(3L, stats.getInProgressClasses());
         assertEquals(45L, stats.getTotalStudents());
     }
+
+    @Test
+    @DisplayName("Tự động tính toán ngày bế giảng né ngày lễ khi tạo lớp không truyền endDate")
+    void testCreateClassWithScheduleCalculatesEndDateAutomatically() {
+        when(courseClassRepository.existsByClassCodeAndIsDeletedFalse("TOEIC650-NEW")).thenReturn(false);
+        when(courseRepository.findByIdAndIsDeletedFalse(1L)).thenReturn(Optional.of(course));
+        when(accountRepository.findById(10L)).thenReturn(Optional.of(teacher));
+        when(classroomRepository.findById(100L)).thenReturn(Optional.of(classroom));
+        when(courseClassRepository.save(any(CourseClass.class))).thenAnswer(inv -> {
+            CourseClass c = inv.getArgument(0);
+            c.setId(999L);
+            return c;
+        });
+        when(courseClassRepository.findByIdAndIsDeletedFalse(999L)).thenAnswer(inv -> {
+            return Optional.of(CourseClass.builder()
+                    .id(999L)
+                    .course(course)
+                    .teacher(teacher)
+                    .classCode("TOEIC650-NEW")
+                    .className("TOEIC 650 New")
+                    .learningFormat(LearningFormat.OFFLINE)
+                    .startDate(LocalDate.of(2026, 2, 9))
+                    .endDate(LocalDate.of(2026, 4, 15))
+                    .maxStudents(25)
+                    .currentStudents(0)
+                    .status(ClassStatus.OPEN)
+                    .build());
+        });
+        when(classScheduleRepository.findByCourseClassIdAndIsDeletedFalseOrderByDayOfWeekAscStartTimeAsc(999L)).thenReturn(schedules);
+
+        com.phungvanlong.trektoeic.course.dto.request.CreateClassRequest req = com.phungvanlong.trektoeic.course.dto.request.CreateClassRequest.builder()
+                .courseId(1L)
+                .classCode("TOEIC650-NEW")
+                .className("TOEIC 650 New")
+                .learningFormat(LearningFormat.OFFLINE)
+                .startDate(LocalDate.of(2026, 2, 9))
+                .endDate(null)
+                .maxStudents(25)
+                .teacherId(10L)
+                .schedules(List.of(
+                        com.phungvanlong.trektoeic.schedule.dto.request.ClassScheduleItemRequest.builder()
+                                .dayOfWeek(2).startTime(LocalTime.of(18, 0)).endTime(LocalTime.of(20, 0)).defaultClassroomId(100L).build(),
+                        com.phungvanlong.trektoeic.schedule.dto.request.ClassScheduleItemRequest.builder()
+                                .dayOfWeek(4).startTime(LocalTime.of(18, 0)).endTime(LocalTime.of(20, 0)).defaultClassroomId(100L).build(),
+                        com.phungvanlong.trektoeic.schedule.dto.request.ClassScheduleItemRequest.builder()
+                                .dayOfWeek(6).startTime(LocalTime.of(18, 0)).endTime(LocalTime.of(20, 0)).defaultClassroomId(100L).build()
+                ))
+                .build();
+
+        var summary = schedulerService.createClassWithSchedule(req);
+
+        assertNotNull(summary);
+        verify(scheduledSessionRepository).saveAll(any());
+        verify(courseClassRepository, atLeastOnce()).save(any(CourseClass.class));
+    }
 }
