@@ -59,7 +59,15 @@ public enum ErrorCode {
     CLASS_CODE_EXISTED(1047, "Mã lớp học đã tồn tại trên hệ thống", HttpStatus.BAD_REQUEST),
     VOUCHER_CODE_EXISTED(1048, "Mã giảm giá đã tồn tại trên hệ thống", HttpStatus.BAD_REQUEST),
     COURSE_HAS_ACTIVE_STUDENTS(1049, "Khóa học đang có lớp học có học viên đăng ký, không thể xóa trực tiếp. Vui lòng chuyển trạng thái sang Tạm Dừng hoặc Lưu Trữ.", HttpStatus.BAD_REQUEST),
-    CLASS_HAS_ACTIVE_STUDENTS(1050, "Lớp học đã có học viên đăng ký giữ chỗ, không thể xóa. Vui lòng chuyển trạng thái sang Đã Đóng.", HttpStatus.BAD_REQUEST);
+    CLASS_HAS_ACTIVE_STUDENTS(1050, "Lớp học đã có học viên đăng ký giữ chỗ, không thể xóa. Vui lòng chuyển trạng thái sang Đã Đóng.", HttpStatus.BAD_REQUEST),
+    CLASSROOM_NOT_FOUND(1051, "Không tìm thấy thông tin phòng học", HttpStatus.NOT_FOUND),
+    CLASSROOM_CODE_EXISTED(1052, "Mã phòng học đã tồn tại trên hệ thống", HttpStatus.BAD_REQUEST),
+    SCHEDULE_ROOM_CONFLICT(1053, "Phòng học đã bị trùng lịch với buổi học khác", HttpStatus.BAD_REQUEST),
+    SCHEDULE_TEACHER_CONFLICT(1054, "Giảng viên đã có lịch dạy trùng khung giờ này", HttpStatus.BAD_REQUEST),
+    SCHEDULE_CAPACITY_EXCEEDED(1055, "Sức chứa của phòng học nhỏ hơn sĩ số tối đa của lớp", HttpStatus.BAD_REQUEST),
+    CLASS_SESSION_NOT_FOUND(1056, "Không tìm thấy buổi học yêu cầu", HttpStatus.NOT_FOUND),
+    TRANSFER_REQUEST_NOT_FOUND(1057, "Không tìm thấy yêu cầu chuyển lớp", HttpStatus.NOT_FOUND),
+    SUSPENSION_REQUEST_NOT_FOUND(1058, "Không tìm thấy yêu cầu bảo lưu", HttpStatus.NOT_FOUND);
 
     private final int code;
     private final String message;
