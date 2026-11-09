@@ -38,6 +38,7 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -191,16 +192,25 @@ public class CourseServiceImpl implements CourseService {
                 ? request.getClassNameEn().trim()
                 : request.getClassName().trim();
 
+        LocalDate endDate = request.getEndDate();
+        if (endDate == null) {
+            int durationWeeks = (course.getDurationWeeks() != null && course.getDurationWeeks() > 0)
+                    ? course.getDurationWeeks() : 12;
+            endDate = request.getStartDate().plusWeeks(durationWeeks);
+        }
+
+        String scheduleText = request.getScheduleText() != null ? request.getScheduleText().trim() : "";
+
         CourseClass courseClass = CourseClass.builder()
                 .course(course)
                 .classCode(classCode)
                 .className(request.getClassName().trim())
                 .classNameEn(classNameEn)
                 .learningFormat(request.getLearningFormat())
-                .scheduleText(request.getScheduleText().trim())
+                .scheduleText(scheduleText)
                 .roomOrLink(request.getRoomOrLink())
                 .startDate(request.getStartDate())
-                .endDate(request.getEndDate())
+                .endDate(endDate)
                 .maxStudents(request.getMaxStudents())
                 .currentStudents(0)
                 .teacherId(request.getTeacherId())
@@ -284,8 +294,11 @@ public class CourseServiceImpl implements CourseService {
                     "Sĩ số tối đa (" + request.getMaxStudents() + " HV) không được nhỏ hơn số học viên hiện tại (" + current + " HV)");
         }
 
-        if (request.getEndDate().isBefore(request.getStartDate())) {
-            throw new AppException(ErrorCode.INVALID_KEY, "Ngày bế giảng không được diễn ra trước ngày khai giảng");
+        if (request.getEndDate() != null) {
+            if (request.getEndDate().isBefore(request.getStartDate())) {
+                throw new AppException(ErrorCode.INVALID_KEY, "Ngày bế giảng không được diễn ra trước ngày khai giảng");
+            }
+            courseClass.setEndDate(request.getEndDate());
         }
 
         courseClass.setClassName(request.getClassName().trim());
@@ -293,10 +306,11 @@ public class CourseServiceImpl implements CourseService {
             courseClass.setClassNameEn(request.getClassNameEn().trim());
         }
         courseClass.setLearningFormat(request.getLearningFormat());
-        courseClass.setScheduleText(request.getScheduleText().trim());
+        if (request.getScheduleText() != null && !request.getScheduleText().isBlank()) {
+            courseClass.setScheduleText(request.getScheduleText().trim());
+        }
         courseClass.setRoomOrLink(request.getRoomOrLink() != null ? request.getRoomOrLink().trim() : null);
         courseClass.setStartDate(request.getStartDate());
-        courseClass.setEndDate(request.getEndDate());
         courseClass.setMaxStudents(request.getMaxStudents());
         courseClass.setStatus(request.getStatus());
         if (request.getTeacherId() != null) {

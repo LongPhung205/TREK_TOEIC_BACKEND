@@ -331,7 +331,12 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
             scheduleText = buildScheduleText(request.getSchedules());
         }
 
-        LocalDate endDate = request.getEndDate() != null ? request.getEndDate() : request.getStartDate().plusWeeks(12);
+        LocalDate endDate = request.getEndDate();
+        if (endDate == null) {
+            int durationWeeks = (course.getDurationWeeks() != null && course.getDurationWeeks() > 0)
+                    ? course.getDurationWeeks() : 12;
+            endDate = request.getStartDate().plusWeeks(durationWeeks);
+        }
 
         CourseClass courseClass = CourseClass.builder()
                 .course(course)
@@ -394,10 +399,25 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
 
         courseClassRepository.save(courseClass);
 
-        // Nếu cập nhật lại lịch học tuần
+        // Tự động đồng bộ và sinh lại toàn bộ lịch học và ngày bế giảng chính xác né ngày lễ
         if (request.getSchedules() != null && !request.getSchedules().isEmpty()) {
+            courseClass.setScheduleText(buildScheduleText(request.getSchedules()));
+            courseClassRepository.save(courseClass);
             List<ClassSchedule> scheduleEntities = mapScheduleItemsToEntities(courseClass, request.getSchedules());
             generateAndPersistSessions(classId, scheduleEntities);
+        } else {
+            List<ClassSchedule> existing = classScheduleRepository.findByCourseClassIdAndIsDeletedFalseOrderByDayOfWeekAscStartTimeAsc(classId);
+            if (!existing.isEmpty()) {
+                List<ClassSchedule> scheduleEntities = existing.stream().map(s -> ClassSchedule.builder()
+                        .courseClass(courseClass)
+                        .dayOfWeek(s.getDayOfWeek())
+                        .startTime(s.getStartTime())
+                        .endTime(s.getEndTime())
+                        .defaultClassroom(s.getDefaultClassroom())
+                        .build()
+                ).collect(Collectors.toList());
+                generateAndPersistSessions(classId, scheduleEntities);
+            }
         }
 
         log.info("Cập nhật lớp học thành công: id={}, code={}", classId, courseClass.getClassCode());
