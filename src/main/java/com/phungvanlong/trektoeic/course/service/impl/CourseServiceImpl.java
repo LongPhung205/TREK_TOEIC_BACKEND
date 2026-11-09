@@ -40,6 +40,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -83,9 +84,10 @@ public class CourseServiceImpl implements CourseService {
 
         Page<Course> coursePage = courseRepository.findAll(spec, pageable);
 
-        // Batch fetch open class count for all courses on the current page in a single query (fixes N+1 problem)
+        // Batch fetch open class count and classes for all courses on the current page in single queries (fixes N+1 problem)
         List<Long> courseIds = coursePage.getContent().stream().map(Course::getId).toList();
         Map<Long, Integer> openClassCountMap = new HashMap<>();
+        Map<Long, List<CourseClassResponse>> courseClassesMap = new HashMap<>();
         if (!courseIds.isEmpty()) {
             List<Object[]> counts = courseClassRepository.countOpenClassesByCourseIds(courseIds, ClassStatus.OPEN);
             for (Object[] row : counts) {
@@ -93,10 +95,22 @@ public class CourseServiceImpl implements CourseService {
                 Number count = (Number) row[1];
                 openClassCountMap.put(cId, count.intValue());
             }
+
+            List<CourseClass> classes = courseClassRepository.findByCourseIdInAndIsDeletedFalseOrderByStartDateAsc(courseIds);
+            for (CourseClass cc : classes) {
+                if (cc.getCourse() != null && cc.getCourse().getId() != null) {
+                    courseClassesMap.computeIfAbsent(cc.getCourse().getId(), k -> new ArrayList<>())
+                            .add(courseMapper.toClassResponse(cc));
+                }
+            }
         }
 
         List<CourseSummaryResponse> content = coursePage.getContent().stream()
-                .map(course -> courseMapper.toSummaryResponse(course, openClassCountMap.getOrDefault(course.getId(), 0)))
+                .map(course -> courseMapper.toSummaryResponse(
+                        course,
+                        openClassCountMap.getOrDefault(course.getId(), 0),
+                        courseClassesMap.getOrDefault(course.getId(), Collections.emptyList())
+                ))
                 .collect(Collectors.toList());
 
         return PageResponse.<CourseSummaryResponse>builder()

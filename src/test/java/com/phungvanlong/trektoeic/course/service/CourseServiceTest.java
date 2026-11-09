@@ -40,6 +40,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -184,8 +185,10 @@ class CourseServiceTest {
         when(courseRepository.findAll(any(Specification.class), any(Pageable.class))).thenReturn(page);
         when(courseClassRepository.countOpenClassesByCourseIds(eq(List.of(10L)), eq(ClassStatus.OPEN)))
                 .thenReturn(mockCounts);
-        when(courseMapper.toSummaryResponse(testCourse, 2)).thenReturn(
-                CourseSummaryResponse.builder().id(10L).courseCode("TOEIC-650").openClassesCount(2).build()
+        when(courseClassRepository.findByCourseIdInAndIsDeletedFalseOrderByStartDateAsc(eq(List.of(10L))))
+                .thenReturn(Collections.emptyList());
+        when(courseMapper.toSummaryResponse(eq(testCourse), eq(2), anyList())).thenReturn(
+                CourseSummaryResponse.builder().id(10L).courseCode("TOEIC-650").openClassesCount(2).classes(Collections.emptyList()).build()
         );
 
         CourseFilterRequest filter = CourseFilterRequest.builder().page(0).size(10).build();
