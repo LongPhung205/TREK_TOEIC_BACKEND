@@ -27,4 +27,8 @@ public interface ClassroomRepository extends JpaRepository<Classroom, Long>, Jpa
     List<Classroom> findByRoomTypeAndIsDeletedFalse(RoomType roomType);
 
     List<Classroom> findByCapacityGreaterThanEqualAndIsDeletedFalse(Integer capacity);
+
+    List<Classroom> findByIsDeletedFalseOrderByCampusAscCodeAsc();
+
+    List<Classroom> findByCampusAndIsDeletedFalseOrderByCodeAsc(Campus campus);
 }
