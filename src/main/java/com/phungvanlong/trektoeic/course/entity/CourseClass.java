@@ -14,6 +14,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -88,5 +89,13 @@ public class CourseClass extends BaseAuditEntity {
     @Column(name = "status", nullable = false, length = 20)
     @Builder.Default
     private ClassStatus status = ClassStatus.OPEN;
+
+    @OneToMany(mappedBy = "courseClass", cascade = jakarta.persistence.CascadeType.ALL, orphanRemoval = true)
+    @Builder.Default
+    private java.util.List<com.phungvanlong.trektoeic.schedule.entity.ClassSchedule> schedules = new java.util.ArrayList<>();
+
+    @OneToMany(mappedBy = "courseClass")
+    @Builder.Default
+    private java.util.List<com.phungvanlong.trektoeic.schedule.entity.ScheduledSession> sessions = new java.util.ArrayList<>();
 }
 

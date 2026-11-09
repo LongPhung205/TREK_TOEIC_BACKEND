@@ -32,6 +32,7 @@
         <lombok-mapstruct-binding.version>0.2.0</lombok-mapstruct-binding.version>
         <springdoc.version>2.6.0</springdoc.version>
         <minio.version>8.5.17</minio.version>
+        <icu4j.version>75.1</icu4j.version>
     </properties>
     <dependencies>
         <dependency>
@@ -99,6 +100,11 @@
             <groupId>org.mapstruct</groupId>
             <artifactId>mapstruct</artifactId>
             <version>${mapstruct.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.ibm.icu</groupId>
+            <artifactId>icu4j</artifactId>
+            <version>${icu4j.version}</version>
         </dependency>
 
         <!-- SpringDoc OpenAPI (Swagger UI) -->
