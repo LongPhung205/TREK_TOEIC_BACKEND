@@ -1,0 +1,191 @@
+package com.phungvanlong.trektoeic.schedule;
+
+import com.phungvanlong.trektoeic.account.entity.Account;
+import com.phungvanlong.trektoeic.classroom.entity.Classroom;
+import com.phungvanlong.trektoeic.classroom.enums.Campus;
+import com.phungvanlong.trektoeic.classroom.enums.ClassroomStatus;
+import com.phungvanlong.trektoeic.classroom.enums.RoomType;
+import com.phungvanlong.trektoeic.course.entity.Course;
+import com.phungvanlong.trektoeic.course.entity.CourseClass;
+import com.phungvanlong.trektoeic.course.enums.ClassStatus;
+import com.phungvanlong.trektoeic.course.enums.LearningFormat;
+import com.phungvanlong.trektoeic.course.repository.CourseClassRepository;
+import com.phungvanlong.trektoeic.course.service.VietnamHolidayService;
+import com.phungvanlong.trektoeic.schedule.entity.ClassSchedule;
+import com.phungvanlong.trektoeic.schedule.entity.ScheduledSession;
+import com.phungvanlong.trektoeic.schedule.enums.SessionStatus;
+import com.phungvanlong.trektoeic.schedule.enums.SessionType;
+import com.phungvanlong.trektoeic.schedule.repository.ClassScheduleRepository;
+import com.phungvanlong.trektoeic.schedule.repository.ScheduledSessionRepository;
+import com.phungvanlong.trektoeic.schedule.service.ScheduleConflictValidator;
+import com.phungvanlong.trektoeic.schedule.service.impl.ClassSessionSchedulerServiceImpl;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.Spy;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+class ClassSessionSchedulerServiceTest {
+
+    @Mock
+    private CourseClassRepository courseClassRepository;
+
+    @Mock
+    private ClassScheduleRepository classScheduleRepository;
+
+    @Mock
+    private ScheduledSessionRepository scheduledSessionRepository;
+
+    @Spy
+    private VietnamHolidayService holidayService = new VietnamHolidayService();
+
+    @Mock
+    private ScheduleConflictValidator conflictValidator;
+
+    @InjectMocks
+    private ClassSessionSchedulerServiceImpl schedulerService;
+
+    private Course course;
+    private CourseClass courseClass;
+    private Classroom classroom;
+    private Account teacher;
+    private List<ClassSchedule> schedules;
+
+    @BeforeEach
+    void setUp() {
+        course = Course.builder()
+                .id(1L)
+                .courseCode("TOEIC_650")
+                .courseName("TOEIC 650+")
+                .totalSessions(24)
+                .build();
+
+        teacher = Account.builder()
+                .id(10L)
+                .email("teacher@trektoeic.edu.vn")
+                .phoneNumber("0912345678")
+                .build();
+
+        classroom = Classroom.builder()
+                .id(100L)
+                .code("CG-P201")
+                .campus(Campus.CAU_GIAY)
+                .roomType(RoomType.OFFLINE)
+                .capacity(35)
+                .status(ClassroomStatus.AVAILABLE)
+                .build();
+
+        courseClass = CourseClass.builder()
+                .id(200L)
+                .course(course)
+                .teacher(teacher)
+                .classCode("TOEIC650-K01")
+                .className("Lớp TOEIC 650 K01")
+                .learningFormat(LearningFormat.OFFLINE)
+                .startDate(LocalDate.of(2026, 2, 9)) // Thứ Hai 09/02/2026 (trước Tết Bính Ngọ 1 tuần)
+                .endDate(LocalDate.of(2026, 5, 30))
+                .maxStudents(25)
+                .currentStudents(0)
+                .status(ClassStatus.OPEN)
+                .build();
+
+        // Lịch Thứ 2, Thứ 4, Thứ 6 (ca 18:00 - 20:00)
+        ClassSchedule mon = ClassSchedule.builder()
+                .courseClass(courseClass)
+                .dayOfWeek(2) // Thứ Hai
+                .startTime(LocalTime.of(18, 0))
+                .endTime(LocalTime.of(20, 0))
+                .defaultClassroom(classroom)
+                .build();
+
+        ClassSchedule wed = ClassSchedule.builder()
+                .courseClass(courseClass)
+                .dayOfWeek(4) // Thứ Tư
+                .startTime(LocalTime.of(18, 0))
+                .endTime(LocalTime.of(20, 0))
+                .defaultClassroom(classroom)
+                .build();
+
+        ClassSchedule fri = ClassSchedule.builder()
+                .courseClass(courseClass)
+                .dayOfWeek(6) // Thứ Sáu
+                .startTime(LocalTime.of(18, 0))
+                .endTime(LocalTime.of(20, 0))
+                .defaultClassroom(classroom)
+                .build();
+
+        schedules = Arrays.asList(mon, wed, fri);
+    }
+
+    @Test
+    @DisplayName("Sinh chính xác số buổi học và tự động bỏ qua tuần nghỉ Tết Nguyên Đán 2026")
+    void testGenerateSessionsSkippingTetHolidays() {
+        int totalSessions = 24;
+        List<ScheduledSession> generatedSessions = schedulerService.generatePreviewSessions(courseClass, schedules, totalSessions);
+
+        assertNotNull(generatedSessions);
+        assertEquals(24, generatedSessions.size(), "Số lượng buổi học phải khớp chính xác với totalSessions của khóa học");
+
+        // Buổi 1: Thứ Hai 09/02/2026
+        assertEquals(1, generatedSessions.get(0).getSessionNumber());
+        assertEquals(LocalDate.of(2026, 2, 9), generatedSessions.get(0).getSessionDate());
+
+        // Buổi 2: Thứ Tư 11/02/2026
+        assertEquals(LocalDate.of(2026, 2, 11), generatedSessions.get(1).getSessionDate());
+
+        // Buổi 3: Thứ Sáu 13/02/2026
+        assertEquals(LocalDate.of(2026, 2, 13), generatedSessions.get(2).getSessionDate());
+
+        // Tuần kế tiếp từ 16/02/2026 đến 22/02/2026 là TUẦN NGHỈ TẾT BÍNH NGỌ!
+        // Không buổi học nào được phép rơi vào các ngày từ 16/02 đến 21/02/2026
+        for (ScheduledSession session : generatedSessions) {
+            LocalDate date = session.getSessionDate();
+            boolean isTetHoliday = date.isAfter(LocalDate.of(2026, 2, 15)) && date.isBefore(LocalDate.of(2026, 2, 22));
+            assertFalse(isTetHoliday, "Buổi học không được trùng vào ngày nghỉ Tết Nguyên Đán: " + date);
+        }
+
+        // Ngày 21/02/2026 (Mùng 5 Tết) rơi vào Thứ Bảy -> Thứ Hai 23/02/2026 là ngày Nghỉ bù!
+        // Do đó, Buổi 4 phải được xếp vào Thứ Tư kế tiếp (25/02/2026)
+        assertEquals(4, generatedSessions.get(3).getSessionNumber());
+        assertEquals(LocalDate.of(2026, 2, 25), generatedSessions.get(3).getSessionDate());
+
+        // Buổi cuối cùng (24)
+        ScheduledSession lastSession = generatedSessions.get(23);
+        assertEquals(24, lastSession.getSessionNumber());
+        assertNotNull(lastSession.getSessionDate());
+        assertTrue(lastSession.getSessionDate().isAfter(LocalDate.of(2026, 4, 1)));
+    }
+
+    @Test
+    @DisplayName("Persist lịch học thành công, cập nhật ngày kết thúc của lớp học chính xác")
+    void testGenerateAndPersistSessions() {
+        when(courseClassRepository.findByIdAndIsDeletedFalse(200L)).thenReturn(Optional.of(courseClass));
+        when(scheduledSessionRepository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        List<ScheduledSession> result = schedulerService.generateAndPersistSessions(200L, schedules);
+
+        assertEquals(24, result.size());
+        verify(classScheduleRepository).deleteByCourseClassId(200L);
+        verify(scheduledSessionRepository).deleteByCourseClassId(200L);
+        verify(classScheduleRepository).saveAll(schedules);
+        verify(courseClassRepository).save(courseClass);
+
+        // Ngày kết thúc của lớp học phải bằng ngày của buổi học cuối cùng
+        LocalDate expectedEndDate = result.get(23).getSessionDate();
+        assertEquals(expectedEndDate, courseClass.getEndDate());
+    }
+}
