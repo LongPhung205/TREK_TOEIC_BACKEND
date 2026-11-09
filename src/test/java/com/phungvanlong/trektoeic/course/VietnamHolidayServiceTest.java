@@ -34,6 +34,10 @@ class VietnamHolidayServiceTest {
         assertTrue(holidayService.isHoliday(LocalDate.of(2026, 9, 1)));
         assertTrue(holidayService.isHoliday(LocalDate.of(2026, 9, 2)));
 
+        // Ngày Nhà giáo Việt Nam 20/11
+        assertTrue(holidayService.isHoliday(LocalDate.of(2026, 11, 20)));
+        assertEquals("Ngày Nhà giáo Việt Nam (20/11)", holidayService.getHolidayName(LocalDate.of(2026, 11, 20)));
+
         // Ngày thường không phải ngày lễ
         assertFalse(holidayService.isHoliday(LocalDate.of(2026, 3, 15)));
         assertFalse(holidayService.isHoliday(LocalDate.of(2026, 6, 20)));
