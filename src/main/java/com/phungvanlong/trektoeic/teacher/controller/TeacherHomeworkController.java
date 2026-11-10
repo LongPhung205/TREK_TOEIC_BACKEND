@@ -34,7 +34,7 @@ public class TeacherHomeworkController {
 
     private final HomeworkService homeworkService;
 
-    @GetMapping("/classes/{classId}")
+    @GetMapping({"/classes/{classId}", "/api/v1/teacher/classes/{classId}/homework", "/teacher/classes/{classId}/homework"})
     @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN', 'STUDENT')")
     @Operation(summary = "Lấy danh sách các bài tập về nhà đã giao theo lớp học")
     public ResponseEntity<ApiResponse<List<HomeworkAssignmentResponse>>> getHomeworkByClass(@PathVariable Long classId) {

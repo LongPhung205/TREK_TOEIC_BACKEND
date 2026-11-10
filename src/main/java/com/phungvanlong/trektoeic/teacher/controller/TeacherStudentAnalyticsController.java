@@ -29,7 +29,7 @@ public class TeacherStudentAnalyticsController {
 
     private final StudentAnalyticsService studentAnalyticsService;
 
-    @GetMapping("/classes/{classId}/students/{studentId}")
+    @GetMapping({"/classes/{classId}/students/{studentId}", "/api/v1/teacher/classes/{classId}/analytics/{studentId}", "/teacher/classes/{classId}/analytics/{studentId}"})
     @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN', 'STUDENT')")
     @Operation(summary = "Lấy báo cáo phân tích năng lực chi tiết, biểu đồ Radar Part 1-7 và lịch sử điểm số (KH04)")
     public ResponseEntity<ApiResponse<StudentAnalyticsResponse>> getStudentAnalytics(

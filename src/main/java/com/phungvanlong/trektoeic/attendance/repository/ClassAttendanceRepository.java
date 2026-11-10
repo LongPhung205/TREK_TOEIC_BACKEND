@@ -15,6 +15,8 @@ public interface ClassAttendanceRepository extends JpaRepository<ClassAttendance
 
     List<ClassAttendance> findByCourseClassIdAndStudentIdAndIsDeletedFalseOrderBySessionOrderAsc(Long classId, Long studentId);
 
+    List<ClassAttendance> findByCourseClassIdAndStudentIdAndIsDeletedFalseOrderBySessionOrderDesc(Long classId, Long studentId);
+
     List<ClassAttendance> findByCourseClassIdAndIsDeletedFalseOrderBySessionOrderAsc(Long classId);
 
     Optional<ClassAttendance> findByCourseClassIdAndStudentIdAndSessionOrderAndIsDeletedFalse(Long classId, Long studentId, Integer sessionOrder);

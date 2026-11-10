@@ -3,9 +3,13 @@ package com.phungvanlong.trektoeic.attendance.service;
 import com.phungvanlong.trektoeic.account.entity.Account;
 import com.phungvanlong.trektoeic.account.repository.AccountRepository;
 import com.phungvanlong.trektoeic.attendance.dto.request.RecordAttendanceRequest;
+import com.phungvanlong.trektoeic.attendance.dto.request.RecordAttendanceSessionRequest;
+import com.phungvanlong.trektoeic.attendance.dto.request.RecordAttendanceItemRequest;
 import com.phungvanlong.trektoeic.attendance.dto.request.SendWarningAlertRequest;
 import com.phungvanlong.trektoeic.attendance.dto.request.StudentAttendanceItemRequest;
+import com.phungvanlong.trektoeic.attendance.dto.response.AtRiskStudentResponse;
 import com.phungvanlong.trektoeic.attendance.dto.response.AttendanceRecordResponse;
+import com.phungvanlong.trektoeic.attendance.dto.response.AttendanceSessionDataResponse;
 import com.phungvanlong.trektoeic.attendance.dto.response.ClassRosterResponse;
 import com.phungvanlong.trektoeic.attendance.entity.ClassAttendance;
 import com.phungvanlong.trektoeic.attendance.enums.AttendanceStatus;
@@ -16,6 +20,7 @@ import com.phungvanlong.trektoeic.course.entity.CourseClass;
 import com.phungvanlong.trektoeic.course.repository.CourseClassRepository;
 import com.phungvanlong.trektoeic.enrollment.entity.CourseEnrollment;
 import com.phungvanlong.trektoeic.enrollment.enums.AcademicStatus;
+import com.phungvanlong.trektoeic.enrollment.enums.EnrollmentStatus;
 import com.phungvanlong.trektoeic.enrollment.enums.RiskWarningLevel;
 import com.phungvanlong.trektoeic.enrollment.repository.CourseEnrollmentRepository;
 import com.phungvanlong.trektoeic.schedule.repository.ScheduledSessionRepository;
@@ -205,6 +210,93 @@ class AttendanceServiceTest {
 
         verify(courseEnrollmentRepository).save(enrollment);
         assertTrue(enrollment.getRiskNotes().contains("Học viên chú ý tham gia buổi học bù."));
+    }
+
+    @Test
+    void getAttendanceSessionData_Success() {
+        when(courseClassRepository.existsById(100L)).thenReturn(true);
+        when(courseEnrollmentRepository.findByCourseClassIdAndStatusAndIsDeletedFalse(100L, EnrollmentStatus.PAID))
+                .thenReturn(List.of(enrollment));
+        when(classAttendanceRepository.findByCourseClassIdAndSessionOrderAndIsDeletedFalse(100L, 1))
+                .thenReturn(List.of());
+
+        AttendanceSessionDataResponse res = attendanceService.getAttendanceSessionData(100L, 1);
+
+        assertNotNull(res);
+        assertEquals(100L, res.getCourseClassId());
+        assertEquals(1, res.getSessionNumber());
+        assertEquals(1, res.getTotalStudents());
+        assertEquals(1, res.getPresentCount());
+        assertEquals(1, res.getAttendances().size());
+        assertEquals("PRESENT", res.getAttendances().get(0).getStatus());
+    }
+
+    @Test
+    void recordSessionAttendance_Success() {
+        RecordAttendanceSessionRequest req = RecordAttendanceSessionRequest.builder()
+                .sessionNumber(1)
+                .attendances(List.of(
+                        RecordAttendanceItemRequest.builder()
+                                .studentId(50L)
+                                .status("PRESENT")
+                                .note("Đầy đủ")
+                                .build()
+                ))
+                .build();
+
+        when(courseClassRepository.findById(100L)).thenReturn(Optional.of(courseClass));
+        when(accountRepository.findById(2L)).thenReturn(Optional.of(teacher));
+        when(accountRepository.findById(50L)).thenReturn(Optional.of(student));
+        when(scheduledSessionRepository.findByCourseClassIdAndIsDeletedFalseOrderBySessionNumberAsc(100L))
+                .thenReturn(List.of());
+        when(classAttendanceRepository.findByCourseClassIdAndStudentIdAndSessionOrderAndIsDeletedFalse(100L, 50L, 1))
+                .thenReturn(Optional.empty());
+
+        when(courseClassRepository.existsById(100L)).thenReturn(true);
+        when(courseEnrollmentRepository.findByCourseClassIdAndStatusAndIsDeletedFalse(100L, EnrollmentStatus.PAID))
+                .thenReturn(List.of(enrollment));
+        when(courseEnrollmentRepository.findByCourseClassIdAndIsDeletedFalse(100L))
+                .thenReturn(List.of(enrollment));
+        when(classAttendanceRepository.findByCourseClassIdAndStudentIdAndIsDeletedFalseOrderBySessionOrderAsc(100L, 50L))
+                .thenReturn(List.of());
+        when(classAttendanceRepository.findByCourseClassIdAndSessionOrderAndIsDeletedFalse(100L, 1))
+                .thenReturn(List.of());
+
+        AttendanceSessionDataResponse res = attendanceService.recordSessionAttendance(100L, 2L, req);
+
+        assertNotNull(res);
+        assertEquals(1, res.getTotalStudents());
+        verify(classAttendanceRepository).save(any(ClassAttendance.class));
+    }
+
+    @Test
+    void getAtRiskStudents_Success() {
+        when(courseClassRepository.findById(100L)).thenReturn(Optional.of(courseClass));
+        when(courseEnrollmentRepository.findByCourseClassIdAndStatusAndIsDeletedFalse(100L, EnrollmentStatus.PAID))
+                .thenReturn(List.of(enrollment));
+        when(classAttendanceRepository.findByCourseClassIdAndStudentIdAndIsDeletedFalseOrderBySessionOrderDesc(100L, 50L))
+                .thenReturn(List.of());
+
+        List<AtRiskStudentResponse> students = attendanceService.getAtRiskStudents(100L);
+
+        assertNotNull(students);
+        assertEquals(1, students.size());
+        assertEquals("SAFE", students.get(0).getRiskLevel());
+        assertEquals(50L, students.get(0).getStudentId());
+    }
+
+    @Test
+    void exportAttendanceCsv_Success() {
+        when(courseClassRepository.findById(100L)).thenReturn(Optional.of(courseClass));
+        when(courseEnrollmentRepository.findByCourseClassIdAndStatusAndIsDeletedFalse(100L, EnrollmentStatus.PAID))
+                .thenReturn(List.of(enrollment));
+
+        byte[] csv = attendanceService.exportAttendanceCsv(100L);
+
+        assertNotNull(csv);
+        assertTrue(csv.length > 0);
+        String text = new String(csv, java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue(text.contains("Nguyen Van A"));
     }
 }
 
