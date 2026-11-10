@@ -1,0 +1,17 @@
+port: 7880
+bind_addresses:
+  - ""
+rtc:
+  tcp_port: 7881
+  udp_port: 7882
+  use_external_ip: false
+  node_ip: 127.0.0.1
+keys:
+  devkey: secretkey_livekit_trektoeic_2026
+webhook:
+  api_key: devkey
+  urls:
+    - http://host.docker.internal:8080/api/v1/live/webhook
+logging:
+  level: info
+

@@ -75,6 +75,8 @@ public class SecurityConfig {
                                 "/api/v1/courses/**",
                                 "/enrollments/**",
                                 "/api/v1/enrollments/**",
+                                "/live/webhook",
+                                "/api/v1/live/webhook",
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**",
                                 "/swagger-ui.html",

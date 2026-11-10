@@ -1,0 +1,129 @@
+package com.phungvanlong.trektoeic.live.service;
+
+import com.phungvanlong.trektoeic.live.entity.LiveRoom;
+import com.phungvanlong.trektoeic.live.entity.RoomParticipant;
+import com.phungvanlong.trektoeic.live.repository.LiveRoomRepository;
+import com.phungvanlong.trektoeic.live.repository.RoomParticipantRepository;
+import io.livekit.server.WebhookReceiver;
+import livekit.LivekitModels;
+import livekit.LivekitWebhook;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.core.ValueOperations;
+
+import java.time.LocalDateTime;
+import java.util.Optional;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+class LiveWebhookServiceTest {
+
+    @Mock
+    private WebhookReceiver webhookReceiver;
+
+    @Mock
+    private LiveRoomRepository liveRoomRepository;
+
+    @Mock
+    private RoomParticipantRepository participantRepository;
+
+    @Mock
+    private LiveAttendanceService liveAttendanceService;
+
+    @Mock
+    private RedisTemplate<String, Object> redisTemplate;
+
+    @Mock
+    private ValueOperations<String, Object> valueOperations;
+
+    @InjectMocks
+    private LiveWebhookService liveWebhookService;
+
+    private LiveRoom mockRoom;
+
+    @BeforeEach
+    void setUp() {
+        mockRoom = LiveRoom.builder()
+                .id(10L)
+                .sessionId(1L)
+                .livekitRoomName("TOEIC800_K10-SESSION-1")
+                .hostUserId(101L)
+                .build();
+        lenient().when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+    }
+
+    @Test
+    void handleParticipantJoined_FirstTime_CreatesRecord() {
+        LivekitWebhook.WebhookEvent event = LivekitWebhook.WebhookEvent.newBuilder()
+                .setEvent("participant_joined")
+                .setRoom(LivekitModels.Room.newBuilder().setName("TOEIC800_K10-SESSION-1").build())
+                .setParticipant(LivekitModels.ParticipantInfo.newBuilder().setIdentity("201").build())
+                .build();
+
+        when(liveRoomRepository.findByLivekitRoomName("TOEIC800_K10-SESSION-1")).thenReturn(Optional.of(mockRoom));
+        when(participantRepository.existsByRoomIdAndUserId(10L, 201L)).thenReturn(false);
+
+        liveWebhookService.handleEvent(event);
+
+        verify(participantRepository, times(1)).save(any(RoomParticipant.class));
+        verify(valueOperations, times(1)).set(eq("livekit:session:10:user:201:connected_at"), any(), any(java.time.Duration.class));
+    }
+
+    @Test
+    void handleParticipantJoined_Reconnect_DoesNotOverwriteFirstJoinTime() {
+        LivekitWebhook.WebhookEvent event = LivekitWebhook.WebhookEvent.newBuilder()
+                .setEvent("participant_joined")
+                .setRoom(LivekitModels.Room.newBuilder().setName("TOEIC800_K10-SESSION-1").build())
+                .setParticipant(LivekitModels.ParticipantInfo.newBuilder().setIdentity("201").build())
+                .build();
+
+        when(liveRoomRepository.findByLivekitRoomName("TOEIC800_K10-SESSION-1")).thenReturn(Optional.of(mockRoom));
+        when(participantRepository.existsByRoomIdAndUserId(10L, 201L)).thenReturn(true);
+
+        liveWebhookService.handleEvent(event);
+
+        verify(participantRepository, never()).save(any(RoomParticipant.class));
+        verify(valueOperations, times(1)).set(eq("livekit:session:10:user:201:connected_at"), any(), any(java.time.Duration.class));
+    }
+
+    @Test
+    void handleParticipantLeft_AccumulatesDuration() {
+        LivekitWebhook.WebhookEvent event = LivekitWebhook.WebhookEvent.newBuilder()
+                .setEvent("participant_left")
+                .setRoom(LivekitModels.Room.newBuilder().setName("TOEIC800_K10-SESSION-1").build())
+                .setParticipant(LivekitModels.ParticipantInfo.newBuilder().setIdentity("201").build())
+                .build();
+
+        long tenMinutesAgo = System.currentTimeMillis() - (600 * 1000);
+        when(liveRoomRepository.findByLivekitRoomName("TOEIC800_K10-SESSION-1")).thenReturn(Optional.of(mockRoom));
+        when(valueOperations.get("livekit:session:10:user:201:connected_at")).thenReturn(String.valueOf(tenMinutesAgo));
+
+        liveWebhookService.handleEvent(event);
+
+        verify(participantRepository, times(1)).addDurationAndUpdateLeaveTime(eq(10L), eq(201L), anyInt(), any(LocalDateTime.class));
+        verify(redisTemplate, times(1)).delete("livekit:session:10:user:201:connected_at");
+    }
+
+    @Test
+    void handleRoomFinished_FinalizesAttendance() {
+        LivekitWebhook.WebhookEvent event = LivekitWebhook.WebhookEvent.newBuilder()
+                .setEvent("room_finished")
+                .setRoom(LivekitModels.Room.newBuilder().setName("TOEIC800_K10-SESSION-1").build())
+                .build();
+
+        when(liveRoomRepository.findByLivekitRoomName("TOEIC800_K10-SESSION-1")).thenReturn(Optional.of(mockRoom));
+
+        liveWebhookService.handleEvent(event);
+
+        verify(liveRoomRepository, times(1)).save(mockRoom);
+        verify(liveAttendanceService, times(1)).finalizeRoomAttendance(mockRoom);
+    }
+}

@@ -69,6 +69,10 @@ public class ClassAttendance extends BaseAuditEntity {
     @Builder.Default
     private AttendanceStatus status = AttendanceStatus.PRESENT;
 
+    @Column(name = "attendance_type", length = 10, nullable = false)
+    @Builder.Default
+    private String attendanceType = "MANUAL";
+
     @Column(name = "notes", columnDefinition = "TEXT")
     private String notes;
 

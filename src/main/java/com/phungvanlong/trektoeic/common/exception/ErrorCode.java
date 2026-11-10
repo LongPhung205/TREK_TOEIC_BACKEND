@@ -79,7 +79,8 @@ public enum ErrorCode {
     HOMEWORK_NOT_FOUND(1080, "Không tìm thấy bài tập về nhà", HttpStatus.NOT_FOUND),
     SUBMISSION_NOT_FOUND(1081, "Không tìm thấy bài nộp của học viên", HttpStatus.NOT_FOUND),
     SUBMISSION_PAST_DUE(1082, "Bài tập đã hết hạn nộp và không cho phép nộp muộn", HttpStatus.BAD_REQUEST),
-    EVALUATION_NOT_FOUND(1083, "Không tìm thấy phiếu đánh giá định kỳ", HttpStatus.NOT_FOUND);
+    EVALUATION_NOT_FOUND(1083, "Không tìm thấy phiếu đánh giá định kỳ", HttpStatus.NOT_FOUND),
+    LIVE_ROOM_NOT_FOUND(1090, "Không tìm thấy phòng học trực tuyến", HttpStatus.NOT_FOUND);
 
     private final int code;
     private final String message;
