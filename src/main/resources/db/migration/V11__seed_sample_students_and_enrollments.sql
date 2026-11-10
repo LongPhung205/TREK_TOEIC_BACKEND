@@ -88,7 +88,11 @@ INSERT INTO course_enrollment (
     (108, 'ENR_CL3_208', 208, 3, 'Bùi Thanh Tùng', '0981112208', 'bui.thanh.tung@gmail.com', 3500000.00, 0.00, 3500000.00, 'PAID', CURRENT_TIMESTAMP + INTERVAL '30 days', 470, 650, 80.0, 70.0, 'ACTIVE', 'NORMAL', 'Cần tăng tốc độ đọc Part 7', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, false),
     (109, 'ENR_CL3_209', 209, 3, 'Đỗ Minh Châu', '0981112209', 'do.minh.chau@gmail.com', 3500000.00, 0.00, 3500000.00, 'PAID', CURRENT_TIMESTAMP + INTERVAL '30 days', 540, 650, 100.0, 95.0, 'ACTIVE', 'NORMAL', 'Kỹ năng nghe tốt', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, false),
     (110, 'ENR_CL3_210', 210, 3, 'Ngô Quang Huy', '0981112210', 'ngo.quang.huy@gmail.com', 3500000.00, 0.00, 3500000.00, 'PAID', CURRENT_TIMESTAMP + INTERVAL '30 days', 500, 650, 85.0, 75.0, 'ACTIVE', 'NORMAL', 'Cần cải thiện ngữ pháp', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, false)
-ON CONFLICT (enrollment_code) DO NOTHING;
+ON CONFLICT (enrollment_code) DO UPDATE SET 
+    student_name = EXCLUDED.student_name,
+    student_phone = EXCLUDED.student_phone,
+    student_email = EXCLUDED.student_email,
+    risk_notes = EXCLUDED.risk_notes;
 
 -- 4.2 LỚP 1: TOEIC450_K25_ONLINE (Thầy Minh Đức - Giảng viên ID 103)
 INSERT INTO course_enrollment (
@@ -104,7 +108,11 @@ INSERT INTO course_enrollment (
     (116, 'ENR_CL1_206', 206, 1, 'Vũ Quốc Anh', '0981112206', 'vu.quoc.anh@gmail.com', 3200000.00, 0.00, 3200000.00, 'PAID', CURRENT_TIMESTAMP + INTERVAL '30 days', 370, 450, 90.0, 80.0, 'ACTIVE', 'NORMAL', null, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, false),
     (117, 'ENR_CL1_207', 207, 1, 'Đặng Hải Yến', '0981112207', 'dang.hai.yen@gmail.com', 3200000.00, 0.00, 3200000.00, 'PAID', CURRENT_TIMESTAMP + INTERVAL '30 days', 390, 450, 95.0, 90.0, 'ACTIVE', 'NORMAL', null, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, false),
     (118, 'ENR_CL1_208', 208, 1, 'Bùi Thanh Tùng', '0981112208', 'bui.thanh.tung@gmail.com', 3200000.00, 0.00, 3200000.00, 'PAID', CURRENT_TIMESTAMP + INTERVAL '30 days', 340, 450, 80.0, 70.0, 'ACTIVE', 'NORMAL', null, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, false)
-ON CONFLICT (enrollment_code) DO NOTHING;
+ON CONFLICT (enrollment_code) DO UPDATE SET 
+    student_name = EXCLUDED.student_name,
+    student_phone = EXCLUDED.student_phone,
+    student_email = EXCLUDED.student_email,
+    risk_notes = EXCLUDED.risk_notes;
 
 -- 4.3 LỚP 5: TOEIC800_K10_ONLINE (Cô Mai Phương - Giảng viên ID 101)
 INSERT INTO course_enrollment (
@@ -118,7 +126,11 @@ INSERT INTO course_enrollment (
     (122, 'ENR_CL5_206', 206, 5, 'Vũ Quốc Anh', '0981112206', 'vu.quoc.anh@gmail.com', 4800000.00, 0.00, 4800000.00, 'PAID', CURRENT_TIMESTAMP + INTERVAL '30 days', 690, 800, 90.0, 85.0, 'ACTIVE', 'NORMAL', null, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, false),
     (123, 'ENR_CL5_211', 211, 5, 'Đinh Khánh Linh', '0981112211', 'dinh.khanh.linh@gmail.com', 4800000.00, 0.00, 4800000.00, 'PAID', CURRENT_TIMESTAMP + INTERVAL '30 days', 710, 800, 100.0, 100.0, 'ACTIVE', 'NORMAL', null, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, false),
     (124, 'ENR_CL5_215', 215, 5, 'Mai Phương Thảo', '0981112215', 'mai.phuong.thao@gmail.com', 4800000.00, 0.00, 4800000.00, 'PAID', CURRENT_TIMESTAMP + INTERVAL '30 days', 740, 800, 100.0, 95.0, 'ACTIVE', 'NORMAL', null, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, false)
-ON CONFLICT (enrollment_code) DO NOTHING;
+ON CONFLICT (enrollment_code) DO UPDATE SET 
+    student_name = EXCLUDED.student_name,
+    student_phone = EXCLUDED.student_phone,
+    student_email = EXCLUDED.student_email,
+    risk_notes = EXCLUDED.risk_notes;
 
 -- 5. SEED DỮ LIỆU ĐIỂM DANH BAN ĐẦU CHO LỚP 3 (TOEIC650_K18_ONLINE)
 -- Đảm bảo check constraint hỗ trợ cả 2 chuẩn tên trạng thái
