@@ -2,6 +2,7 @@ package com.phungvanlong.trektoeic.enrollment.service;
 
 import com.phungvanlong.trektoeic.enrollment.dto.request.ApplyVoucherRequest;
 import com.phungvanlong.trektoeic.enrollment.dto.request.CreateVoucherRequest;
+import com.phungvanlong.trektoeic.enrollment.dto.request.UpdateVoucherRequest;
 import com.phungvanlong.trektoeic.enrollment.dto.response.AdminVoucherResponse;
 import com.phungvanlong.trektoeic.enrollment.dto.response.VoucherApplyResponse;
 import com.phungvanlong.trektoeic.enrollment.entity.PromotionVoucher;
@@ -55,5 +56,15 @@ public interface VoucherService {
      * Toggle active/disabled status of a promotion voucher.
      */
     AdminVoucherResponse toggleVoucherStatus(Long voucherId);
+
+    /**
+     * Update an existing promotion voucher.
+     */
+    AdminVoucherResponse updateVoucher(Long voucherId, UpdateVoucherRequest request);
+
+    /**
+     * Soft delete a promotion voucher.
+     */
+    void deleteVoucher(Long voucherId);
 }
 
