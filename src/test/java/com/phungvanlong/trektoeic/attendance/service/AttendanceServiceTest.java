@@ -1,0 +1,210 @@
+package com.phungvanlong.trektoeic.attendance.service;
+
+import com.phungvanlong.trektoeic.account.entity.Account;
+import com.phungvanlong.trektoeic.account.repository.AccountRepository;
+import com.phungvanlong.trektoeic.attendance.dto.request.RecordAttendanceRequest;
+import com.phungvanlong.trektoeic.attendance.dto.request.SendWarningAlertRequest;
+import com.phungvanlong.trektoeic.attendance.dto.request.StudentAttendanceItemRequest;
+import com.phungvanlong.trektoeic.attendance.dto.response.AttendanceRecordResponse;
+import com.phungvanlong.trektoeic.attendance.dto.response.ClassRosterResponse;
+import com.phungvanlong.trektoeic.attendance.entity.ClassAttendance;
+import com.phungvanlong.trektoeic.attendance.enums.AttendanceStatus;
+import com.phungvanlong.trektoeic.attendance.repository.ClassAttendanceRepository;
+import com.phungvanlong.trektoeic.attendance.service.impl.AttendanceServiceImpl;
+import com.phungvanlong.trektoeic.course.entity.Course;
+import com.phungvanlong.trektoeic.course.entity.CourseClass;
+import com.phungvanlong.trektoeic.course.repository.CourseClassRepository;
+import com.phungvanlong.trektoeic.enrollment.entity.CourseEnrollment;
+import com.phungvanlong.trektoeic.enrollment.enums.AcademicStatus;
+import com.phungvanlong.trektoeic.enrollment.enums.RiskWarningLevel;
+import com.phungvanlong.trektoeic.enrollment.repository.CourseEnrollmentRepository;
+import com.phungvanlong.trektoeic.schedule.repository.ScheduledSessionRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class AttendanceServiceTest {
+
+    @Mock
+    private ClassAttendanceRepository classAttendanceRepository;
+
+    @Mock
+    private CourseClassRepository courseClassRepository;
+
+    @Mock
+    private CourseEnrollmentRepository courseEnrollmentRepository;
+
+    @Mock
+    private AccountRepository accountRepository;
+
+    @Mock
+    private ScheduledSessionRepository scheduledSessionRepository;
+
+    @InjectMocks
+    private AttendanceServiceImpl attendanceService;
+
+    private CourseClass courseClass;
+    private Account teacher;
+    private Account student;
+    private CourseEnrollment enrollment;
+
+    @BeforeEach
+    void setUp() {
+        Course course = Course.builder().id(1L).courseName("TOEIC 650+").totalSessions(24).build();
+        courseClass = CourseClass.builder().id(100L).classCode("TOEIC-K1").className("Lớp TOEIC K1").course(course).build();
+        teacher = Account.builder().id(2L).email("teacher@trektoeic.com").build();
+        student = Account.builder().id(50L).email("student@trektoeic.com").build();
+
+        enrollment = CourseEnrollment.builder()
+                .id(500L)
+                .accountId(50L)
+                .courseClass(courseClass)
+                .studentName("Nguyen Van A")
+                .studentEmail("student@trektoeic.com")
+                .studentPhone("0987654321")
+                .attendanceRate(100.0)
+                .academicStatus(AcademicStatus.ACTIVE)
+                .riskWarningLevel(RiskWarningLevel.NORMAL)
+                .build();
+    }
+
+    @Test
+    void recordAttendance_Success_CalculatesRate() {
+        RecordAttendanceRequest request = RecordAttendanceRequest.builder()
+                .sessionOrder(1)
+                .attendanceDate(LocalDate.now())
+                .records(List.of(
+                        StudentAttendanceItemRequest.builder()
+                                .studentId(50L)
+                                .status(AttendanceStatus.PRESENT)
+                                .notes("Đúng giờ")
+                                .build()
+                ))
+                .build();
+
+        ClassAttendance attendance = ClassAttendance.builder()
+                .id(1L)
+                .courseClass(courseClass)
+                .student(student)
+                .sessionOrder(1)
+                .attendanceDate(LocalDate.now())
+                .status(AttendanceStatus.PRESENT)
+                .notes("Đúng giờ")
+                .recordedBy(teacher)
+                .build();
+
+        when(courseClassRepository.findById(100L)).thenReturn(Optional.of(courseClass));
+        when(accountRepository.findById(2L)).thenReturn(Optional.of(teacher));
+        when(accountRepository.findById(50L)).thenReturn(Optional.of(student));
+        when(classAttendanceRepository.findByCourseClassIdAndStudentIdAndSessionOrderAndIsDeletedFalse(100L, 50L, 1))
+                .thenReturn(Optional.empty());
+        when(classAttendanceRepository.save(any(ClassAttendance.class))).thenReturn(attendance);
+
+        when(courseEnrollmentRepository.findByCourseClassIdAndIsDeletedFalse(100L))
+                .thenReturn(List.of(enrollment));
+        when(classAttendanceRepository.findByCourseClassIdAndStudentIdAndIsDeletedFalseOrderBySessionOrderAsc(100L, 50L))
+                .thenReturn(List.of(attendance));
+
+        List<AttendanceRecordResponse> responses = attendanceService.recordAttendance(100L, 2L, request);
+
+        assertNotNull(responses);
+        assertEquals(1, responses.size());
+        assertEquals(AttendanceStatus.PRESENT, responses.get(0).getStatus());
+
+        // Verify enrollment rate updated to 100%
+        verify(courseEnrollmentRepository).save(enrollment);
+        assertEquals(100.0, enrollment.getAttendanceRate());
+        assertEquals(RiskWarningLevel.NORMAL, enrollment.getRiskWarningLevel());
+    }
+
+    @Test
+    void recordAttendance_TriggersAtRisk_WhenAbsences() {
+        ClassAttendance att1 = ClassAttendance.builder()
+                .courseClass(courseClass)
+                .student(student)
+                .sessionOrder(1)
+                .status(AttendanceStatus.ABSENT_UNEXCUSED)
+                .build();
+        ClassAttendance att2 = ClassAttendance.builder()
+                .courseClass(courseClass)
+                .student(student)
+                .sessionOrder(2)
+                .status(AttendanceStatus.ABSENT_UNEXCUSED)
+                .build();
+
+        RecordAttendanceRequest request = RecordAttendanceRequest.builder()
+                .sessionOrder(2)
+                .attendanceDate(LocalDate.now())
+                .records(List.of(
+                        StudentAttendanceItemRequest.builder()
+                                .studentId(50L)
+                                .status(AttendanceStatus.ABSENT_UNEXCUSED)
+                                .build()
+                ))
+                .build();
+
+        when(courseClassRepository.findById(100L)).thenReturn(Optional.of(courseClass));
+        when(accountRepository.findById(2L)).thenReturn(Optional.of(teacher));
+        when(accountRepository.findById(50L)).thenReturn(Optional.of(student));
+        when(classAttendanceRepository.findByCourseClassIdAndStudentIdAndSessionOrderAndIsDeletedFalse(100L, 50L, 2))
+                .thenReturn(Optional.empty());
+        when(classAttendanceRepository.save(any(ClassAttendance.class))).thenReturn(att2);
+
+        when(courseEnrollmentRepository.findByCourseClassIdAndIsDeletedFalse(100L))
+                .thenReturn(List.of(enrollment));
+        when(classAttendanceRepository.findByCourseClassIdAndStudentIdAndIsDeletedFalseOrderBySessionOrderAsc(100L, 50L))
+                .thenReturn(List.of(att1, att2));
+
+        attendanceService.recordAttendance(100L, 2L, request);
+
+        // Consecutive absences >= 2 triggers At Risk!
+        assertEquals(AcademicStatus.AT_RISK, enrollment.getAcademicStatus());
+        assertEquals(RiskWarningLevel.WARNING_ATTENDANCE, enrollment.getRiskWarningLevel());
+    }
+
+    @Test
+    void getClassRoster_Success() {
+        when(courseClassRepository.findById(100L)).thenReturn(Optional.of(courseClass));
+        when(courseEnrollmentRepository.findByCourseClassIdAndIsDeletedFalse(100L)).thenReturn(List.of(enrollment));
+
+        ClassRosterResponse roster = attendanceService.getClassRoster(100L);
+
+        assertNotNull(roster);
+        assertEquals(100L, roster.getClassId());
+        assertEquals(1, roster.getTotalStudents());
+        assertEquals(1, roster.getStudents().size());
+        assertEquals("Nguyen Van A", roster.getStudents().get(0).getStudentName());
+    }
+
+    @Test
+    void sendWarningAlert_Success() {
+        SendWarningAlertRequest req = SendWarningAlertRequest.builder()
+                .warningType("ATTENDANCE")
+                .customMessage("Học viên chú ý tham gia buổi học bù.")
+                .build();
+
+        when(courseEnrollmentRepository.findByCourseClassIdAndAccountIdAndIsDeletedFalse(100L, 50L))
+                .thenReturn(Optional.of(enrollment));
+
+        attendanceService.sendWarningAlert(100L, 50L, req);
+
+        verify(courseEnrollmentRepository).save(enrollment);
+        assertTrue(enrollment.getRiskNotes().contains("Học viên chú ý tham gia buổi học bù."));
+    }
+}
+

@@ -80,6 +80,34 @@ public class CourseEnrollment extends BaseAuditEntity {
     @Column(name = "hold_expires_at", nullable = false)
     private LocalDateTime holdExpiresAt;
 
+    @Column(name = "entry_test_score")
+    private Integer entryTestScore;
+
+    @Column(name = "target_score", nullable = false)
+    @Builder.Default
+    private Integer targetScore = 650;
+
+    @Column(name = "attendance_rate", nullable = false)
+    @Builder.Default
+    private Double attendanceRate = 0.0;
+
+    @Column(name = "homework_completion_rate", nullable = false)
+    @Builder.Default
+    private Double homeworkCompletionRate = 0.0;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "academic_status", nullable = false, length = 30)
+    @Builder.Default
+    private com.phungvanlong.trektoeic.enrollment.enums.AcademicStatus academicStatus = com.phungvanlong.trektoeic.enrollment.enums.AcademicStatus.ACTIVE;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "risk_warning_level", nullable = false, length = 30)
+    @Builder.Default
+    private com.phungvanlong.trektoeic.enrollment.enums.RiskWarningLevel riskWarningLevel = com.phungvanlong.trektoeic.enrollment.enums.RiskWarningLevel.NORMAL;
+
+    @Column(name = "risk_notes", columnDefinition = "TEXT")
+    private String riskNotes;
+
     @Column(name = "note", columnDefinition = "TEXT")
     private String note;
 }

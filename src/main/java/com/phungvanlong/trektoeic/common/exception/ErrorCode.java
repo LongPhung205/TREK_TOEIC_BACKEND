@@ -72,7 +72,10 @@ public enum ErrorCode {
     CAMPUS_CODE_EXISTED(1061, "Mã cơ sở đã tồn tại trên hệ thống", HttpStatus.BAD_REQUEST),
     CAMPUS_HAS_CLASSROOMS(1062, "Cơ sở đang chứa phòng học trực thuộc, không thể xóa", HttpStatus.BAD_REQUEST),
     VOUCHER_USAGE_LIMIT_INVALID(1063, "Giới hạn sử dụng không thể nhỏ hơn số lượt mã đã được áp dụng", HttpStatus.BAD_REQUEST),
-    VOUCHER_DATE_INVALID(1064, "Ngày kết thúc áp dụng phải sau ngày bắt đầu", HttpStatus.BAD_REQUEST);
+    VOUCHER_DATE_INVALID(1064, "Ngày kết thúc áp dụng phải sau ngày bắt đầu", HttpStatus.BAD_REQUEST),
+    LESSON_NOT_FOUND(1070, "Không tìm thấy thông tin bài học trong giáo trình", HttpStatus.NOT_FOUND),
+    SESSION_ORDER_EXISTED(1071, "Thứ tự buổi học đã tồn tại trong khóa học", HttpStatus.BAD_REQUEST),
+    ATTENDANCE_NOT_FOUND(1072, "Không tìm thấy dữ liệu điểm danh", HttpStatus.NOT_FOUND);
 
     private final int code;
     private final String message;
