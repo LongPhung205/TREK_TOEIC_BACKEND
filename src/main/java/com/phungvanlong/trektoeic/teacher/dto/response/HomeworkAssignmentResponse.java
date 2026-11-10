@@ -1,0 +1,41 @@
+package com.phungvanlong.trektoeic.teacher.dto.response;
+
+import com.phungvanlong.trektoeic.teacher.enums.AssignmentStatus;
+import com.phungvanlong.trektoeic.teacher.enums.AssignmentType;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+import java.time.LocalDateTime;
+
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+public class HomeworkAssignmentResponse {
+
+    private Long id;
+    private Long classId;
+    private String classCode;
+    private Long teacherId;
+    private String teacherName;
+    private Long curriculumId;
+    private Integer sessionOrder;
+    private String title;
+    private AssignmentType assignmentType;
+    private String assignmentTypeDescription;
+    private Long testId;
+    private LocalDateTime dueDate;
+    private Boolean allowLateSubmission;
+    private Integer maxScore;
+    private String instructions;
+    private AssignmentStatus status;
+    private String statusDescription;
+    private Long totalSubmissions;
+    private Long totalGraded;
+    private LocalDateTime createdAt;
+}
+
