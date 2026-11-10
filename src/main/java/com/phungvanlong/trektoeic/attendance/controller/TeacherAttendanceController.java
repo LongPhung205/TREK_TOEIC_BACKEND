@@ -1,8 +1,11 @@
 package com.phungvanlong.trektoeic.attendance.controller;
 
 import com.phungvanlong.trektoeic.attendance.dto.request.RecordAttendanceRequest;
+import com.phungvanlong.trektoeic.attendance.dto.request.RecordAttendanceSessionRequest;
 import com.phungvanlong.trektoeic.attendance.dto.request.SendWarningAlertRequest;
+import com.phungvanlong.trektoeic.attendance.dto.response.AtRiskStudentResponse;
 import com.phungvanlong.trektoeic.attendance.dto.response.AttendanceRecordResponse;
+import com.phungvanlong.trektoeic.attendance.dto.response.AttendanceSessionDataResponse;
 import com.phungvanlong.trektoeic.attendance.dto.response.ClassRosterResponse;
 import com.phungvanlong.trektoeic.attendance.service.AttendanceService;
 import com.phungvanlong.trektoeic.common.dto.ApiResponse;
@@ -12,6 +15,8 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -26,12 +31,79 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 @RestController
-@RequestMapping({"/api/v1/attendance", "/attendance", "/api/attendance"})
+@RequestMapping({
+    "/api/v1/teacher/classes",
+    "/teacher/classes",
+    "/api/teacher/classes",
+    "/api/v1/attendance",
+    "/attendance",
+    "/api/attendance"
+})
 @RequiredArgsConstructor
 @Tag(name = "Class Attendance & Roster Tracking", description = "Các API Điểm danh ca dạy, Hồ sơ chuyên cần học viên và Cảnh báo At-Risk (KH03)")
 public class TeacherAttendanceController {
 
     private final AttendanceService attendanceService;
+
+    // --- Frontend Teacher Portal endpoints (/teacher/classes/{classId}/attendance) ---
+
+    @GetMapping("/{classId}/attendance")
+    @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN', 'ACADEMIC')")
+    @Operation(summary = "Lấy dữ liệu điểm danh theo buổi của lớp học dành cho giao diện giảng viên (KH03)")
+    public ResponseEntity<ApiResponse<AttendanceSessionDataResponse>> getAttendanceSessionData(
+            @PathVariable Long classId,
+            @RequestParam(defaultValue = "1") Integer sessionNumber
+    ) {
+        AttendanceSessionDataResponse data = attendanceService.getAttendanceSessionData(classId, sessionNumber);
+        return ResponseEntity.ok(ApiResponse.success(data));
+    }
+
+    @PostMapping("/{classId}/attendance")
+    @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN', 'ACADEMIC')")
+    @Operation(summary = "Lưu kết quả điểm danh buổi học từ giao diện sổ điểm danh (KH03)")
+    public ResponseEntity<ApiResponse<AttendanceSessionDataResponse>> recordSessionAttendance(
+            @PathVariable Long classId,
+            @Valid @RequestBody RecordAttendanceSessionRequest request
+    ) {
+        Long teacherId = SecurityUtils.getCurrentUserId();
+        AttendanceSessionDataResponse data = attendanceService.recordSessionAttendance(classId, teacherId, request);
+        return ResponseEntity.ok(ApiResponse.success("Lưu kết quả điểm danh thành công", data));
+    }
+
+    @GetMapping("/{classId}/attendance/at-risk")
+    @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN', 'ACADEMIC')")
+    @Operation(summary = "Lấy danh sách học viên có nguy cơ bỏ học / cảnh báo chuyên cần (KH01 & KH03)")
+    public ResponseEntity<ApiResponse<List<AtRiskStudentResponse>>> getAtRiskStudents(
+            @PathVariable Long classId
+    ) {
+        List<AtRiskStudentResponse> students = attendanceService.getAtRiskStudents(classId);
+        return ResponseEntity.ok(ApiResponse.success(students));
+    }
+
+    @PostMapping("/{classId}/attendance/at-risk/{studentId}/warn")
+    @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN', 'ACADEMIC')")
+    @Operation(summary = "Gửi cảnh báo học tập tới học viên có nguy cơ (KH-M04)")
+    public ResponseEntity<ApiResponse<Void>> sendAtRiskWarning(
+            @PathVariable Long classId,
+            @PathVariable Long studentId,
+            @Valid @RequestBody SendWarningAlertRequest request
+    ) {
+        attendanceService.sendWarningAlert(classId, studentId, request);
+        return ResponseEntity.ok(ApiResponse.success("Gửi cảnh báo học tập thành công", null));
+    }
+
+    @GetMapping(value = "/{classId}/attendance/export", produces = "text/csv; charset=UTF-8")
+    @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN', 'ACADEMIC')")
+    @Operation(summary = "Xuất danh sách điểm danh lớp học ra định dạng CSV/Excel")
+    public ResponseEntity<byte[]> exportAttendanceCsv(@PathVariable Long classId) {
+        byte[] csvBytes = attendanceService.exportAttendanceCsv(classId);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=attendance_class_" + classId + ".csv")
+                .contentType(MediaType.parseMediaType("text/csv; charset=UTF-8"))
+                .body(csvBytes);
+    }
+
+    // --- Core Attendance & Roster Tracking endpoints ---
 
     @GetMapping("/classes/{classId}/roster")
     @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN', 'ACADEMIC')")
@@ -89,4 +161,3 @@ public class TeacherAttendanceController {
         return ResponseEntity.ok(ApiResponse.success("Cập nhật trạng thái học vụ thành công", null));
     }
 }
-

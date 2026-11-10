@@ -3,9 +3,14 @@ package com.phungvanlong.trektoeic.attendance.service.impl;
 import com.phungvanlong.trektoeic.account.entity.Account;
 import com.phungvanlong.trektoeic.account.repository.AccountRepository;
 import com.phungvanlong.trektoeic.attendance.dto.request.RecordAttendanceRequest;
+import com.phungvanlong.trektoeic.attendance.dto.request.RecordAttendanceSessionRequest;
+import com.phungvanlong.trektoeic.attendance.dto.request.RecordAttendanceItemRequest;
 import com.phungvanlong.trektoeic.attendance.dto.request.SendWarningAlertRequest;
 import com.phungvanlong.trektoeic.attendance.dto.request.StudentAttendanceItemRequest;
+import com.phungvanlong.trektoeic.attendance.dto.response.AtRiskStudentResponse;
 import com.phungvanlong.trektoeic.attendance.dto.response.AttendanceRecordResponse;
+import com.phungvanlong.trektoeic.attendance.dto.response.AttendanceSessionDataResponse;
+import com.phungvanlong.trektoeic.attendance.dto.response.ClassAttendanceItemResponse;
 import com.phungvanlong.trektoeic.attendance.dto.response.ClassRosterResponse;
 import com.phungvanlong.trektoeic.attendance.dto.response.StudentRosterItemResponse;
 import com.phungvanlong.trektoeic.attendance.entity.ClassAttendance;
@@ -18,6 +23,7 @@ import com.phungvanlong.trektoeic.course.entity.CourseClass;
 import com.phungvanlong.trektoeic.course.repository.CourseClassRepository;
 import com.phungvanlong.trektoeic.enrollment.entity.CourseEnrollment;
 import com.phungvanlong.trektoeic.enrollment.enums.AcademicStatus;
+import com.phungvanlong.trektoeic.enrollment.enums.EnrollmentStatus;
 import com.phungvanlong.trektoeic.enrollment.enums.RiskWarningLevel;
 import com.phungvanlong.trektoeic.enrollment.repository.CourseEnrollmentRepository;
 import com.phungvanlong.trektoeic.schedule.entity.ScheduledSession;
@@ -27,8 +33,12 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -292,6 +302,279 @@ public class AttendanceServiceImpl implements AttendanceService {
                 .recordedByName(recordedByName)
                 .createdAt(entity.getCreatedAt())
                 .build();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public AttendanceSessionDataResponse getAttendanceSessionData(Long classId, Integer sessionNumber) {
+        if (!courseClassRepository.existsById(classId)) {
+            throw new AppException(ErrorCode.CLASS_NOT_FOUND, "Không tìm thấy lớp học với ID: " + classId);
+        }
+
+        List<CourseEnrollment> enrollments = courseEnrollmentRepository.findByCourseClassIdAndStatusAndIsDeletedFalse(classId, EnrollmentStatus.PAID);
+        if (enrollments.isEmpty()) {
+            enrollments = courseEnrollmentRepository.findByCourseClassIdAndIsDeletedFalse(classId);
+        }
+
+        List<ClassAttendance> existingAttendances = classAttendanceRepository.findByCourseClassIdAndSessionOrderAndIsDeletedFalse(classId, sessionNumber);
+        Map<Long, ClassAttendance> attendanceMap = existingAttendances.stream()
+                .filter(a -> a.getStudent() != null)
+                .collect(Collectors.toMap(a -> a.getStudent().getId(), a -> a, (k1, k2) -> k1));
+
+        List<ClassAttendanceItemResponse> items = new ArrayList<>();
+        int present = 0;
+        int absent = 0;
+        int excused = 0;
+        int late = 0;
+
+        for (CourseEnrollment enrollment : enrollments) {
+            Long studentId = enrollment.getAccountId();
+            if (studentId == null) {
+                continue;
+            }
+
+            ClassAttendance att = attendanceMap.get(studentId);
+            String statusStr;
+            String note = null;
+            LocalDateTime markedAt = null;
+            Long recordId = null;
+
+            if (att != null) {
+                recordId = att.getId();
+                note = att.getNotes();
+                markedAt = att.getUpdatedAt() != null ? att.getUpdatedAt() : att.getCreatedAt();
+                if (att.getStatus() != null) {
+                    switch (att.getStatus()) {
+                        case PRESENT -> statusStr = "PRESENT";
+                        case LATE -> statusStr = "LATE";
+                        case ABSENT_EXCUSED -> statusStr = "EXCUSED";
+                        case ABSENT_UNEXCUSED -> statusStr = "ABSENT";
+                        default -> statusStr = "PRESENT";
+                    }
+                } else {
+                    statusStr = "PRESENT";
+                }
+            } else {
+                statusStr = "PRESENT";
+            }
+
+            switch (statusStr) {
+                case "PRESENT" -> present++;
+                case "LATE" -> late++;
+                case "EXCUSED" -> excused++;
+                case "ABSENT" -> absent++;
+                default -> present++;
+            }
+
+            items.add(ClassAttendanceItemResponse.builder()
+                    .id(recordId)
+                    .courseClassId(classId)
+                    .sessionNumber(sessionNumber)
+                    .studentId(studentId)
+                    .studentName(enrollment.getStudentName())
+                    .studentEmail(enrollment.getStudentEmail())
+                    .status(statusStr)
+                    .note(note)
+                    .markedAt(markedAt)
+                    .build());
+        }
+
+        return AttendanceSessionDataResponse.builder()
+                .courseClassId(classId)
+                .sessionNumber(sessionNumber)
+                .totalStudents(items.size())
+                .presentCount(present)
+                .absentCount(absent)
+                .excusedCount(excused)
+                .lateCount(late)
+                .attendances(items)
+                .build();
+    }
+
+    @Override
+    public AttendanceSessionDataResponse recordSessionAttendance(Long classId, Long teacherAccountId, RecordAttendanceSessionRequest request) {
+        CourseClass courseClass = courseClassRepository.findById(classId)
+                .orElseThrow(() -> new AppException(ErrorCode.CLASS_NOT_FOUND, "Không tìm thấy lớp học với ID: " + classId));
+
+        Account teacher = accountRepository.findById(teacherAccountId)
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND, "Không tìm thấy tài khoản giáo viên"));
+
+        ScheduledSession session = scheduledSessionRepository
+                .findByCourseClassIdAndIsDeletedFalseOrderBySessionNumberAsc(classId)
+                .stream()
+                .filter(s -> s.getSessionNumber().equals(request.getSessionNumber()))
+                .findFirst()
+                .orElse(null);
+
+        LocalDate attDate = session != null ? session.getSessionDate() : LocalDate.now();
+
+        if (request.getAttendances() != null) {
+            for (RecordAttendanceItemRequest item : request.getAttendances()) {
+                Account student = accountRepository.findById(item.getStudentId())
+                        .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND, "Không tìm thấy học viên ID: " + item.getStudentId()));
+
+                AttendanceStatus backendStatus;
+                String st = item.getStatus() != null ? item.getStatus().toUpperCase() : "PRESENT";
+                switch (st) {
+                    case "LATE" -> backendStatus = AttendanceStatus.LATE;
+                    case "EXCUSED" -> backendStatus = AttendanceStatus.ABSENT_EXCUSED;
+                    case "ABSENT" -> backendStatus = AttendanceStatus.ABSENT_UNEXCUSED;
+                    default -> backendStatus = AttendanceStatus.PRESENT;
+                }
+
+                Optional<ClassAttendance> existingOpt = classAttendanceRepository
+                        .findByCourseClassIdAndStudentIdAndSessionOrderAndIsDeletedFalse(classId, item.getStudentId(), request.getSessionNumber());
+
+                ClassAttendance attendance;
+                if (existingOpt.isPresent()) {
+                    attendance = existingOpt.get();
+                    attendance.setStatus(backendStatus);
+                    attendance.setAttendanceDate(attDate);
+                    attendance.setNotes(item.getNote());
+                    attendance.setRecordedBy(teacher);
+                    if (session != null) {
+                        attendance.setScheduledSession(session);
+                    }
+                } else {
+                    attendance = ClassAttendance.builder()
+                            .courseClass(courseClass)
+                            .student(student)
+                            .scheduledSession(session)
+                            .sessionOrder(request.getSessionNumber())
+                            .attendanceDate(attDate)
+                            .status(backendStatus)
+                            .notes(item.getNote())
+                            .recordedBy(teacher)
+                            .build();
+                }
+                classAttendanceRepository.save(attendance);
+            }
+        }
+
+        updateClassAttendanceMetricsAndAtRisk(courseClass);
+
+        return getAttendanceSessionData(classId, request.getSessionNumber());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<AtRiskStudentResponse> getAtRiskStudents(Long classId) {
+        CourseClass courseClass = courseClassRepository.findById(classId)
+                .orElseThrow(() -> new AppException(ErrorCode.CLASS_NOT_FOUND, "Không tìm thấy lớp học với ID: " + classId));
+
+        List<CourseEnrollment> enrollments = courseEnrollmentRepository.findByCourseClassIdAndStatusAndIsDeletedFalse(classId, EnrollmentStatus.PAID);
+        if (enrollments.isEmpty()) {
+            enrollments = courseEnrollmentRepository.findByCourseClassIdAndIsDeletedFalse(classId);
+        }
+
+        List<AtRiskStudentResponse> result = new ArrayList<>();
+
+        for (CourseEnrollment enrollment : enrollments) {
+            Long studentId = enrollment.getAccountId();
+            if (studentId == null) {
+                continue;
+            }
+
+            List<ClassAttendance> attendances = classAttendanceRepository
+                    .findByCourseClassIdAndStudentIdAndIsDeletedFalseOrderBySessionOrderDesc(classId, studentId);
+
+            int totalAbsences = 0;
+            int consecutiveAbsences = 0;
+            boolean streakActive = true;
+
+            for (ClassAttendance att : attendances) {
+                boolean isAbsent = (att.getStatus() == AttendanceStatus.ABSENT_UNEXCUSED || att.getStatus() == AttendanceStatus.ABSENT_EXCUSED);
+                if (isAbsent) {
+                    totalAbsences++;
+                    if (streakActive) {
+                        consecutiveAbsences++;
+                    }
+                } else {
+                    streakActive = false;
+                }
+            }
+
+            double rate = enrollment.getAttendanceRate() != null ? enrollment.getAttendanceRate() : 100.0;
+            String riskLevel;
+            if (enrollment.getRiskWarningLevel() == RiskWarningLevel.CRITICAL || consecutiveAbsences >= 3) {
+                riskLevel = "CRITICAL";
+            } else if (enrollment.getRiskWarningLevel() == RiskWarningLevel.WARNING_ATTENDANCE || consecutiveAbsences >= 2 || rate < 75.0) {
+                riskLevel = "HIGH";
+            } else if (consecutiveAbsences == 1 || rate < 85.0) {
+                riskLevel = "MEDIUM";
+            } else {
+                riskLevel = "SAFE";
+            }
+
+            String academicStatusStr = enrollment.getAcademicStatus() != null ? enrollment.getAcademicStatus().name() : "ACTIVE";
+            boolean isLocked = (enrollment.getAcademicStatus() == AcademicStatus.SUSPENDED || enrollment.getAcademicStatus() == AcademicStatus.DROPPED);
+
+            result.add(AtRiskStudentResponse.builder()
+                    .enrollmentId(enrollment.getId())
+                    .studentId(studentId)
+                    .studentName(enrollment.getStudentName())
+                    .studentEmail(enrollment.getStudentEmail())
+                    .studentPhone(enrollment.getStudentPhone())
+                    .courseClassId(classId)
+                    .classCode(courseClass.getClassCode())
+                    .className(courseClass.getClassName())
+                    .attendanceRatePercent(rate)
+                    .consecutiveAbsences(consecutiveAbsences)
+                    .totalAbsences(totalAbsences)
+                    .academicStatus(academicStatusStr)
+                    .riskLevel(riskLevel)
+                    .isLocked(isLocked)
+                    .lockedAt(isLocked ? enrollment.getUpdatedAt() : null)
+                    .lockReason(enrollment.getRiskNotes())
+                    .lastWarningSentAt(null)
+                    .build());
+        }
+
+        return result;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public byte[] exportAttendanceCsv(Long classId) {
+        CourseClass courseClass = courseClassRepository.findById(classId)
+                .orElseThrow(() -> new AppException(ErrorCode.CLASS_NOT_FOUND, "Không tìm thấy lớp học với ID: " + classId));
+
+        List<CourseEnrollment> enrollments = courseEnrollmentRepository.findByCourseClassIdAndStatusAndIsDeletedFalse(classId, EnrollmentStatus.PAID);
+        if (enrollments.isEmpty()) {
+            enrollments = courseEnrollmentRepository.findByCourseClassIdAndIsDeletedFalse(classId);
+        }
+
+        StringBuilder sb = new StringBuilder();
+        sb.append('\uFEFF');
+        sb.append("STT,Mã Học Viên,Họ và Tên,Email,Số Điện Thoại,Điểm Đầu Vào,Điểm Mục Tiêu,Tỷ Lệ Chuyên Cần (%),Buổi Có Mặt,Buổi Vắng,Trạng Thái Nguy Cơ,Ghi Chú\n");
+
+        int stt = 1;
+        for (CourseEnrollment e : enrollments) {
+            Long studentId = e.getAccountId();
+            long attended = 0;
+            long absent = 0;
+            if (studentId != null) {
+                attended = classAttendanceRepository.countByCourseClassIdAndStudentIdAndStatusAndIsDeletedFalse(classId, studentId, AttendanceStatus.PRESENT)
+                        + classAttendanceRepository.countByCourseClassIdAndStudentIdAndStatusAndIsDeletedFalse(classId, studentId, AttendanceStatus.LATE);
+                absent = classAttendanceRepository.countByCourseClassIdAndStudentIdAndStatusAndIsDeletedFalse(classId, studentId, AttendanceStatus.ABSENT_UNEXCUSED)
+                        + classAttendanceRepository.countByCourseClassIdAndStudentIdAndStatusAndIsDeletedFalse(classId, studentId, AttendanceStatus.ABSENT_EXCUSED);
+            }
+
+            sb.append(stt++).append(",");
+            sb.append("HV").append(studentId != null ? studentId : e.getId()).append(",");
+            sb.append("\"").append(e.getStudentName() != null ? e.getStudentName().replace("\"", "\"\"") : "").append("\",");
+            sb.append(e.getStudentEmail() != null ? e.getStudentEmail() : "").append(",");
+            sb.append(e.getStudentPhone() != null ? e.getStudentPhone() : "").append(",");
+            sb.append(e.getEntryTestScore() != null ? e.getEntryTestScore() : "").append(",");
+            sb.append(e.getTargetScore() != null ? e.getTargetScore() : "").append(",");
+            sb.append(String.format(java.util.Locale.US, "%.1f", e.getAttendanceRate() != null ? e.getAttendanceRate() : 0.0)).append("%,");
+            sb.append(attended).append(",");
+            sb.append(absent).append(",");
+            sb.append(e.getRiskWarningLevel() != null ? e.getRiskWarningLevel().getDescription() : "Bình thường").append(",");
+            sb.append("\"").append(e.getRiskNotes() != null ? e.getRiskNotes().replace("\"", "\"\"") : "").append("\"\n");
+        }
+
+        return sb.toString().getBytes(StandardCharsets.UTF_8);
     }
 }
 

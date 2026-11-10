@@ -1,9 +1,13 @@
 package com.phungvanlong.trektoeic.course.controller;
 
 import com.phungvanlong.trektoeic.common.dto.ApiResponse;
+import com.phungvanlong.trektoeic.common.exception.AppException;
+import com.phungvanlong.trektoeic.common.exception.ErrorCode;
 import com.phungvanlong.trektoeic.course.dto.request.CreateCurriculumLessonRequest;
 import com.phungvanlong.trektoeic.course.dto.request.UpdateCurriculumLessonRequest;
 import com.phungvanlong.trektoeic.course.dto.response.CurriculumLessonResponse;
+import com.phungvanlong.trektoeic.course.entity.CourseClass;
+import com.phungvanlong.trektoeic.course.repository.CourseClassRepository;
 import com.phungvanlong.trektoeic.course.service.CurriculumService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -29,11 +33,19 @@ import java.util.List;
 public class TeacherCurriculumController {
 
     private final CurriculumService curriculumService;
+    private final CourseClassRepository courseClassRepository;
 
-    @GetMapping("/courses/{courseId}")
-    @Operation(summary = "Lấy danh sách các buổi học theo lộ trình khóa học")
-    public ResponseEntity<ApiResponse<List<CurriculumLessonResponse>>> getLessonsByCourse(@PathVariable Long courseId) {
-        List<CurriculumLessonResponse> lessons = curriculumService.getLessonsByCourse(courseId);
+    @GetMapping({"/courses/{courseId}", "/api/v1/teacher/classes/{courseId}/curriculum", "/teacher/classes/{courseId}/curriculum"})
+    @Operation(summary = "Lấy danh sách các buổi học theo lộ trình khóa học hoặc lớp học")
+    public ResponseEntity<ApiResponse<List<CurriculumLessonResponse>>> getLessonsByCourseOrClass(@PathVariable Long courseId) {
+        Long targetCourseId = courseId;
+        // Check if courseId is actually a classId
+        CourseClass courseClass = courseClassRepository.findById(courseId).orElse(null);
+        if (courseClass != null && courseClass.getCourse() != null) {
+            targetCourseId = courseClass.getCourse().getId();
+        }
+
+        List<CurriculumLessonResponse> lessons = curriculumService.getLessonsByCourse(targetCourseId);
         return ResponseEntity.ok(ApiResponse.success("Lấy danh sách bài học thành công", lessons));
     }
 
@@ -67,11 +79,10 @@ public class TeacherCurriculumController {
     }
 
     @DeleteMapping("/lessons/{lessonId}")
-    @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN', 'ACADEMIC')")
-    @Operation(summary = "Xóa bài học khỏi lộ trình khóa học")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ACADEMIC')")
+    @Operation(summary = "Xóa mềm buổi học khỏi lộ trình")
     public ResponseEntity<ApiResponse<Void>> deleteLesson(@PathVariable Long lessonId) {
         curriculumService.deleteLesson(lessonId);
         return ResponseEntity.ok(ApiResponse.success("Xóa bài học thành công", null));
     }
 }
-
