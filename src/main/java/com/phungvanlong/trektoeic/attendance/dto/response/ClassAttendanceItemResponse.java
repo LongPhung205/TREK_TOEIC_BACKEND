@@ -19,7 +19,8 @@ public class ClassAttendanceItemResponse {
     private Long studentId;
     private String studentName;
     private String studentEmail;
-    private String status; // 'PRESENT', 'ABSENT', 'EXCUSED', 'LATE'
+    private String status; // 'PRESENT', 'ABSENT', 'EXCUSED', 'LATE', 'LEFT_EARLY'
+    private String attendanceType; // 'MANUAL', 'ONLINE'
     private String note;
     private LocalDateTime markedAt;
 }

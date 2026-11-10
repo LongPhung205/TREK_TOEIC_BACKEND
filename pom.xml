@@ -120,6 +120,20 @@
             <version>${poi.version}</version>
         </dependency>
 
+        <!-- LiveKit Server SDK (Token generation + Room control + Webhook verify) -->
+        <dependency>
+            <groupId>io.livekit</groupId>
+            <artifactId>livekit-server</artifactId>
+            <version>0.8.3</version>
+        </dependency>
+
+        <!-- Protocol Buffers runtime (required by LiveKit SDK) -->
+        <dependency>
+            <groupId>com.google.protobuf</groupId>
+            <artifactId>protobuf-java</artifactId>
+            <version>4.28.3</version>
+        </dependency>
+
         <!-- SpringDoc OpenAPI (Swagger UI) -->
         <dependency>
             <groupId>org.springdoc</groupId>

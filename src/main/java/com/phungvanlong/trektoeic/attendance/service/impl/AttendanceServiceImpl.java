@@ -239,7 +239,9 @@ public class AttendanceServiceImpl implements AttendanceService {
 
             long totalSessionsHeld = attendances.size();
             long attended = attendances.stream()
-                    .filter(a -> a.getStatus() == AttendanceStatus.PRESENT || a.getStatus() == AttendanceStatus.LATE)
+                    .filter(a -> a.getStatus() == AttendanceStatus.PRESENT
+                            || a.getStatus() == AttendanceStatus.LATE
+                            || a.getStatus() == AttendanceStatus.LEFT_EARLY)
                     .count();
 
             double rate = Math.round((attended * 100.0 / totalSessionsHeld) * 10.0) / 10.0;
@@ -338,15 +340,18 @@ public class AttendanceServiceImpl implements AttendanceService {
             String note = null;
             LocalDateTime markedAt = null;
             Long recordId = null;
+            String attendanceType = "MANUAL";
 
             if (att != null) {
                 recordId = att.getId();
                 note = att.getNotes();
+                attendanceType = att.getAttendanceType() != null ? att.getAttendanceType() : "MANUAL";
                 markedAt = att.getUpdatedAt() != null ? att.getUpdatedAt() : att.getCreatedAt();
                 if (att.getStatus() != null) {
                     switch (att.getStatus()) {
                         case PRESENT -> statusStr = "PRESENT";
                         case LATE -> statusStr = "LATE";
+                        case LEFT_EARLY -> statusStr = "LEFT_EARLY";
                         case ABSENT_EXCUSED -> statusStr = "EXCUSED";
                         case ABSENT_UNEXCUSED -> statusStr = "ABSENT";
                         default -> statusStr = "PRESENT";
@@ -361,6 +366,7 @@ public class AttendanceServiceImpl implements AttendanceService {
             switch (statusStr) {
                 case "PRESENT" -> present++;
                 case "LATE" -> late++;
+                case "LEFT_EARLY" -> late++;
                 case "EXCUSED" -> excused++;
                 case "ABSENT" -> absent++;
                 default -> present++;
@@ -374,6 +380,7 @@ public class AttendanceServiceImpl implements AttendanceService {
                     .studentName(enrollment.getStudentName())
                     .studentEmail(enrollment.getStudentEmail())
                     .status(statusStr)
+                    .attendanceType(attendanceType)
                     .note(note)
                     .markedAt(markedAt)
                     .build());
@@ -417,6 +424,7 @@ public class AttendanceServiceImpl implements AttendanceService {
                 String st = item.getStatus() != null ? item.getStatus().toUpperCase() : "PRESENT";
                 switch (st) {
                     case "LATE" -> backendStatus = AttendanceStatus.LATE;
+                    case "LEFT_EARLY" -> backendStatus = AttendanceStatus.LEFT_EARLY;
                     case "EXCUSED" -> backendStatus = AttendanceStatus.ABSENT_EXCUSED;
                     case "ABSENT" -> backendStatus = AttendanceStatus.ABSENT_UNEXCUSED;
                     default -> backendStatus = AttendanceStatus.PRESENT;
@@ -559,7 +567,8 @@ public class AttendanceServiceImpl implements AttendanceService {
             long absent = 0;
             if (studentId != null) {
                 attended = classAttendanceRepository.countByCourseClassIdAndStudentIdAndStatusAndIsDeletedFalse(classId, studentId, AttendanceStatus.PRESENT)
-                        + classAttendanceRepository.countByCourseClassIdAndStudentIdAndStatusAndIsDeletedFalse(classId, studentId, AttendanceStatus.LATE);
+                        + classAttendanceRepository.countByCourseClassIdAndStudentIdAndStatusAndIsDeletedFalse(classId, studentId, AttendanceStatus.LATE)
+                        + classAttendanceRepository.countByCourseClassIdAndStudentIdAndStatusAndIsDeletedFalse(classId, studentId, AttendanceStatus.LEFT_EARLY);
                 absent = classAttendanceRepository.countByCourseClassIdAndStudentIdAndStatusAndIsDeletedFalse(classId, studentId, AttendanceStatus.ABSENT_UNEXCUSED)
                         + classAttendanceRepository.countByCourseClassIdAndStudentIdAndStatusAndIsDeletedFalse(classId, studentId, AttendanceStatus.ABSENT_EXCUSED);
             }
