@@ -70,7 +70,9 @@ public enum ErrorCode {
     SUSPENSION_REQUEST_NOT_FOUND(1058, "Không tìm thấy yêu cầu bảo lưu", HttpStatus.NOT_FOUND),
     CAMPUS_NOT_FOUND(1060, "Không tìm thấy thông tin cơ sở", HttpStatus.NOT_FOUND),
     CAMPUS_CODE_EXISTED(1061, "Mã cơ sở đã tồn tại trên hệ thống", HttpStatus.BAD_REQUEST),
-    CAMPUS_HAS_CLASSROOMS(1062, "Cơ sở đang chứa phòng học trực thuộc, không thể xóa", HttpStatus.BAD_REQUEST);
+    CAMPUS_HAS_CLASSROOMS(1062, "Cơ sở đang chứa phòng học trực thuộc, không thể xóa", HttpStatus.BAD_REQUEST),
+    VOUCHER_USAGE_LIMIT_INVALID(1063, "Giới hạn sử dụng không thể nhỏ hơn số lượt mã đã được áp dụng", HttpStatus.BAD_REQUEST),
+    VOUCHER_DATE_INVALID(1064, "Ngày kết thúc áp dụng phải sau ngày bắt đầu", HttpStatus.BAD_REQUEST);
 
     private final int code;
     private final String message;
