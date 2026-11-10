@@ -65,4 +65,13 @@ public interface CourseEnrollmentRepository extends JpaRepository<CourseEnrollme
     List<CourseEnrollment> findTop10ByIsDeletedFalseOrderByCreatedAtDesc();
 
     List<CourseEnrollment> findByCourseClassIdAndStatusAndIsDeletedFalse(Long classId, EnrollmentStatus status);
+
+    List<CourseEnrollment> findByCourseClassIdAndIsDeletedFalse(Long classId);
+
+    Optional<CourseEnrollment> findByCourseClassIdAndAccountIdAndIsDeletedFalse(Long classId, Long accountId);
+
+    List<CourseEnrollment> findByCourseClassIdAndRiskWarningLevelNotAndIsDeletedFalse(
+            Long classId,
+            com.phungvanlong.trektoeic.enrollment.enums.RiskWarningLevel riskWarningLevel
+    );
 }
