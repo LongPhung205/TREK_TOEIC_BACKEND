@@ -75,7 +75,11 @@ public enum ErrorCode {
     VOUCHER_DATE_INVALID(1064, "Ngày kết thúc áp dụng phải sau ngày bắt đầu", HttpStatus.BAD_REQUEST),
     LESSON_NOT_FOUND(1070, "Không tìm thấy thông tin bài học trong giáo trình", HttpStatus.NOT_FOUND),
     SESSION_ORDER_EXISTED(1071, "Thứ tự buổi học đã tồn tại trong khóa học", HttpStatus.BAD_REQUEST),
-    ATTENDANCE_NOT_FOUND(1072, "Không tìm thấy dữ liệu điểm danh", HttpStatus.NOT_FOUND);
+    ATTENDANCE_NOT_FOUND(1072, "Không tìm thấy dữ liệu điểm danh", HttpStatus.NOT_FOUND),
+    HOMEWORK_NOT_FOUND(1080, "Không tìm thấy bài tập về nhà", HttpStatus.NOT_FOUND),
+    SUBMISSION_NOT_FOUND(1081, "Không tìm thấy bài nộp của học viên", HttpStatus.NOT_FOUND),
+    SUBMISSION_PAST_DUE(1082, "Bài tập đã hết hạn nộp và không cho phép nộp muộn", HttpStatus.BAD_REQUEST),
+    EVALUATION_NOT_FOUND(1083, "Không tìm thấy phiếu đánh giá định kỳ", HttpStatus.NOT_FOUND);
 
     private final int code;
     private final String message;
