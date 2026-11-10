@@ -80,7 +80,9 @@ public enum ErrorCode {
     SUBMISSION_NOT_FOUND(1081, "Không tìm thấy bài nộp của học viên", HttpStatus.NOT_FOUND),
     SUBMISSION_PAST_DUE(1082, "Bài tập đã hết hạn nộp và không cho phép nộp muộn", HttpStatus.BAD_REQUEST),
     EVALUATION_NOT_FOUND(1083, "Không tìm thấy phiếu đánh giá định kỳ", HttpStatus.NOT_FOUND),
-    LIVE_ROOM_NOT_FOUND(1090, "Không tìm thấy phòng học trực tuyến", HttpStatus.NOT_FOUND);
+    LIVE_ROOM_NOT_FOUND(1090, "Không tìm thấy phòng học trực tuyến", HttpStatus.NOT_FOUND),
+    LIVE_QUIZ_NOT_FOUND(1091, "Không tìm thấy phiên trắc nghiệm TOEIC", HttpStatus.NOT_FOUND),
+    LIVE_QUIZ_NOT_ACTIVE(1092, "Phiên trắc nghiệm đã kết thúc hoặc không còn khả dụng", HttpStatus.BAD_REQUEST);
 
     private final int code;
     private final String message;
