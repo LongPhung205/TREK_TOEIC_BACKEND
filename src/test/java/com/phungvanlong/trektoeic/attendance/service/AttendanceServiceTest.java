@@ -271,6 +271,8 @@ class AttendanceServiceTest {
 
     @Test
     void getAtRiskStudents_Success() {
+        enrollment.setRiskWarningLevel(RiskWarningLevel.WARNING_ATTENDANCE);
+        enrollment.setAttendanceRate(66.7);
         when(courseClassRepository.findById(100L)).thenReturn(Optional.of(courseClass));
         when(courseEnrollmentRepository.findByCourseClassIdAndStatusAndIsDeletedFalse(100L, EnrollmentStatus.PAID))
                 .thenReturn(List.of(enrollment));
@@ -281,8 +283,24 @@ class AttendanceServiceTest {
 
         assertNotNull(students);
         assertEquals(1, students.size());
-        assertEquals("SAFE", students.get(0).getRiskLevel());
+        assertEquals("HIGH", students.get(0).getRiskLevel());
         assertEquals(50L, students.get(0).getStudentId());
+    }
+
+    @Test
+    void getAtRiskStudents_ExcludesSafeStudents() {
+        enrollment.setRiskWarningLevel(RiskWarningLevel.NORMAL);
+        enrollment.setAttendanceRate(100.0);
+        when(courseClassRepository.findById(100L)).thenReturn(Optional.of(courseClass));
+        when(courseEnrollmentRepository.findByCourseClassIdAndStatusAndIsDeletedFalse(100L, EnrollmentStatus.PAID))
+                .thenReturn(List.of(enrollment));
+        when(classAttendanceRepository.findByCourseClassIdAndStudentIdAndIsDeletedFalseOrderBySessionOrderDesc(100L, 50L))
+                .thenReturn(List.of());
+
+        List<AtRiskStudentResponse> students = attendanceService.getAtRiskStudents(100L);
+
+        assertNotNull(students);
+        assertTrue(students.isEmpty());
     }
 
     @Test
