@@ -506,6 +506,10 @@ public class AttendanceServiceImpl implements AttendanceService {
                 riskLevel = "SAFE";
             }
 
+            if ("SAFE".equals(riskLevel)) {
+                continue;
+            }
+
             String academicStatusStr = enrollment.getAcademicStatus() != null ? enrollment.getAcademicStatus().name() : "ACTIVE";
             boolean isLocked = (enrollment.getAcademicStatus() == AcademicStatus.SUSPENDED || enrollment.getAcademicStatus() == AcademicStatus.DROPPED);
 
