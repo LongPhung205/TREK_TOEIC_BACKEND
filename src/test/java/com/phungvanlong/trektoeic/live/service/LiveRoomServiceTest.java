@@ -366,4 +366,48 @@ class LiveRoomServiceTest {
 
         assertThrows(AppException.class, () -> liveRoomService.getActiveSessionForClass(99L));
     }
+
+    @Test
+    @DisplayName("reopenSession - Unlocks room and resets session to SCHEDULED")
+    void reopenSession_Success() {
+        ScheduledSession s = ScheduledSession.builder()
+                .id(100L)
+                .teacher(teacherAccount)
+                .status(SessionStatus.COMPLETED)
+                .livekitRoomName("TEST-ROOM")
+                .build();
+
+        LiveRoom r = LiveRoom.builder()
+                .id(1L)
+                .sessionId(100L)
+                .hostUserId(10L)
+                .isLocked(true)
+                .build();
+
+        when(sessionRepository.findById(100L)).thenReturn(Optional.of(s));
+        when(liveRoomRepository.findBySessionId(100L)).thenReturn(Optional.of(r));
+        when(liveRoomRepository.findById(1L)).thenReturn(Optional.of(r));
+
+        var state = liveRoomService.reopenSession(100L, 10L);
+
+        assertNotNull(state);
+        assertEquals(SessionStatus.SCHEDULED, s.getStatus());
+        assertFalse(r.getIsLocked());
+        verify(sessionRepository).save(s);
+        verify(liveRoomRepository).save(r);
+    }
+
+    @Test
+    @DisplayName("reopenSession - Throws ACCESS_DENIED for unauthorized user")
+    void reopenSession_AccessDenied() {
+        ScheduledSession s = ScheduledSession.builder()
+                .id(100L)
+                .teacher(teacherAccount)
+                .status(SessionStatus.COMPLETED)
+                .build();
+
+        when(sessionRepository.findById(100L)).thenReturn(Optional.of(s));
+
+        assertThrows(AppException.class, () -> liveRoomService.reopenSession(100L, 999L));
+    }
 }

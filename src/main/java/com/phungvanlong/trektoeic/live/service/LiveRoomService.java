@@ -2,8 +2,11 @@ package com.phungvanlong.trektoeic.live.service;
 
 import com.phungvanlong.trektoeic.account.entity.Account;
 import com.phungvanlong.trektoeic.account.entity.UserProfile;
+import com.phungvanlong.trektoeic.account.enums.RoleType;
 import com.phungvanlong.trektoeic.account.repository.AccountRepository;
 import com.phungvanlong.trektoeic.account.repository.UserProfileRepository;
+import com.phungvanlong.trektoeic.common.util.SecurityUtils;
+import com.phungvanlong.trektoeic.security.user.UserPrincipal;
 import com.phungvanlong.trektoeic.attendance.entity.ClassAttendance;
 import com.phungvanlong.trektoeic.attendance.enums.AttendanceStatus;
 import com.phungvanlong.trektoeic.attendance.repository.ClassAttendanceRepository;
@@ -204,6 +207,48 @@ public class LiveRoomService {
         }
 
         return getSessionSummary(room.getSessionId());
+    }
+
+    @Transactional
+    public LiveRoomStateResponse reopenSession(Long sessionId, Long currentUserId) {
+        ScheduledSession session = sessionRepository.findById(sessionId)
+                .orElseThrow(() -> new AppException(ErrorCode.CLASS_SESSION_NOT_FOUND));
+
+        Long teacherId = session.getTeacher() != null ? session.getTeacher().getId() : null;
+        Long originalTeacherId = session.getOriginalTeacher() != null ? session.getOriginalTeacher().getId() : null;
+        UserPrincipal principal = SecurityUtils.getCurrentUserPrincipal();
+        boolean isAdmin = principal != null && principal.getRole() == RoleType.ADMIN;
+        boolean isTeacherOrAdmin = (teacherId != null && teacherId.equals(currentUserId))
+                || (originalTeacherId != null && originalTeacherId.equals(currentUserId))
+                || isAdmin;
+
+        if (!isTeacherOrAdmin) {
+            throw new AppException(ErrorCode.ACCESS_DENIED, "Chỉ giảng viên phụ trách hoặc quản trị viên mới có quyền mở lại buổi học");
+        }
+
+        session.setStatus(SessionStatus.SCHEDULED);
+        sessionRepository.save(session);
+
+        LiveRoom room = liveRoomRepository.findBySessionId(sessionId).orElseGet(() -> {
+            String roomName = session.getLivekitRoomName();
+            if (roomName == null || roomName.isBlank()) {
+                roomName = session.getCourseClass().getClassCode() + "-SESSION-" + session.getSessionNumber();
+                session.setLivekitRoomName(roomName);
+                sessionRepository.save(session);
+            }
+            return liveRoomRepository.save(LiveRoom.builder()
+                    .sessionId(sessionId)
+                    .livekitRoomName(roomName)
+                    .hostUserId(session.getTeacher().getId())
+                    .build());
+        });
+
+        room.setIsLocked(false);
+        room.setClosedAt(null);
+        liveRoomRepository.save(room);
+
+        log.info("User {} reopened session {} (room: {})", currentUserId, sessionId, room.getLivekitRoomName());
+        return getRoomState(room.getId());
     }
 
     public void muteAll(Long roomId, Long currentUserId) {
