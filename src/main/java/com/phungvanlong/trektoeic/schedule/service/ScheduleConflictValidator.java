@@ -5,7 +5,6 @@ import com.phungvanlong.trektoeic.common.exception.AppException;
 import com.phungvanlong.trektoeic.common.exception.ErrorCode;
 import com.phungvanlong.trektoeic.schedule.entity.ScheduledSession;
 import com.phungvanlong.trektoeic.schedule.repository.ScheduledSessionRepository;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
@@ -19,10 +18,13 @@ import java.util.List;
  */
 @Slf4j
 @Component
-@RequiredArgsConstructor
 public class ScheduleConflictValidator {
 
     private final ScheduledSessionRepository scheduledSessionRepository;
+
+    public ScheduleConflictValidator(ScheduledSessionRepository scheduledSessionRepository) {
+        this.scheduledSessionRepository = scheduledSessionRepository;
+    }
 
     /**
      * Validates that classroom capacity is sufficient for class max student capacity.
