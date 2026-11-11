@@ -23,6 +23,7 @@ import com.phungvanlong.trektoeic.live.repository.LiveRoomRepository;
 import com.phungvanlong.trektoeic.live.repository.RoomChatMessageRepository;
 import com.phungvanlong.trektoeic.live.repository.RoomParticipantRepository;
 import com.phungvanlong.trektoeic.live.repository.RoomRecordingRepository;
+import com.phungvanlong.trektoeic.schedule.dto.response.ScheduledSessionResponse;
 import com.phungvanlong.trektoeic.schedule.entity.ScheduledSession;
 import com.phungvanlong.trektoeic.schedule.enums.SessionStatus;
 import com.phungvanlong.trektoeic.schedule.repository.ScheduledSessionRepository;
@@ -35,6 +36,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -472,6 +474,47 @@ public class LiveRoomService {
                 .durationSeconds(r.getDurationSeconds())
                 .status(r.getStatus())
                 .createdAt(r.getCreatedAt())
+                .build();
+    }
+
+    @Transactional(readOnly = true)
+    public ScheduledSessionResponse getActiveSessionForClass(Long classId) {
+        List<ScheduledSession> sessions = scheduledSessionRepository
+                .findByCourseClassIdAndIsDeletedFalseOrderBySessionNumberAsc(classId);
+        if (sessions.isEmpty()) {
+            throw new AppException(ErrorCode.CLASS_SESSION_NOT_FOUND, "Không tìm thấy buổi học nào cho lớp học này");
+        }
+        LocalDate today = LocalDate.now();
+        ScheduledSession target = sessions.stream()
+                .filter(s -> s.getSessionDate().isEqual(today) && s.getStatus() != SessionStatus.CANCELLED)
+                .findFirst()
+                .orElseGet(() ->
+                        sessions.stream()
+                                .filter(s -> s.getStatus() == SessionStatus.SCHEDULED && !s.getSessionDate().isBefore(today))
+                                .findFirst()
+                                .orElse(sessions.get(0))
+                );
+
+        String teacherName = target.getTeacher() != null && target.getTeacher().getUserProfile() != null
+                ? target.getTeacher().getUserProfile().getFullName()
+                : (target.getTeacher() != null ? target.getTeacher().getEmail() : null);
+
+        return ScheduledSessionResponse.builder()
+                .id(target.getId())
+                .classId(target.getCourseClass() != null ? target.getCourseClass().getId() : null)
+                .classCode(target.getCourseClass() != null ? target.getCourseClass().getClassCode() : null)
+                .className(target.getCourseClass() != null ? target.getCourseClass().getClassName() : null)
+                .learningFormat(target.getCourseClass() != null ? target.getCourseClass().getLearningFormat() : null)
+                .sessionNumber(target.getSessionNumber())
+                .sessionDate(target.getSessionDate())
+                .startTime(target.getStartTime())
+                .endTime(target.getEndTime())
+                .teacherId(target.getTeacher() != null ? target.getTeacher().getId() : null)
+                .teacherName(teacherName)
+                .sessionType(target.getSessionType())
+                .status(target.getStatus())
+                .livekitRoomName(target.getLivekitRoomName())
+                .note(target.getNote())
                 .build();
     }
 }
