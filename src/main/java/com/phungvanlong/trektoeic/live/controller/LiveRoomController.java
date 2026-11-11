@@ -5,23 +5,19 @@ import com.phungvanlong.trektoeic.common.exception.AppException;
 import com.phungvanlong.trektoeic.common.exception.ErrorCode;
 import com.phungvanlong.trektoeic.common.util.SecurityUtils;
 import com.phungvanlong.trektoeic.live.dto.request.SendChatMessageRequest;
-import com.phungvanlong.trektoeic.live.dto.response.ChatMessageResponse;
-import com.phungvanlong.trektoeic.live.dto.response.LiveRoomStateResponse;
-import com.phungvanlong.trektoeic.live.dto.response.WhiteboardStateResponse;
+import com.phungvanlong.trektoeic.live.dto.request.UpdateLiveAttendanceRequest;
+import com.phungvanlong.trektoeic.live.dto.response.*;
 import com.phungvanlong.trektoeic.live.service.LiveRoomService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 import java.util.Map;
@@ -30,7 +26,7 @@ import java.util.Map;
 @RestController
 @RequestMapping("/live")
 @RequiredArgsConstructor
-@Tag(name = "LiveKit Virtual Classroom", description = "Các API Quản lý trạng thái phòng học, chat, bảng trắng")
+@Tag(name = "LiveKit Virtual Classroom", description = "Các API Quản lý trạng thái phòng học, chat, bảng trắng, điều khiển Host và kiểm toán điểm danh")
 public class LiveRoomController {
 
     private final LiveRoomService liveRoomService;
@@ -94,5 +90,98 @@ public class LiveRoomController {
         liveRoomService.clearWhiteboard(roomId);
         return ResponseEntity.ok(ApiResponse.success("Bảng trắng đã được xóa", null));
     }
-}
 
+    // =========================================================================
+    // Phase 4: Host Controls & Moderation
+    // =========================================================================
+
+    @PostMapping("/rooms/{roomId}/end")
+    @Operation(summary = "Giáo viên kết thúc buổi học, khóa phòng và chốt chuyên cần (PH04)")
+    public ResponseEntity<ApiResponse<LiveSessionSummaryResponse>> endRoom(@PathVariable Long roomId) {
+        Long userId = SecurityUtils.getCurrentUserId();
+        if (userId == null) {
+            throw new AppException(ErrorCode.UNAUTHORIZED);
+        }
+        LiveSessionSummaryResponse summary = liveRoomService.endRoom(roomId, userId);
+        return ResponseEntity.ok(ApiResponse.success("Buổi học đã kết thúc và chốt dữ liệu chuyên cần", summary));
+    }
+
+    @PostMapping("/rooms/{roomId}/mute-all")
+    @Operation(summary = "Giáo viên tắt mic tất cả học viên trong phòng")
+    public ResponseEntity<ApiResponse<Void>> muteAll(@PathVariable Long roomId) {
+        Long userId = SecurityUtils.getCurrentUserId();
+        if (userId == null) {
+            throw new AppException(ErrorCode.UNAUTHORIZED);
+        }
+        liveRoomService.muteAll(roomId, userId);
+        return ResponseEntity.ok(ApiResponse.success("Đã phát lệnh tắt mic toàn thể học viên", null));
+    }
+
+    @PostMapping("/rooms/{roomId}/kick/{participantIdentity}")
+    @Operation(summary = "Giáo viên mời học viên rời khỏi phòng học")
+    public ResponseEntity<ApiResponse<Void>> kickParticipant(
+            @PathVariable Long roomId,
+            @PathVariable String participantIdentity) {
+        Long userId = SecurityUtils.getCurrentUserId();
+        if (userId == null) {
+            throw new AppException(ErrorCode.UNAUTHORIZED);
+        }
+        liveRoomService.kickParticipant(roomId, userId, participantIdentity);
+        return ResponseEntity.ok(ApiResponse.success("Đã mời học viên rời khỏi phòng", null));
+    }
+
+    // =========================================================================
+    // Phase 4: Recording Upload & Audit Summary (PH04)
+    // =========================================================================
+
+    @PostMapping("/rooms/{roomId}/recordings")
+    @Operation(summary = "Tải lên bản ghi bài giảng (Client MediaRecorder) lên MinIO")
+    public ResponseEntity<ApiResponse<RoomRecordingResponse>> uploadRecording(
+            @PathVariable Long roomId,
+            @RequestParam("file") MultipartFile file,
+            @RequestParam(value = "durationSeconds", required = false) Integer durationSeconds) {
+        Long userId = SecurityUtils.getCurrentUserId();
+        if (userId == null) {
+            throw new AppException(ErrorCode.UNAUTHORIZED);
+        }
+        RoomRecordingResponse response = liveRoomService.uploadRecording(roomId, userId, file, durationSeconds);
+        return ResponseEntity.ok(ApiResponse.success("Bản ghi bài học đã được lưu trữ", response));
+    }
+
+    @GetMapping("/rooms/{roomId}/recordings")
+    @Operation(summary = "Lấy danh sách bản ghi video bài học trong phòng")
+    public ResponseEntity<ApiResponse<List<RoomRecordingResponse>>> getRecordings(@PathVariable Long roomId) {
+        List<RoomRecordingResponse> recordings = liveRoomService.getRecordings(roomId);
+        return ResponseEntity.ok(ApiResponse.success(recordings));
+    }
+
+    @GetMapping("/sessions/{sessionId}/summary")
+    @Operation(summary = "Lấy báo cáo kiểm toán điểm danh và chuyên cần sau buổi học (PH04)")
+    public ResponseEntity<ApiResponse<LiveSessionSummaryResponse>> getSessionSummary(@PathVariable Long sessionId) {
+        LiveSessionSummaryResponse summary = liveRoomService.getSessionSummary(sessionId);
+        return ResponseEntity.ok(ApiResponse.success(summary));
+    }
+
+    @PutMapping("/sessions/{sessionId}/summary/attendance")
+    @Operation(summary = "Giáo viên điều chỉnh thủ công trạng thái điểm danh học viên (PH04)")
+    public ResponseEntity<ApiResponse<LiveParticipantAuditItemResponse>> updateParticipantAttendance(
+            @PathVariable Long sessionId,
+            @Valid @RequestBody UpdateLiveAttendanceRequest request) {
+        Long userId = SecurityUtils.getCurrentUserId();
+        if (userId == null) {
+            throw new AppException(ErrorCode.UNAUTHORIZED);
+        }
+        LiveParticipantAuditItemResponse response = liveRoomService.updateParticipantAttendance(sessionId, userId, request);
+        return ResponseEntity.ok(ApiResponse.success("Đã cập nhật trạng thái điểm danh", response));
+    }
+
+    @GetMapping("/sessions/{sessionId}/summary/export")
+    @Operation(summary = "Xuất báo cáo điểm danh buổi học trực tuyến dạng file Excel (.xlsx)")
+    public ResponseEntity<byte[]> exportAttendanceSummary(@PathVariable Long sessionId) {
+        byte[] excelBytes = liveRoomService.exportAttendanceSummary(sessionId);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"BaoCaoDiemDanh_Buoi" + sessionId + ".xlsx\"")
+                .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                .body(excelBytes);
+    }
+}
