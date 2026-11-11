@@ -13,7 +13,6 @@ import com.phungvanlong.trektoeic.live.entity.LiveToeicQuizAnswer;
 import com.phungvanlong.trektoeic.live.repository.LiveRoomRepository;
 import com.phungvanlong.trektoeic.live.repository.LiveToeicQuizAnswerRepository;
 import com.phungvanlong.trektoeic.live.repository.LiveToeicQuizRepository;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,12 +23,19 @@ import java.util.Optional;
 
 @Slf4j
 @Service
-@RequiredArgsConstructor
 public class LiveQuizService {
 
     private final LiveRoomRepository liveRoomRepository;
     private final LiveToeicQuizRepository quizRepository;
     private final LiveToeicQuizAnswerRepository answerRepository;
+
+    public LiveQuizService(LiveRoomRepository liveRoomRepository,
+                           LiveToeicQuizRepository quizRepository,
+                           LiveToeicQuizAnswerRepository answerRepository) {
+        this.liveRoomRepository = liveRoomRepository;
+        this.quizRepository = quizRepository;
+        this.answerRepository = answerRepository;
+    }
 
     @Transactional
     public LiveQuizResponse createQuiz(Long roomId, Long teacherId, CreateLiveQuizRequest request) {
