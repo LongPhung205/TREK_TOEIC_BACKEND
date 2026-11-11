@@ -1,6 +1,9 @@
 package com.phungvanlong.trektoeic.live.service;
 
+import com.phungvanlong.trektoeic.account.entity.Account;
 import com.phungvanlong.trektoeic.account.entity.UserProfile;
+import com.phungvanlong.trektoeic.account.enums.RoleType;
+import com.phungvanlong.trektoeic.account.repository.AccountRepository;
 import com.phungvanlong.trektoeic.account.repository.UserProfileRepository;
 import com.phungvanlong.trektoeic.common.exception.AppException;
 import com.phungvanlong.trektoeic.common.exception.ErrorCode;
@@ -36,6 +39,7 @@ public class LiveTokenService {
     private final CourseEnrollmentRepository enrollmentRepository;
     private final UserProfileRepository userProfileRepository;
     private final LiveRoomRepository liveRoomRepository;
+    private final AccountRepository accountRepository;
 
     @Transactional
     public LiveTokenResponse generateToken(Long sessionId, Long userId) {
@@ -51,7 +55,13 @@ public class LiveTokenService {
             Optional<CourseEnrollment> enrollment = enrollmentRepository
                     .findByCourseClassIdAndAccountIdAndIsDeletedFalse(session.getCourseClass().getId(), userId);
             if (enrollment.isEmpty()) {
-                throw new AppException(ErrorCode.ACCESS_DENIED, "Học viên chưa đăng ký hoặc không thuộc lớp học này");
+                Account account = accountRepository.findById(userId).orElse(null);
+                if (account != null && account.getRole() != null &&
+                        account.getRole().getRoleCode() == RoleType.ADMIN) {
+                    isTeacher = true;
+                } else {
+                    throw new AppException(ErrorCode.ACCESS_DENIED, "Học viên chưa đăng ký hoặc không thuộc lớp học này");
+                }
             }
         }
 
@@ -82,7 +92,7 @@ public class LiveTokenService {
         token.addGrants(
                 new RoomJoin(true),
                 new RoomName(finalRoomName),
-                new CanPublish(isTeacher),
+                new CanPublish(true),
                 new CanSubscribe(true),
                 new CanPublishData(true),
                 new RoomAdmin(isTeacher)

@@ -1,7 +1,10 @@
 package com.phungvanlong.trektoeic.live.service;
 
 import com.phungvanlong.trektoeic.account.entity.Account;
+import com.phungvanlong.trektoeic.account.entity.Role;
 import com.phungvanlong.trektoeic.account.entity.UserProfile;
+import com.phungvanlong.trektoeic.account.enums.RoleType;
+import com.phungvanlong.trektoeic.account.repository.AccountRepository;
 import com.phungvanlong.trektoeic.account.repository.UserProfileRepository;
 import com.phungvanlong.trektoeic.common.exception.AppException;
 import com.phungvanlong.trektoeic.course.entity.CourseClass;
@@ -43,6 +46,9 @@ class LiveTokenServiceTest {
 
     @Mock
     private LiveRoomRepository liveRoomRepository;
+
+    @Mock
+    private AccountRepository accountRepository;
 
     @InjectMocks
     private LiveTokenService liveTokenService;
@@ -89,7 +95,7 @@ class LiveTokenServiceTest {
     }
 
     @Test
-    void generateToken_Student_HasSubscribeOnlyPermission() {
+    void generateToken_Student_HasPublishPermission() {
         Long studentId = 201L;
         when(sessionRepository.findById(1L)).thenReturn(Optional.of(mockSession));
         when(enrollmentRepository.findByCourseClassIdAndAccountIdAndIsDeletedFalse(5L, studentId))
@@ -112,11 +118,42 @@ class LiveTokenServiceTest {
     }
 
     @Test
+    void generateToken_Admin_HasHostPermission() {
+        Long adminId = 301L;
+        Account adminAccount = Account.builder()
+                .id(adminId)
+                .email("admin@trektoeic.com")
+                .role(Role.builder().roleCode(RoleType.ADMIN).build())
+                .build();
+
+        when(sessionRepository.findById(1L)).thenReturn(Optional.of(mockSession));
+        when(enrollmentRepository.findByCourseClassIdAndAccountIdAndIsDeletedFalse(5L, adminId))
+                .thenReturn(Optional.empty());
+        when(accountRepository.findById(adminId)).thenReturn(Optional.of(adminAccount));
+        when(liveRoomRepository.findBySessionId(1L)).thenReturn(Optional.of(
+                LiveRoom.builder().id(10L).sessionId(1L).livekitRoomName("TOEIC800_K10-SESSION-1").hostUserId(101L).build()
+        ));
+        when(userProfileRepository.findById(adminId)).thenReturn(Optional.of(
+                UserProfile.builder().accountId(adminId).fullName("Admin User").build()
+        ));
+
+        LiveTokenResponse response = liveTokenService.generateToken(1L, adminId);
+
+        assertNotNull(response);
+        assertNotNull(response.getToken());
+        assertTrue(response.getIsHost());
+        assertEquals("Admin User", response.getParticipantName());
+        assertEquals("TOEIC800_K10-SESSION-1", response.getRoomName());
+        assertEquals("301", response.getParticipantIdentity());
+    }
+
+    @Test
     void generateToken_UnauthorizedUser_ThrowsException() {
         Long unauthorizedUserId = 999L;
         when(sessionRepository.findById(1L)).thenReturn(Optional.of(mockSession));
         when(enrollmentRepository.findByCourseClassIdAndAccountIdAndIsDeletedFalse(5L, unauthorizedUserId))
                 .thenReturn(Optional.empty());
+        when(accountRepository.findById(unauthorizedUserId)).thenReturn(Optional.empty());
 
         assertThrows(AppException.class, () -> liveTokenService.generateToken(1L, unauthorizedUserId));
     }
