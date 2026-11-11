@@ -8,6 +8,7 @@ import com.phungvanlong.trektoeic.live.dto.request.SendChatMessageRequest;
 import com.phungvanlong.trektoeic.live.dto.request.UpdateLiveAttendanceRequest;
 import com.phungvanlong.trektoeic.live.dto.response.*;
 import com.phungvanlong.trektoeic.live.service.LiveRoomService;
+import com.phungvanlong.trektoeic.schedule.dto.response.ScheduledSessionResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -43,6 +44,13 @@ public class LiveRoomController {
     public ResponseEntity<ApiResponse<LiveRoomStateResponse>> getRoomStateBySessionId(@PathVariable Long sessionId) {
         LiveRoomStateResponse state = liveRoomService.getRoomStateBySessionId(sessionId);
         return ResponseEntity.ok(ApiResponse.success(state));
+    }
+
+    @GetMapping("/classes/{classId}/active-session")
+    @Operation(summary = "Lấy ca học hiện tại hoặc sắp tới của lớp học để vào phòng LiveKit")
+    public ResponseEntity<ApiResponse<ScheduledSessionResponse>> getActiveSessionForClass(@PathVariable Long classId) {
+        ScheduledSessionResponse response = liveRoomService.getActiveSessionForClass(classId);
+        return ResponseEntity.ok(ApiResponse.success(response));
     }
 
     @GetMapping("/rooms/{roomId}/chat")
