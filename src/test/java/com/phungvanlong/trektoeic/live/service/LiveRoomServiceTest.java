@@ -311,4 +311,59 @@ class LiveRoomServiceTest {
         assertTrue(result.length > 0);
         verify(excelExportService).exportSessionAttendance(any(LiveSessionSummaryResponse.class));
     }
+
+    @Test
+    @DisplayName("getActiveSessionForClass - Prioritizes today session")
+    void getActiveSessionForClass_TodaySession() {
+        ScheduledSession s1 = ScheduledSession.builder()
+                .id(101L)
+                .courseClass(courseClass)
+                .sessionNumber(1)
+                .sessionDate(LocalDate.now())
+                .startTime(LocalTime.of(18, 0))
+                .endTime(LocalTime.of(20, 0))
+                .status(SessionStatus.SCHEDULED)
+                .build();
+
+        when(sessionRepository.findByCourseClassIdAndIsDeletedFalseOrderBySessionNumberAsc(1L))
+                .thenReturn(List.of(s1));
+
+        var response = liveRoomService.getActiveSessionForClass(1L);
+
+        assertNotNull(response);
+        assertEquals(101L, response.getId());
+        assertEquals(1, response.getSessionNumber());
+    }
+
+    @Test
+    @DisplayName("getActiveSessionForClass - Fallback to upcoming scheduled session when none today")
+    void getActiveSessionForClass_UpcomingSession() {
+        ScheduledSession s1 = ScheduledSession.builder()
+                .id(102L)
+                .courseClass(courseClass)
+                .sessionNumber(2)
+                .sessionDate(LocalDate.now().plusDays(2))
+                .startTime(LocalTime.of(18, 0))
+                .endTime(LocalTime.of(20, 0))
+                .status(SessionStatus.SCHEDULED)
+                .build();
+
+        when(sessionRepository.findByCourseClassIdAndIsDeletedFalseOrderBySessionNumberAsc(1L))
+                .thenReturn(List.of(s1));
+
+        var response = liveRoomService.getActiveSessionForClass(1L);
+
+        assertNotNull(response);
+        assertEquals(102L, response.getId());
+        assertEquals(2, response.getSessionNumber());
+    }
+
+    @Test
+    @DisplayName("getActiveSessionForClass - Throws exception when class has no sessions")
+    void getActiveSessionForClass_NotFound() {
+        when(sessionRepository.findByCourseClassIdAndIsDeletedFalseOrderBySessionNumberAsc(99L))
+                .thenReturn(Collections.emptyList());
+
+        assertThrows(AppException.class, () -> liveRoomService.getActiveSessionForClass(99L));
+    }
 }

@@ -479,7 +479,7 @@ public class LiveRoomService {
 
     @Transactional(readOnly = true)
     public ScheduledSessionResponse getActiveSessionForClass(Long classId) {
-        List<ScheduledSession> sessions = scheduledSessionRepository
+        List<ScheduledSession> sessions = sessionRepository
                 .findByCourseClassIdAndIsDeletedFalseOrderBySessionNumberAsc(classId);
         if (sessions.isEmpty()) {
             throw new AppException(ErrorCode.CLASS_SESSION_NOT_FOUND, "Không tìm thấy buổi học nào cho lớp học này");
