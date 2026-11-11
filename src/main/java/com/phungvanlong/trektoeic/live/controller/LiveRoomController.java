@@ -114,6 +114,17 @@ public class LiveRoomController {
         return ResponseEntity.ok(ApiResponse.success("Buổi học đã kết thúc và chốt dữ liệu chuyên cần", summary));
     }
 
+    @PostMapping("/sessions/{sessionId}/reopen")
+    @Operation(summary = "Mở lại phòng học trực tuyến và chuyển trạng thái buổi học về SCHEDULED")
+    public ResponseEntity<ApiResponse<LiveRoomStateResponse>> reopenSession(@PathVariable Long sessionId) {
+        Long userId = SecurityUtils.getCurrentUserId();
+        if (userId == null) {
+            throw new AppException(ErrorCode.UNAUTHORIZED);
+        }
+        LiveRoomStateResponse state = liveRoomService.reopenSession(sessionId, userId);
+        return ResponseEntity.ok(ApiResponse.success("Mở lại buổi học thành công", state));
+    }
+
     @PostMapping("/rooms/{roomId}/mute-all")
     @Operation(summary = "Giáo viên tắt mic tất cả học viên trong phòng")
     public ResponseEntity<ApiResponse<Void>> muteAll(@PathVariable Long roomId) {
