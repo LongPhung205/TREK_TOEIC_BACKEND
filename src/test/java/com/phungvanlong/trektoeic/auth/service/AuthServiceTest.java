@@ -99,16 +99,18 @@ class AuthServiceTest {
     }
 
     @Test
-    void register_WhenPasswordMismatch_ShouldThrowException() {
+    void register_WhenEmailExists_ShouldThrowException() {
         RegisterRequest request = RegisterRequest.builder()
+                .fullName("Nguyen Van B")
                 .email("student@test.com")
                 .phoneNumber("0912345678")
                 .password("Password123@")
-                .rePassword("PasswordDifferent@")
                 .build();
 
+        when(accountRepository.existsByEmail("student@test.com")).thenReturn(true);
+
         AppException ex = assertThrows(AppException.class, () -> authService.register(request, "127.0.0.1"));
-        assertEquals(ErrorCode.PASSWORDS_DO_NOT_MATCH, ex.getErrorCode());
+        assertEquals(ErrorCode.EMAIL_EXISTED, ex.getErrorCode());
     }
 
     @Test
@@ -118,7 +120,6 @@ class AuthServiceTest {
                 .email("student@test.com")
                 .phoneNumber("0912345678")
                 .password("Password123@")
-                .rePassword("Password123@")
                 .targetScore(650)
                 .build();
 
