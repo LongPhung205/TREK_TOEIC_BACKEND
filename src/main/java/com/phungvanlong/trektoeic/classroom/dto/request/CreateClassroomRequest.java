@@ -1,6 +1,5 @@
 package com.phungvanlong.trektoeic.classroom.dto.request;
 
-import com.phungvanlong.trektoeic.classroom.enums.Campus;
 import com.phungvanlong.trektoeic.classroom.enums.RoomType;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;

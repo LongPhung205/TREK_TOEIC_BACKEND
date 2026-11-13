@@ -1,6 +1,5 @@
 package com.phungvanlong.trektoeic.schedule.dto.response;
 
-import com.phungvanlong.trektoeic.classroom.enums.Campus;
 import com.phungvanlong.trektoeic.course.enums.LearningFormat;
 import com.phungvanlong.trektoeic.schedule.enums.SessionStatus;
 import com.phungvanlong.trektoeic.schedule.enums.SessionType;

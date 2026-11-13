@@ -1,6 +1,5 @@
 package com.phungvanlong.trektoeic.schedule.service;
 
-import com.phungvanlong.trektoeic.classroom.enums.Campus;
 import com.phungvanlong.trektoeic.schedule.dto.request.AssignSubstituteRequest;
 import com.phungvanlong.trektoeic.schedule.dto.request.CancelSessionRequest;
 import com.phungvanlong.trektoeic.schedule.dto.request.RescheduleSessionRequest;

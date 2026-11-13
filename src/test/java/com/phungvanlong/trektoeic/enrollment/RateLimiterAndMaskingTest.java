@@ -1,7 +1,6 @@
 package com.phungvanlong.trektoeic.enrollment;
 
 import com.phungvanlong.trektoeic.account.enums.RoleType;
-import com.phungvanlong.trektoeic.course.entity.Course;
 import com.phungvanlong.trektoeic.course.entity.CourseClass;
 import com.phungvanlong.trektoeic.enrollment.dto.response.EnrollmentResponse;
 import com.phungvanlong.trektoeic.enrollment.entity.CourseEnrollment;

@@ -13,6 +13,7 @@ public class LiveKitBeans {
     private final LiveKitConfig liveKitConfig;
 
     @Bean
+    @SuppressWarnings("deprecation")
     public RoomServiceClient roomServiceClient() {
         String httpUrl = liveKitConfig.getUrl()
                 .replaceFirst("^ws://", "http://")

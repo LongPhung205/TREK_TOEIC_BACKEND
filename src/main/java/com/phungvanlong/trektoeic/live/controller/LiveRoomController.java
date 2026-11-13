@@ -53,6 +53,22 @@ public class LiveRoomController {
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 
+    @GetMapping("/classes/{classId}/sessions")
+    @Operation(summary = "Lấy danh sách các buổi học của lớp cho Live Virtual Classroom")
+    public ResponseEntity<ApiResponse<List<ScheduledSessionResponse>>> getClassSessions(@PathVariable Long classId) {
+        List<ScheduledSessionResponse> sessions = liveRoomService.getClassSessions(classId);
+        return ResponseEntity.ok(ApiResponse.success(sessions));
+    }
+
+    @GetMapping("/classes/{classId}/sessions/{sessionNumber}")
+    @Operation(summary = "Lấy thông tin ca học theo số thứ tự buổi học để vào phòng")
+    public ResponseEntity<ApiResponse<ScheduledSessionResponse>> getSessionByClassAndNumber(
+            @PathVariable Long classId,
+            @PathVariable Integer sessionNumber) {
+        ScheduledSessionResponse response = liveRoomService.getSessionByClassAndNumber(classId, sessionNumber);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
     @GetMapping("/rooms/{roomId}/chat")
     @Operation(summary = "Lấy lịch sử tin nhắn chat trong phòng học")
     public ResponseEntity<ApiResponse<List<ChatMessageResponse>>> getChatMessages(@PathVariable Long roomId) {

@@ -6,7 +6,6 @@ import com.phungvanlong.trektoeic.classroom.dto.request.UpdateClassroomRequest;
 import com.phungvanlong.trektoeic.classroom.dto.response.ClassroomResponse;
 import com.phungvanlong.trektoeic.classroom.dto.response.ClassroomStatsResponse;
 import com.phungvanlong.trektoeic.classroom.entity.Classroom;
-import com.phungvanlong.trektoeic.classroom.enums.Campus;
 import com.phungvanlong.trektoeic.classroom.enums.ClassroomStatus;
 import com.phungvanlong.trektoeic.classroom.enums.RoomType;
 import com.phungvanlong.trektoeic.classroom.mapper.ClassroomMapper;

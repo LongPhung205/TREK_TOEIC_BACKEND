@@ -7,7 +7,6 @@ import com.phungvanlong.trektoeic.account.repository.AccountRepository;
 import com.phungvanlong.trektoeic.account.repository.UserProfileRepository;
 import com.phungvanlong.trektoeic.common.util.SecurityUtils;
 import com.phungvanlong.trektoeic.security.user.UserPrincipal;
-import com.phungvanlong.trektoeic.attendance.entity.ClassAttendance;
 import com.phungvanlong.trektoeic.attendance.enums.AttendanceStatus;
 import com.phungvanlong.trektoeic.attendance.repository.ClassAttendanceRepository;
 import com.phungvanlong.trektoeic.common.exception.AppException;
@@ -535,11 +534,36 @@ public class LiveRoomService {
                 .findFirst()
                 .orElseGet(() ->
                         sessions.stream()
-                                .filter(s -> s.getStatus() == SessionStatus.SCHEDULED && !s.getSessionDate().isBefore(today))
+                                .filter(s -> s.getStatus() == SessionStatus.SCHEDULED)
                                 .findFirst()
                                 .orElse(sessions.get(0))
                 );
 
+        return toScheduledSessionResponse(target);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ScheduledSessionResponse> getClassSessions(Long classId) {
+        List<ScheduledSession> sessions = sessionRepository
+                .findByCourseClassIdAndIsDeletedFalseOrderBySessionNumberAsc(classId);
+        return sessions.stream().map(this::toScheduledSessionResponse).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public ScheduledSessionResponse getSessionByClassAndNumber(Long classId, Integer sessionNumber) {
+        List<ScheduledSession> sessions = sessionRepository
+                .findByCourseClassIdAndIsDeletedFalseOrderBySessionNumberAsc(classId);
+        if (sessions.isEmpty()) {
+            throw new AppException(ErrorCode.CLASS_SESSION_NOT_FOUND, "Không tìm thấy buổi học nào cho lớp học này");
+        }
+        ScheduledSession target = sessions.stream()
+                .filter(s -> s.getSessionNumber() != null && s.getSessionNumber().equals(sessionNumber))
+                .findFirst()
+                .orElse(sessions.get(0));
+        return toScheduledSessionResponse(target);
+    }
+
+    private ScheduledSessionResponse toScheduledSessionResponse(ScheduledSession target) {
         String teacherName = target.getTeacher() != null && target.getTeacher().getUserProfile() != null
                 ? target.getTeacher().getUserProfile().getFullName()
                 : (target.getTeacher() != null ? target.getTeacher().getEmail() : null);

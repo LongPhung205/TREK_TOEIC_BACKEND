@@ -41,6 +41,7 @@ public class AdminClassController {
     public ResponseEntity<ApiResponse<PageResponse<ClassSummaryResponse>>> getClassList(
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) Long courseId,
+            @RequestParam(required = false) Long teacherId,
             @RequestParam(required = false) ClassStatus status,
             @RequestParam(required = false) LearningFormat learningFormat,
             @RequestParam(defaultValue = "0") int page,
@@ -54,6 +55,7 @@ public class AdminClassController {
         ClassFilterRequest filter = ClassFilterRequest.builder()
                 .keyword(keyword)
                 .courseId(courseId)
+                .teacherId(teacherId)
                 .status(status)
                 .learningFormat(learningFormat)
                 .build();

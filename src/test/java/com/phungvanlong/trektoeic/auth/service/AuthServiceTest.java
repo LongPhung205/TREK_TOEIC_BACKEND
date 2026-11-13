@@ -10,7 +10,6 @@ import com.phungvanlong.trektoeic.account.repository.StudentProfileRepository;
 import com.phungvanlong.trektoeic.account.repository.UserProfileRepository;
 import com.phungvanlong.trektoeic.auth.dto.request.ForgotPasswordRequest;
 import com.phungvanlong.trektoeic.auth.dto.request.LoginRequest;
-import com.phungvanlong.trektoeic.auth.dto.request.RefreshTokenRequest;
 import com.phungvanlong.trektoeic.auth.dto.request.RegisterRequest;
 import com.phungvanlong.trektoeic.auth.dto.request.RegisterTempData;
 import com.phungvanlong.trektoeic.auth.dto.request.ResetPasswordRequest;

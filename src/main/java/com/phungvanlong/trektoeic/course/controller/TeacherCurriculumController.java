@@ -1,8 +1,6 @@
 package com.phungvanlong.trektoeic.course.controller;
 
 import com.phungvanlong.trektoeic.common.dto.ApiResponse;
-import com.phungvanlong.trektoeic.common.exception.AppException;
-import com.phungvanlong.trektoeic.common.exception.ErrorCode;
 import com.phungvanlong.trektoeic.course.dto.request.CreateCurriculumLessonRequest;
 import com.phungvanlong.trektoeic.course.dto.request.UpdateCurriculumLessonRequest;
 import com.phungvanlong.trektoeic.course.dto.response.CurriculumLessonResponse;

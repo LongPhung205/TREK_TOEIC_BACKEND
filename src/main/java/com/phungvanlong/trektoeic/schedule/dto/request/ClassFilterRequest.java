@@ -15,6 +15,7 @@ public class ClassFilterRequest {
 
     private String keyword;
     private Long courseId;
+    private Long teacherId;
     private ClassStatus status;
     private LearningFormat learningFormat;
 }
