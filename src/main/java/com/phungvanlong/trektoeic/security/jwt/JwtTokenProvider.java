@@ -24,7 +24,7 @@ import java.util.UUID;
 @Component
 public class JwtTokenProvider {
 
-    @Value("${jwt.secret:trekToeicDevSecretKeyForLocalDevelopmentOnly2026Secure256Bit}")
+    @Value("${jwt.secret}")
     private String jwtSecret;
 
     @Getter
