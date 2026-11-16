@@ -14,6 +14,16 @@ public interface FileStorageService {
     String uploadFile(String folder, MultipartFile file);
 
     /**
+     * Tải tệp đa phương tiện (hình ảnh, âm thanh) lên storage có xác thực định dạng và dung lượng
+     *
+     * @param folder    thư mục con trong bucket
+     * @param file      tệp dữ liệu multipart
+     * @param mediaType loại media ("image" hoặc "audio")
+     * @return đường dẫn URL công khai để truy cập file
+     */
+    String uploadMedia(String folder, MultipartFile file, String mediaType);
+
+    /**
      * Xóa file khỏi storage bằng URL hoặc object name
      *
      * @param fileUrl URL hoặc key của object

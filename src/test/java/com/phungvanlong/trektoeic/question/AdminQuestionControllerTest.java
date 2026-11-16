@@ -1,0 +1,243 @@
+package com.phungvanlong.trektoeic.question;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.phungvanlong.trektoeic.common.exception.GlobalExceptionHandler;
+import com.phungvanlong.trektoeic.common.storage.FileStorageService;
+import com.phungvanlong.trektoeic.question.controller.AdminQuestionController;
+import com.phungvanlong.trektoeic.question.dto.request.CreateGroupedQuestionRequest;
+import com.phungvanlong.trektoeic.question.dto.request.CreatePassageRequest;
+import com.phungvanlong.trektoeic.question.dto.request.CreateQuestionRequest;
+import com.phungvanlong.trektoeic.question.dto.request.UpdatePassageRequest;
+import com.phungvanlong.trektoeic.question.dto.request.UpdateQuestionRequest;
+import com.phungvanlong.trektoeic.question.dto.response.QuestionPassageDetailResponse;
+import com.phungvanlong.trektoeic.question.dto.response.QuestionPassageResponse;
+import com.phungvanlong.trektoeic.question.dto.response.QuestionResponse;
+import com.phungvanlong.trektoeic.question.enums.DifficultyLevel;
+import com.phungvanlong.trektoeic.question.enums.PassageType;
+import com.phungvanlong.trektoeic.question.service.QuestionPassageService;
+import com.phungvanlong.trektoeic.question.service.QuestionSeedService;
+import com.phungvanlong.trektoeic.question.service.QuestionService;
+import com.phungvanlong.trektoeic.question.service.ToeicTestService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+
+import java.util.Collections;
+import java.util.List;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@ExtendWith(MockitoExtension.class)
+class AdminQuestionControllerTest {
+
+    private MockMvc mockMvc;
+    private ObjectMapper objectMapper;
+
+    @Mock
+    private QuestionPassageService passageService;
+
+    @Mock
+    private QuestionService questionService;
+
+    @Mock
+    private ToeicTestService testService;
+
+    @Mock
+    private QuestionSeedService seedService;
+
+    @Mock
+    private FileStorageService fileStorageService;
+
+    @InjectMocks
+    private AdminQuestionController adminQuestionController;
+
+    @BeforeEach
+    void setUp() {
+        objectMapper = new ObjectMapper();
+        mockMvc = MockMvcBuilders.standaloneSetup(adminQuestionController)
+                .setControllerAdvice(new GlobalExceptionHandler())
+                .build();
+    }
+
+    @Test
+    @DisplayName("Should upload image media successfully")
+    void testUploadMedia_Image_Success() throws Exception {
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "photo.jpg", "image/jpeg", "image content".getBytes());
+
+        when(fileStorageService.uploadMedia(eq("questions/images"), any(), eq("image")))
+                .thenReturn("http://localhost:9000/trek-toeic/questions/images/photo.jpg");
+
+        mockMvc.perform(multipart("/api/admin/questions/media/upload")
+                        .file(file)
+                        .param("type", "image"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.code").value(1000))
+                .andExpect(jsonPath("$.data.fileUrl").value("http://localhost:9000/trek-toeic/questions/images/photo.jpg"))
+                .andExpect(jsonPath("$.data.mediaType").value("image"))
+                .andExpect(jsonPath("$.data.originalName").value("photo.jpg"));
+    }
+
+    @Test
+    @DisplayName("Should upload audio media successfully")
+    void testUploadMedia_Audio_Success() throws Exception {
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "audio.mp3", "audio/mpeg", "audio content".getBytes());
+
+        when(fileStorageService.uploadMedia(eq("questions/audio"), any(), eq("audio")))
+                .thenReturn("http://localhost:9000/trek-toeic/questions/audio/audio.mp3");
+
+        mockMvc.perform(multipart("/api/admin/questions/media/upload")
+                        .file(file)
+                        .param("type", "audio"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.code").value(1000))
+                .andExpect(jsonPath("$.data.fileUrl").value("http://localhost:9000/trek-toeic/questions/audio/audio.mp3"))
+                .andExpect(jsonPath("$.data.mediaType").value("audio"))
+                .andExpect(jsonPath("$.data.originalName").value("audio.mp3"));
+    }
+
+    @Test
+    @DisplayName("Should create single question")
+    void testCreateQuestion_Success() throws Exception {
+        CreateQuestionRequest req = CreateQuestionRequest.builder()
+                .questionCode("Q-100")
+                .partNumber((short) 5)
+                .questionText("Ms. Clark will _______ the contract tomorrow.")
+                .optionA("sign").optionB("signing").optionC("signed").optionD("signs")
+                .correctOption("A")
+                .difficulty(DifficultyLevel.EASY)
+                .explanation("Sau modal verb will là động từ nguyên thể không to.")
+                .build();
+
+        QuestionResponse res = QuestionResponse.builder()
+                .id(100L)
+                .questionCode("Q-100")
+                .partNumber((short) 5)
+                .questionText(req.getQuestionText())
+                .correctOption("A")
+                .build();
+
+        when(questionService.createQuestion(any(CreateQuestionRequest.class), any())).thenReturn(res);
+
+        mockMvc.perform(post("/api/admin/questions")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(req)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.code").value(1000))
+                .andExpect(jsonPath("$.data.id").value(100))
+                .andExpect(jsonPath("$.data.questionCode").value("Q-100"));
+    }
+
+    @Test
+    @DisplayName("Should add grouped question to passage")
+    void testCreateGroupedQuestion_Success() throws Exception {
+        CreateGroupedQuestionRequest req = CreateGroupedQuestionRequest.builder()
+                .questionNumberInPart((short) 1)
+                .questionText("What does the man request?")
+                .optionA("A schedule").optionB("A refund").optionC("A receipt").optionD("A ticket")
+                .correctOption("B")
+                .difficulty(DifficultyLevel.MEDIUM)
+                .explanation("Người đàn ông nói rõ yêu cầu được hoàn lại tiền vé.")
+                .build();
+
+        QuestionResponse res = QuestionResponse.builder()
+                .id(102L)
+                .questionCode("Q-GRP-102")
+                .passageId(10L)
+                .partNumber((short) 3)
+                .correctOption("B")
+                .build();
+
+        when(questionService.createGroupedQuestion(eq(10L), any(CreateGroupedQuestionRequest.class), any()))
+                .thenReturn(res);
+
+        mockMvc.perform(post("/api/admin/questions/passages/10/questions")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(req)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.code").value(1000))
+                .andExpect(jsonPath("$.data.id").value(102))
+                .andExpect(jsonPath("$.data.passageId").value(10));
+    }
+
+    @Test
+    @DisplayName("Should retrieve passage detail with questions")
+    void testGetPassageDetail_Success() throws Exception {
+        QuestionPassageDetailResponse detail = QuestionPassageDetailResponse.builder()
+                .id(5L)
+                .passageCode("PAS-05")
+                .partNumber((short) 4)
+                .passageTitle("Questions 71-73 refer to the following talk")
+                .questions(Collections.emptyList())
+                .questionCount(0)
+                .build();
+
+        when(passageService.getPassageDetail(5L)).thenReturn(detail);
+
+        mockMvc.perform(get("/api/admin/questions/passages/5/detail"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(1000))
+                .andExpect(jsonPath("$.data.id").value(5))
+                .andExpect(jsonPath("$.data.passageCode").value("PAS-05"));
+    }
+
+    @Test
+    @DisplayName("Should update question successfully")
+    void testUpdateQuestion_Success() throws Exception {
+        UpdateQuestionRequest req = UpdateQuestionRequest.builder()
+                .partNumber((short) 5)
+                .questionText("Updated question text")
+                .optionA("A").optionB("B").optionC("C").optionD("D")
+                .correctOption("C")
+                .difficulty(DifficultyLevel.HARD)
+                .explanation("Giải thích chi tiết cho câu hỏi cập nhật dài hơn 20 ký tự.")
+                .build();
+
+        QuestionResponse res = QuestionResponse.builder()
+                .id(100L)
+                .questionCode("Q-100")
+                .questionText("Updated question text")
+                .correctOption("C")
+                .build();
+
+        when(questionService.updateQuestion(eq(100L), any(UpdateQuestionRequest.class))).thenReturn(res);
+
+        mockMvc.perform(put("/api/admin/questions/100")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(req)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(1000))
+                .andExpect(jsonPath("$.data.id").value(100))
+                .andExpect(jsonPath("$.data.correctOption").value("C"));
+    }
+
+    @Test
+    @DisplayName("Should delete question successfully")
+    void testDeleteQuestion_Success() throws Exception {
+        mockMvc.perform(delete("/api/admin/questions/100"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(1000));
+
+        verify(questionService).deleteQuestion(100L);
+    }
+}
