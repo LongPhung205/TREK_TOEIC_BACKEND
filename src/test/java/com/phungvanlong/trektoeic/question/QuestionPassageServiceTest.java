@@ -7,7 +7,7 @@ import com.phungvanlong.trektoeic.question.entity.QuestionPassage;
 import com.phungvanlong.trektoeic.question.enums.PassageType;
 import com.phungvanlong.trektoeic.question.mapper.QuestionMapper;
 import com.phungvanlong.trektoeic.question.repository.QuestionPassageRepository;
-import com.phungvanlong.trektoeic.question.service.QuestionPassageService;
+import com.phungvanlong.trektoeic.question.service.impl.QuestionPassageServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -38,7 +38,7 @@ class QuestionPassageServiceTest {
     private QuestionMapper questionMapper = new QuestionMapper();
 
     @InjectMocks
-    private QuestionPassageService passageService;
+    private QuestionPassageServiceImpl passageService;
 
     private QuestionPassage passage;
 

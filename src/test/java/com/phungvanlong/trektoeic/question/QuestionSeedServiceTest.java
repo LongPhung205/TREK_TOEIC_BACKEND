@@ -13,7 +13,7 @@ import com.phungvanlong.trektoeic.question.repository.QuestionPassageRepository;
 import com.phungvanlong.trektoeic.question.repository.QuestionRepository;
 import com.phungvanlong.trektoeic.question.repository.TestQuestionRepository;
 import com.phungvanlong.trektoeic.question.repository.ToeicTestRepository;
-import com.phungvanlong.trektoeic.question.service.QuestionSeedService;
+import com.phungvanlong.trektoeic.question.service.impl.QuestionSeedServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -55,7 +55,7 @@ class QuestionSeedServiceTest {
     private ObjectMapper objectMapper = new ObjectMapper();
 
     @InjectMocks
-    private QuestionSeedService seedService;
+    private QuestionSeedServiceImpl seedService;
 
     @BeforeEach
     void setUp() {

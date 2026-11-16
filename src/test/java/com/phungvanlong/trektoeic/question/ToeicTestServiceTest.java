@@ -15,7 +15,7 @@ import com.phungvanlong.trektoeic.question.mapper.QuestionMapper;
 import com.phungvanlong.trektoeic.question.repository.QuestionRepository;
 import com.phungvanlong.trektoeic.question.repository.TestQuestionRepository;
 import com.phungvanlong.trektoeic.question.repository.ToeicTestRepository;
-import com.phungvanlong.trektoeic.question.service.ToeicTestService;
+import com.phungvanlong.trektoeic.question.service.impl.ToeicTestServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -57,7 +57,7 @@ class ToeicTestServiceTest {
     private QuestionMapper questionMapper = new QuestionMapper();
 
     @InjectMocks
-    private ToeicTestService testService;
+    private ToeicTestServiceImpl testService;
 
     private ToeicTest testEntity;
     private Question sampleQuestion;
