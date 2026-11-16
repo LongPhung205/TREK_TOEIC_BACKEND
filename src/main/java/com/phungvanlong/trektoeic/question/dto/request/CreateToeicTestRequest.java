@@ -36,6 +36,8 @@ public class CreateToeicTestRequest {
 
     private String series;
 
+    private Long seriesId;
+
     private Short testNumber;
 
     private String audioFullUrl;

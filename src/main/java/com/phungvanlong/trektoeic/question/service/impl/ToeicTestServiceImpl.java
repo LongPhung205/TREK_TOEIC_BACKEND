@@ -110,7 +110,15 @@ public class ToeicTestServiceImpl implements ToeicTestService {
         short totalQ = req.getTotalQuestions() != null ? req.getTotalQuestions() : (short) 200;
         short duration = req.getDurationMinutes() != null ? req.getDurationMinutes() : (short) 120;
 
-        TestSeries series = resolveOrCreateSeries(req.getSeries());
+        TestSeries series = null;
+        if (req.getSeriesId() != null) {
+            series = testSeriesRepository.findById(req.getSeriesId()).orElse(null);
+        }
+        if (series == null && req.getSeries() != null && !req.getSeries().isBlank()) {
+            series = resolveOrCreateSeries(req.getSeries());
+        }
+
+        String seriesName = series != null ? series.getSeriesName() : (req.getSeries() != null ? req.getSeries().trim() : null);
         String img = req.getImageUrl();
         if ((img == null || img.isBlank()) && series != null) {
             img = series.getImageUrl();
@@ -126,7 +134,7 @@ public class ToeicTestServiceImpl implements ToeicTestService {
                 .durationMinutes(duration)
                 .targetScore(req.getTargetScore())
                 .status(TestStatus.DRAFT)
-                .series(req.getSeries())
+                .series(seriesName)
                 .testSeries(series)
                 .imageUrl(img)
                 .testNumber(req.getTestNumber())
