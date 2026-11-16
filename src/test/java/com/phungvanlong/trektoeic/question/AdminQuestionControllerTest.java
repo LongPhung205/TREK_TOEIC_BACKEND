@@ -4,16 +4,25 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.phungvanlong.trektoeic.common.exception.GlobalExceptionHandler;
 import com.phungvanlong.trektoeic.common.storage.FileStorageService;
 import com.phungvanlong.trektoeic.question.controller.AdminQuestionController;
+import com.phungvanlong.trektoeic.question.dto.request.AddTestQuestionsRequest;
 import com.phungvanlong.trektoeic.question.dto.request.CreateGroupedQuestionRequest;
 import com.phungvanlong.trektoeic.question.dto.request.CreatePassageRequest;
 import com.phungvanlong.trektoeic.question.dto.request.CreateQuestionRequest;
+import com.phungvanlong.trektoeic.question.dto.request.CreateRandomTestRequest;
+import com.phungvanlong.trektoeic.question.dto.request.QuestionOrderItem;
+import com.phungvanlong.trektoeic.question.dto.request.ReorderTestQuestionsRequest;
 import com.phungvanlong.trektoeic.question.dto.request.UpdatePassageRequest;
 import com.phungvanlong.trektoeic.question.dto.request.UpdateQuestionRequest;
+import com.phungvanlong.trektoeic.question.dto.response.QuestionImportBatchResponse;
 import com.phungvanlong.trektoeic.question.dto.response.QuestionPassageDetailResponse;
 import com.phungvanlong.trektoeic.question.dto.response.QuestionPassageResponse;
 import com.phungvanlong.trektoeic.question.dto.response.QuestionResponse;
+import com.phungvanlong.trektoeic.question.dto.response.ToeicTestDetailResponse;
+import com.phungvanlong.trektoeic.question.dto.response.ToeicTestResponse;
 import com.phungvanlong.trektoeic.question.enums.DifficultyLevel;
 import com.phungvanlong.trektoeic.question.enums.PassageType;
+import com.phungvanlong.trektoeic.question.enums.TestType;
+import com.phungvanlong.trektoeic.question.service.QuestionImportService;
 import com.phungvanlong.trektoeic.question.service.QuestionPassageService;
 import com.phungvanlong.trektoeic.question.service.QuestionSeedService;
 import com.phungvanlong.trektoeic.question.service.QuestionService;
@@ -65,6 +74,9 @@ class AdminQuestionControllerTest {
     private QuestionSeedService seedService;
 
     @Mock
+    private QuestionImportService importService;
+
+    @Mock
     private FileStorageService fileStorageService;
 
     @InjectMocks
@@ -114,6 +126,35 @@ class AdminQuestionControllerTest {
                 .andExpect(jsonPath("$.data.fileUrl").value("http://localhost:9000/trek-toeic/questions/audio/audio.mp3"))
                 .andExpect(jsonPath("$.data.mediaType").value("audio"))
                 .andExpect(jsonPath("$.data.originalName").value("audio.mp3"));
+    }
+
+    @Test
+    @DisplayName("Should import questions from JSON file")
+    void testImportQuestionsFromJson_Success() throws Exception {
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "questions.json", "application/json", "[{}]".getBytes());
+
+        QuestionImportBatchResponse batchRes = QuestionImportBatchResponse.builder()
+                .id(1L)
+                .batchCode("BATCH-001")
+                .fileName("questions.json")
+                .sourceType("JSON")
+                .totalRows(200)
+                .successfulRows(200)
+                .failedRows(0)
+                .build();
+
+        when(importService.importQuestionsFromJson(any(), eq("ETS"), eq((short) 1), any(), eq(true), eq(true), any()))
+                .thenReturn(batchRes);
+
+        mockMvc.perform(multipart("/api/admin/questions/import/json")
+                        .file(file)
+                        .param("series", "ETS")
+                        .param("testNumber", "1"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.code").value(1000))
+                .andExpect(jsonPath("$.data.id").value(1))
+                .andExpect(jsonPath("$.data.batchCode").value("BATCH-001"));
     }
 
     @Test
@@ -199,6 +240,91 @@ class AdminQuestionControllerTest {
                 .andExpect(jsonPath("$.code").value(1000))
                 .andExpect(jsonPath("$.data.id").value(5))
                 .andExpect(jsonPath("$.data.passageCode").value("PAS-05"));
+    }
+
+    @Test
+    @DisplayName("Should create and generate random test")
+    void testCreateAndGenerateRandomTest_Success() throws Exception {
+        CreateRandomTestRequest req = CreateRandomTestRequest.builder()
+                .title("Random Mini Test")
+                .testType(TestType.MINI_TEST)
+                .build();
+
+        ToeicTestDetailResponse detail = ToeicTestDetailResponse.builder()
+                .test(ToeicTestResponse.builder().id(20L).title("Random Mini Test").totalQuestions((short) 50).build())
+                .questions(Collections.emptyList())
+                .build();
+
+        when(testService.createAndGenerateRandomTest(any(CreateRandomTestRequest.class), any()))
+                .thenReturn(detail);
+
+        mockMvc.perform(post("/api/admin/questions/tests/generate-random")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(req)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.code").value(1000))
+                .andExpect(jsonPath("$.data.test.id").value(20))
+                .andExpect(jsonPath("$.data.test.title").value("Random Mini Test"));
+    }
+
+    @Test
+    @DisplayName("Should add questions to test manually")
+    void testAddQuestionsToTest_Success() throws Exception {
+        AddTestQuestionsRequest req = AddTestQuestionsRequest.builder()
+                .questionIds(List.of(101L, 102L))
+                .build();
+
+        ToeicTestDetailResponse detail = ToeicTestDetailResponse.builder()
+                .test(ToeicTestResponse.builder().id(1L).totalQuestions((short) 2).build())
+                .questions(Collections.emptyList())
+                .build();
+
+        when(testService.addQuestionsToTest(eq(1L), any(AddTestQuestionsRequest.class))).thenReturn(detail);
+
+        mockMvc.perform(post("/api/admin/questions/tests/1/questions")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(req)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(1000))
+                .andExpect(jsonPath("$.data.test.id").value(1));
+    }
+
+    @Test
+    @DisplayName("Should remove question from test")
+    void testRemoveQuestionFromTest_Success() throws Exception {
+        ToeicTestDetailResponse detail = ToeicTestDetailResponse.builder()
+                .test(ToeicTestResponse.builder().id(1L).totalQuestions((short) 0).build())
+                .questions(Collections.emptyList())
+                .build();
+
+        when(testService.removeQuestionFromTest(1L, 101L)).thenReturn(detail);
+
+        mockMvc.perform(delete("/api/admin/questions/tests/1/questions/101"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(1000))
+                .andExpect(jsonPath("$.data.test.id").value(1));
+    }
+
+    @Test
+    @DisplayName("Should reorder test questions")
+    void testReorderTestQuestions_Success() throws Exception {
+        ReorderTestQuestionsRequest req = ReorderTestQuestionsRequest.builder()
+                .orders(List.of(QuestionOrderItem.builder().questionId(101L).displayOrder((short) 1).build()))
+                .build();
+
+        ToeicTestDetailResponse detail = ToeicTestDetailResponse.builder()
+                .test(ToeicTestResponse.builder().id(1L).build())
+                .questions(Collections.emptyList())
+                .build();
+
+        when(testService.reorderTestQuestions(eq(1L), any(ReorderTestQuestionsRequest.class))).thenReturn(detail);
+
+        mockMvc.perform(put("/api/admin/questions/tests/1/questions/reorder")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(req)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(1000))
+                .andExpect(jsonPath("$.data.test.id").value(1));
     }
 
     @Test

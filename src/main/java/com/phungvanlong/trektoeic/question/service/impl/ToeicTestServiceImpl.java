@@ -4,16 +4,24 @@ import com.phungvanlong.trektoeic.account.entity.Account;
 import com.phungvanlong.trektoeic.account.repository.AccountRepository;
 import com.phungvanlong.trektoeic.common.exception.AppException;
 import com.phungvanlong.trektoeic.common.exception.ErrorCode;
+import com.phungvanlong.trektoeic.question.dto.request.AddTestQuestionsRequest;
+import com.phungvanlong.trektoeic.question.dto.request.CreateRandomTestRequest;
 import com.phungvanlong.trektoeic.question.dto.request.CreateToeicTestRequest;
+import com.phungvanlong.trektoeic.question.dto.request.QuestionOrderItem;
+import com.phungvanlong.trektoeic.question.dto.request.RandomTestGenerateRequest;
+import com.phungvanlong.trektoeic.question.dto.request.ReorderTestQuestionsRequest;
 import com.phungvanlong.trektoeic.question.dto.request.ToeicTestFilterRequest;
 import com.phungvanlong.trektoeic.question.dto.response.ToeicTestDetailResponse;
 import com.phungvanlong.trektoeic.question.dto.response.ToeicTestResponse;
 import com.phungvanlong.trektoeic.question.entity.Question;
+import com.phungvanlong.trektoeic.question.entity.QuestionPassage;
 import com.phungvanlong.trektoeic.question.entity.TestQuestion;
 import com.phungvanlong.trektoeic.question.entity.ToeicTest;
+import com.phungvanlong.trektoeic.question.enums.DifficultyLevel;
 import com.phungvanlong.trektoeic.question.enums.TestStatus;
 import com.phungvanlong.trektoeic.question.enums.TestType;
 import com.phungvanlong.trektoeic.question.mapper.QuestionMapper;
+import com.phungvanlong.trektoeic.question.repository.QuestionPassageRepository;
 import com.phungvanlong.trektoeic.question.repository.QuestionRepository;
 import com.phungvanlong.trektoeic.question.repository.TestQuestionRepository;
 import com.phungvanlong.trektoeic.question.repository.ToeicTestRepository;
@@ -28,7 +36,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -38,6 +50,7 @@ public class ToeicTestServiceImpl implements ToeicTestService {
     private final ToeicTestRepository testRepository;
     private final TestQuestionRepository testQuestionRepository;
     private final QuestionRepository questionRepository;
+    private final QuestionPassageRepository passageRepository;
     private final AccountRepository accountRepository;
     private final QuestionMapper questionMapper;
 
@@ -140,6 +153,10 @@ public class ToeicTestServiceImpl implements ToeicTestService {
         ToeicTest test = testRepository.findById(testId)
                 .orElseThrow(() -> new AppException(ErrorCode.TEST_NOT_FOUND));
 
+        if (test.getStatus() != TestStatus.DRAFT && test.getStatus() != TestStatus.REJECTED) {
+            throw new AppException(ErrorCode.TEST_NOT_MODIFIABLE);
+        }
+
         short order = 1;
         for (Long qId : questionIds) {
             Question question = questionRepository.findById(qId).orElse(null);
@@ -155,5 +172,285 @@ public class ToeicTestServiceImpl implements ToeicTestService {
                     .build();
             testQuestionRepository.save(tq);
         }
+    }
+
+    @Override
+    @Transactional
+    public ToeicTestDetailResponse generateRandomTest(Long testId, RandomTestGenerateRequest request) {
+        ToeicTest test = testRepository.findById(testId)
+                .orElseThrow(() -> new AppException(ErrorCode.TEST_NOT_FOUND));
+
+        if (test.getStatus() != TestStatus.DRAFT && test.getStatus() != TestStatus.REJECTED) {
+            throw new AppException(ErrorCode.TEST_NOT_MODIFIABLE);
+        }
+
+        TestType targetType = (request != null && request.getTestType() != null) ? request.getTestType() : test.getTestType();
+        Short targetPart = (request != null && request.getTargetPart() != null) ? request.getTargetPart() : test.getTargetPart();
+        Map<Integer, Integer> customDist = (request != null) ? request.getPartDistribution() : null;
+        String seriesFilter = (request != null) ? request.getSeries() : test.getSeries();
+        Map<DifficultyLevel, Integer> diffMix = (request != null) ? request.getDifficultyMix() : null;
+
+        Map<Integer, Integer> distribution = resolveDistribution(targetType, customDist, targetPart);
+
+        testQuestionRepository.deleteByTestId(testId);
+
+        List<Question> selectedQuestions = sampleQuestionsForTest(distribution, seriesFilter, diffMix);
+        if (selectedQuestions.isEmpty()) {
+            throw new AppException(ErrorCode.NOT_ENOUGH_QUESTIONS);
+        }
+
+        short displayOrder = 1;
+        List<TestQuestion> testQuestions = new ArrayList<>();
+        for (Question q : selectedQuestions) {
+            String section = (q.getPartNumber() <= 4) ? "LISTENING" : "READING";
+            TestQuestion tq = TestQuestion.builder()
+                    .test(test)
+                    .question(q)
+                    .displayOrder(displayOrder++)
+                    .section(section)
+                    .build();
+            testQuestions.add(tq);
+        }
+        testQuestionRepository.saveAll(testQuestions);
+
+        test.setTestType(targetType);
+        test.setTargetPart(targetPart);
+        test.setTotalQuestions((short) testQuestions.size());
+        testRepository.save(test);
+
+        log.info("Generated random questions for test id={} total={}", testId, testQuestions.size());
+        return questionMapper.toTestDetailResponse(test, testQuestions);
+    }
+
+    @Override
+    @Transactional
+    public ToeicTestDetailResponse createAndGenerateRandomTest(CreateRandomTestRequest request, Long accountId) {
+        Account creator = null;
+        if (accountId != null) {
+            creator = accountRepository.findById(accountId).orElse(null);
+        }
+
+        String testCode = "TEST-RND-" + System.currentTimeMillis();
+        short duration = request.getDurationMinutes() != null ? request.getDurationMinutes() : (short) 120;
+
+        ToeicTest test = ToeicTest.builder()
+                .testCode(testCode)
+                .title(request.getTitle())
+                .titleVi(request.getTitleVi() != null ? request.getTitleVi() : request.getTitle())
+                .testType(request.getTestType())
+                .targetPart(request.getTargetPart())
+                .durationMinutes(duration)
+                .targetScore(request.getTargetScore())
+                .status(TestStatus.DRAFT)
+                .series(request.getSeries())
+                .testNumber(request.getTestNumber())
+                .createdBy(creator)
+                .build();
+
+        test = testRepository.save(test);
+
+        RandomTestGenerateRequest genReq = RandomTestGenerateRequest.builder()
+                .testType(request.getTestType())
+                .targetPart(request.getTargetPart())
+                .series(request.getSeries())
+                .partDistribution(request.getPartDistribution())
+                .difficultyMix(request.getDifficultyMix())
+                .build();
+
+        return generateRandomTest(test.getId(), genReq);
+    }
+
+    @Override
+    @Transactional
+    public ToeicTestDetailResponse addQuestionsToTest(Long testId, AddTestQuestionsRequest request) {
+        ToeicTest test = testRepository.findById(testId)
+                .orElseThrow(() -> new AppException(ErrorCode.TEST_NOT_FOUND));
+
+        if (test.getStatus() != TestStatus.DRAFT && test.getStatus() != TestStatus.REJECTED) {
+            throw new AppException(ErrorCode.TEST_NOT_MODIFIABLE);
+        }
+
+        short currentMaxOrder = testQuestionRepository.findFirstByTestIdOrderByDisplayOrderDesc(testId)
+                .map(TestQuestion::getDisplayOrder)
+                .orElse((short) 0);
+
+        List<TestQuestion> newItems = new ArrayList<>();
+        for (Long qId : request.getQuestionIds()) {
+            if (testQuestionRepository.existsByTestIdAndQuestionId(testId, qId)) {
+                continue;
+            }
+            Question q = questionRepository.findByIdAndIsDeletedFalse(qId)
+                    .orElseThrow(() -> new AppException(ErrorCode.QUESTION_NOT_FOUND));
+
+            currentMaxOrder++;
+            String section = q.getPartNumber() <= 4 ? "LISTENING" : "READING";
+            TestQuestion tq = TestQuestion.builder()
+                    .test(test)
+                    .question(q)
+                    .displayOrder(currentMaxOrder)
+                    .section(section)
+                    .build();
+            newItems.add(tq);
+        }
+
+        if (!newItems.isEmpty()) {
+            testQuestionRepository.saveAll(newItems);
+        }
+
+        long total = testQuestionRepository.countByTestId(testId);
+        test.setTotalQuestions((short) total);
+        testRepository.save(test);
+
+        List<TestQuestion> allItems = testQuestionRepository.findByTestIdOrderByDisplayOrderAsc(testId);
+        return questionMapper.toTestDetailResponse(test, allItems);
+    }
+
+    @Override
+    @Transactional
+    public ToeicTestDetailResponse removeQuestionFromTest(Long testId, Long questionId) {
+        ToeicTest test = testRepository.findById(testId)
+                .orElseThrow(() -> new AppException(ErrorCode.TEST_NOT_FOUND));
+
+        if (test.getStatus() != TestStatus.DRAFT && test.getStatus() != TestStatus.REJECTED) {
+            throw new AppException(ErrorCode.TEST_NOT_MODIFIABLE);
+        }
+
+        testQuestionRepository.deleteByTestIdAndQuestionId(testId, questionId);
+
+        List<TestQuestion> remaining = testQuestionRepository.findByTestIdOrderByDisplayOrderAsc(testId);
+        short order = 1;
+        for (TestQuestion tq : remaining) {
+            tq.setDisplayOrder(order++);
+        }
+        testQuestionRepository.saveAll(remaining);
+
+        test.setTotalQuestions((short) remaining.size());
+        testRepository.save(test);
+
+        return questionMapper.toTestDetailResponse(test, remaining);
+    }
+
+    @Override
+    @Transactional
+    public ToeicTestDetailResponse reorderTestQuestions(Long testId, ReorderTestQuestionsRequest request) {
+        ToeicTest test = testRepository.findById(testId)
+                .orElseThrow(() -> new AppException(ErrorCode.TEST_NOT_FOUND));
+
+        if (test.getStatus() != TestStatus.DRAFT && test.getStatus() != TestStatus.REJECTED) {
+            throw new AppException(ErrorCode.TEST_NOT_MODIFIABLE);
+        }
+
+        for (QuestionOrderItem item : request.getOrders()) {
+            TestQuestion tq = testQuestionRepository.findByTestIdAndQuestionId(testId, item.getQuestionId())
+                    .orElse(null);
+            if (tq != null) {
+                tq.setDisplayOrder(item.getDisplayOrder());
+                testQuestionRepository.save(tq);
+            }
+        }
+
+        List<TestQuestion> updatedList = testQuestionRepository.findByTestIdOrderByDisplayOrderAsc(testId);
+        return questionMapper.toTestDetailResponse(test, updatedList);
+    }
+
+    private List<Question> sampleQuestionsForTest(
+            Map<Integer, Integer> distribution,
+            String seriesFilter,
+            Map<DifficultyLevel, Integer> difficultyMix
+    ) {
+        List<Question> result = new ArrayList<>();
+
+        for (int part = 1; part <= 7; part++) {
+            int targetCount = distribution.getOrDefault(part, 0);
+            if (targetCount <= 0) continue;
+
+            if (part == 1 || part == 2 || part == 5) {
+                List<Question> candidates = questionRepository.findByPartNumberAndIsDeletedFalse((short) part);
+                if (seriesFilter != null && !seriesFilter.isBlank()) {
+                    String sFilter = seriesFilter.toUpperCase().replaceAll("\\s+", "");
+                    List<Question> filtered = candidates.stream()
+                            .filter(q -> q.getQuestionCode() != null && q.getQuestionCode().toUpperCase().contains(sFilter))
+                            .collect(Collectors.toList());
+                    if (!filtered.isEmpty()) {
+                        candidates = filtered;
+                    }
+                }
+
+                Collections.shuffle(candidates);
+                int take = Math.min(targetCount, candidates.size());
+                result.addAll(candidates.subList(0, take));
+            } else {
+                List<QuestionPassage> candidatePassages = passageRepository.findByPartNumberAndIsDeletedFalse((short) part);
+                if (seriesFilter != null && !seriesFilter.isBlank()) {
+                    String sFilter = seriesFilter.toUpperCase().replaceAll("\\s+", "");
+                    List<QuestionPassage> filtered = candidatePassages.stream()
+                            .filter(p -> p.getPassageCode() != null && p.getPassageCode().toUpperCase().contains(sFilter))
+                            .collect(Collectors.toList());
+                    if (!filtered.isEmpty()) {
+                        candidatePassages = filtered;
+                    }
+                }
+
+                Collections.shuffle(candidatePassages);
+                int collectedInPart = 0;
+                for (QuestionPassage p : candidatePassages) {
+                    List<Question> passageQuestions = questionRepository
+                            .findByPassageIdAndIsDeletedFalseOrderByQuestionNumberInPartAsc(p.getId());
+                    if (passageQuestions.isEmpty()) continue;
+
+                    result.addAll(passageQuestions);
+                    collectedInPart += passageQuestions.size();
+                    if (collectedInPart >= targetCount) {
+                        break;
+                    }
+                }
+            }
+        }
+
+        return result;
+    }
+
+    private Map<Integer, Integer> resolveDistribution(TestType testType, Map<Integer, Integer> customDist, Short targetPart) {
+        if (customDist != null && !customDist.isEmpty()) {
+            return customDist;
+        }
+
+        Map<Integer, Integer> dist = new HashMap<>();
+        if (testType == TestType.FULL_TEST) {
+            dist.put(1, 6);
+            dist.put(2, 25);
+            dist.put(3, 39);
+            dist.put(4, 30);
+            dist.put(5, 30);
+            dist.put(6, 16);
+            dist.put(7, 54);
+        } else if (testType == TestType.MINI_TEST) {
+            dist.put(1, 3);
+            dist.put(2, 7);
+            dist.put(3, 12);
+            dist.put(4, 9);
+            dist.put(5, 10);
+            dist.put(6, 4);
+            dist.put(7, 15);
+        } else if (testType == TestType.SKILL_PRACTICE && targetPart != null) {
+            short p = targetPart;
+            if (p == 1) dist.put(1, 6);
+            else if (p == 2) dist.put(2, 25);
+            else if (p == 3) dist.put(3, 39);
+            else if (p == 4) dist.put(4, 30);
+            else if (p == 5) dist.put(5, 30);
+            else if (p == 6) dist.put(6, 16);
+            else if (p == 7) dist.put(7, 54);
+            else dist.put((int) p, 20);
+        } else {
+            dist.put(1, 3);
+            dist.put(2, 10);
+            dist.put(3, 15);
+            dist.put(4, 12);
+            dist.put(5, 15);
+            dist.put(6, 8);
+            dist.put(7, 20);
+        }
+        return dist;
     }
 }

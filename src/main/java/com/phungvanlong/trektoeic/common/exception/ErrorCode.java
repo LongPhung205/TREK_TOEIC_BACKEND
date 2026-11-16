@@ -97,7 +97,11 @@ public enum ErrorCode {
     MEDIA_TYPE_NOT_SUPPORTED(1111, "Loại tệp phương tiện không được hỗ trợ. Chỉ chấp nhận 'image' hoặc 'audio'", HttpStatus.BAD_REQUEST),
     AUDIO_FILE_TOO_LARGE(1112, "Dung lượng tệp âm thanh vượt quá giới hạn tối đa cho phép (30MB)", HttpStatus.BAD_REQUEST),
     AUDIO_FILE_INVALID_FORMAT(1113, "Định dạng tệp âm thanh không được hỗ trợ. Chỉ chấp nhận các định dạng: MP3, WAV, M4A, AAC, OGG", HttpStatus.BAD_REQUEST),
-    PASSAGE_CODE_EXISTED(1114, "Mã bài đọc hoặc đoạn hội thoại đã tồn tại trên hệ thống", HttpStatus.BAD_REQUEST);
+    PASSAGE_CODE_EXISTED(1114, "Mã bài đọc hoặc đoạn hội thoại đã tồn tại trên hệ thống", HttpStatus.BAD_REQUEST),
+    TEST_NOT_MODIFIABLE(1115, "Đề thi không ở trạng thái Bản nháp (DRAFT) hoặc Bị từ chối (REJECTED), không thể chỉnh sửa câu hỏi", HttpStatus.BAD_REQUEST),
+    IMPORT_FILE_EMPTY(1116, "Tệp dữ liệu import không được để trống", HttpStatus.BAD_REQUEST),
+    IMPORT_JSON_INVALID_FORMAT(1117, "Định dạng tệp JSON import không đúng cấu trúc danh sách Part TOEIC", HttpStatus.BAD_REQUEST),
+    NOT_ENOUGH_QUESTIONS(1118, "Ngân hàng câu hỏi không đủ số lượng câu hỏi phù hợp để tạo đề thi ngẫu nhiên", HttpStatus.BAD_REQUEST);
 
     private final int code;
     private final String message;

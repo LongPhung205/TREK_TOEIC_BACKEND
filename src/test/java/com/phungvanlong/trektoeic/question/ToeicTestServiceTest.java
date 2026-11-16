@@ -1,17 +1,27 @@
 package com.phungvanlong.trektoeic.question;
 
 import com.phungvanlong.trektoeic.account.repository.AccountRepository;
+import com.phungvanlong.trektoeic.common.exception.AppException;
+import com.phungvanlong.trektoeic.common.exception.ErrorCode;
+import com.phungvanlong.trektoeic.question.dto.request.AddTestQuestionsRequest;
+import com.phungvanlong.trektoeic.question.dto.request.CreateRandomTestRequest;
 import com.phungvanlong.trektoeic.question.dto.request.CreateToeicTestRequest;
+import com.phungvanlong.trektoeic.question.dto.request.QuestionOrderItem;
+import com.phungvanlong.trektoeic.question.dto.request.RandomTestGenerateRequest;
+import com.phungvanlong.trektoeic.question.dto.request.ReorderTestQuestionsRequest;
 import com.phungvanlong.trektoeic.question.dto.request.ToeicTestFilterRequest;
 import com.phungvanlong.trektoeic.question.dto.response.ToeicTestDetailResponse;
 import com.phungvanlong.trektoeic.question.dto.response.ToeicTestResponse;
 import com.phungvanlong.trektoeic.question.entity.Question;
+import com.phungvanlong.trektoeic.question.entity.QuestionPassage;
 import com.phungvanlong.trektoeic.question.entity.TestQuestion;
 import com.phungvanlong.trektoeic.question.entity.ToeicTest;
 import com.phungvanlong.trektoeic.question.enums.DifficultyLevel;
+import com.phungvanlong.trektoeic.question.enums.PassageType;
 import com.phungvanlong.trektoeic.question.enums.TestStatus;
 import com.phungvanlong.trektoeic.question.enums.TestType;
 import com.phungvanlong.trektoeic.question.mapper.QuestionMapper;
+import com.phungvanlong.trektoeic.question.repository.QuestionPassageRepository;
 import com.phungvanlong.trektoeic.question.repository.QuestionRepository;
 import com.phungvanlong.trektoeic.question.repository.TestQuestionRepository;
 import com.phungvanlong.trektoeic.question.repository.ToeicTestRepository;
@@ -31,10 +41,13 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -49,6 +62,9 @@ class ToeicTestServiceTest {
 
     @Mock
     private QuestionRepository questionRepository;
+
+    @Mock
+    private QuestionPassageRepository passageRepository;
 
     @Mock
     private AccountRepository accountRepository;
@@ -89,7 +105,7 @@ class ToeicTestServiceTest {
                 .optionD("D")
                 .correctOption("A")
                 .difficulty(DifficultyLevel.EASY)
-                .explanation("Exp")
+                .explanation("Explanation text for testing")
                 .build();
 
         testQuestionItem = TestQuestion.builder()
@@ -102,7 +118,7 @@ class ToeicTestServiceTest {
     }
 
     @Test
-    @DisplayName("Should create ToeicTest successfully")
+    @DisplayName("Should create TOEIC test frame successfully")
     void testCreateTest_Success() {
         CreateToeicTestRequest req = CreateToeicTestRequest.builder()
                 .testCode("ETS2018-T1")
@@ -110,8 +126,6 @@ class ToeicTestServiceTest {
                 .testType(TestType.FULL_TEST)
                 .totalQuestions((short) 200)
                 .durationMinutes((short) 120)
-                .series("ETS 2018")
-                .testNumber((short) 1)
                 .build();
 
         when(testRepository.save(any(ToeicTest.class))).thenReturn(testEntity);
@@ -126,18 +140,106 @@ class ToeicTestServiceTest {
     }
 
     @Test
-    @DisplayName("Should get test detail with assigned questions")
+    @DisplayName("Should retrieve test detail with questions")
     void testGetTestDetail_Success() {
         when(testRepository.findById(1L)).thenReturn(Optional.of(testEntity));
         when(testQuestionRepository.findByTestIdOrderByDisplayOrderAsc(1L)).thenReturn(List.of(testQuestionItem));
 
-        ToeicTestDetailResponse detail = testService.getTestDetail(1L);
+        ToeicTestDetailResponse response = testService.getTestDetail(1L);
 
-        assertThat(detail).isNotNull();
-        assertThat(detail.getTest().getTestCode()).isEqualTo("ETS2018-T1");
-        assertThat(detail.getQuestions()).hasSize(1);
-        assertThat(detail.getQuestions().get(0).getDisplayOrder()).isEqualTo((short) 1);
-        assertThat(detail.getQuestions().get(0).getSection()).isEqualTo("LISTENING");
+        assertThat(response).isNotNull();
+        assertThat(response.getTest().getId()).isEqualTo(1L);
+        assertThat(response.getQuestions()).hasSize(1);
+        assertThat(response.getQuestions().get(0).getDisplayOrder()).isEqualTo((short) 1);
+        assertThat(response.getQuestions().get(0).getQuestion().getId()).isEqualTo(101L);
+    }
+
+    @Test
+    @DisplayName("Should generate random test questions while preserving passage clusters")
+    void testGenerateRandomTest_PreservesPassages() {
+        when(testRepository.findById(1L)).thenReturn(Optional.of(testEntity));
+
+        Question qPart1 = Question.builder().id(1L).partNumber((short) 1).questionCode("P1-Q1").build();
+        when(questionRepository.findByPartNumberAndIsDeletedFalse((short) 1)).thenReturn(List.of(qPart1));
+
+        QuestionPassage p3 = QuestionPassage.builder().id(30L).partNumber((short) 3).passageCode("PAS-P3").build();
+        Question q3a = Question.builder().id(31L).partNumber((short) 3).passage(p3).questionNumberInPart((short) 1).build();
+        Question q3b = Question.builder().id(32L).partNumber((short) 3).passage(p3).questionNumberInPart((short) 2).build();
+        Question q3c = Question.builder().id(33L).partNumber((short) 3).passage(p3).questionNumberInPart((short) 3).build();
+
+        when(passageRepository.findByPartNumberAndIsDeletedFalse((short) 3)).thenReturn(List.of(p3));
+        when(questionRepository.findByPassageIdAndIsDeletedFalseOrderByQuestionNumberInPartAsc(30L))
+                .thenReturn(List.of(q3a, q3b, q3c));
+
+        RandomTestGenerateRequest req = RandomTestGenerateRequest.builder()
+                .partDistribution(Map.of(1, 1, 3, 3))
+                .build();
+
+        ToeicTestDetailResponse response = testService.generateRandomTest(1L, req);
+
+        assertThat(response).isNotNull();
+        verify(testQuestionRepository).deleteByTestId(1L);
+        verify(testQuestionRepository).saveAll(any());
+        assertThat(testEntity.getTotalQuestions()).isEqualTo((short) 4);
+    }
+
+    @Test
+    @DisplayName("Should throw exception when attempting to generate random questions on non-draft test")
+    void testGenerateRandomTest_NotModifiable() {
+        testEntity.setStatus(TestStatus.PUBLISHED);
+        when(testRepository.findById(1L)).thenReturn(Optional.of(testEntity));
+
+        assertThatThrownBy(() -> testService.generateRandomTest(1L, null))
+                .isInstanceOf(AppException.class)
+                .hasMessageContaining(ErrorCode.TEST_NOT_MODIFIABLE.getMessage());
+    }
+
+    @Test
+    @DisplayName("Should add questions to test and update display order")
+    void testAddQuestionsToTest_Success() {
+        when(testRepository.findById(1L)).thenReturn(Optional.of(testEntity));
+        when(testQuestionRepository.findFirstByTestIdOrderByDisplayOrderDesc(1L)).thenReturn(Optional.of(testQuestionItem));
+        when(testQuestionRepository.existsByTestIdAndQuestionId(1L, 102L)).thenReturn(false);
+
+        Question q2 = Question.builder().id(102L).partNumber((short) 5).build();
+        when(questionRepository.findByIdAndIsDeletedFalse(102L)).thenReturn(Optional.of(q2));
+        when(testQuestionRepository.countByTestId(1L)).thenReturn(2L);
+
+        AddTestQuestionsRequest req = AddTestQuestionsRequest.builder()
+                .questionIds(List.of(102L))
+                .build();
+
+        ToeicTestDetailResponse res = testService.addQuestionsToTest(1L, req);
+
+        assertThat(res).isNotNull();
+        verify(testQuestionRepository).saveAll(any());
+    }
+
+    @Test
+    @DisplayName("Should remove question from test and re-sequence display orders")
+    void testRemoveQuestionFromTest_Success() {
+        when(testRepository.findById(1L)).thenReturn(Optional.of(testEntity));
+
+        testService.removeQuestionFromTest(1L, 101L);
+
+        verify(testQuestionRepository).deleteByTestIdAndQuestionId(1L, 101L);
+    }
+
+    @Test
+    @DisplayName("Should reorder test questions")
+    void testReorderTestQuestions_Success() {
+        when(testRepository.findById(1L)).thenReturn(Optional.of(testEntity));
+        when(testQuestionRepository.findByTestIdAndQuestionId(1L, 101L)).thenReturn(Optional.of(testQuestionItem));
+
+        ReorderTestQuestionsRequest req = ReorderTestQuestionsRequest.builder()
+                .orders(List.of(QuestionOrderItem.builder().questionId(101L).displayOrder((short) 5).build()))
+                .build();
+
+        ToeicTestDetailResponse res = testService.reorderTestQuestions(1L, req);
+
+        assertThat(res).isNotNull();
+        assertThat(testQuestionItem.getDisplayOrder()).isEqualTo((short) 5);
+        verify(testQuestionRepository).save(testQuestionItem);
     }
 
     @Test
@@ -148,8 +250,8 @@ class ToeicTestServiceTest {
                 .thenReturn(new PageImpl<>(List.of(testEntity), pageable, 1));
 
         ToeicTestFilterRequest filter = ToeicTestFilterRequest.builder()
-                .series("ETS 2018")
                 .status(TestStatus.DRAFT)
+                .series("ETS 2018")
                 .build();
 
         Page<ToeicTestResponse> page = testService.filterTests(filter, pageable);

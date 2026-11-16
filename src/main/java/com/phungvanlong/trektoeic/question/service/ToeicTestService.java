@@ -1,6 +1,10 @@
 package com.phungvanlong.trektoeic.question.service;
 
+import com.phungvanlong.trektoeic.question.dto.request.AddTestQuestionsRequest;
+import com.phungvanlong.trektoeic.question.dto.request.CreateRandomTestRequest;
 import com.phungvanlong.trektoeic.question.dto.request.CreateToeicTestRequest;
+import com.phungvanlong.trektoeic.question.dto.request.RandomTestGenerateRequest;
+import com.phungvanlong.trektoeic.question.dto.request.ReorderTestQuestionsRequest;
 import com.phungvanlong.trektoeic.question.dto.request.ToeicTestFilterRequest;
 import com.phungvanlong.trektoeic.question.dto.response.ToeicTestDetailResponse;
 import com.phungvanlong.trektoeic.question.dto.response.ToeicTestResponse;
@@ -22,4 +26,14 @@ public interface ToeicTestService {
     void deleteTest(Long id);
 
     void assignQuestionsToTest(Long testId, List<Long> questionIds);
+
+    ToeicTestDetailResponse generateRandomTest(Long testId, RandomTestGenerateRequest request);
+
+    ToeicTestDetailResponse createAndGenerateRandomTest(CreateRandomTestRequest request, Long accountId);
+
+    ToeicTestDetailResponse addQuestionsToTest(Long testId, AddTestQuestionsRequest request);
+
+    ToeicTestDetailResponse removeQuestionFromTest(Long testId, Long questionId);
+
+    ToeicTestDetailResponse reorderTestQuestions(Long testId, ReorderTestQuestionsRequest request);
 }
