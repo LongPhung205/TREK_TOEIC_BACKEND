@@ -201,7 +201,30 @@ public class QuestionImportServiceImpl implements QuestionImportService {
                             String optD = (partNumber == 2) ? null : choiceMap.getOrDefault("D", "");
 
                             String questionCode = seriesCode + "-T" + actualTestNumber + "-Q" + qIndex;
-                            String qImageUrl = (partNumber == 1 && !images.isEmpty()) ? images.get(0) : null;
+
+                            String qImageUrl = null;
+                            if (!images.isEmpty()) {
+                                if (partNumber == 1) {
+                                    qImageUrl = images.get(0);
+                                } else if (partNumber == 3 || partNumber == 4) {
+                                    boolean hasGraphicInGroup = false;
+                                    for (JsonNode subQ : subQuestionsNode) {
+                                        if (subQ.path("title").asText("").toLowerCase().contains("graphic")) {
+                                            hasGraphicInGroup = true;
+                                            break;
+                                        }
+                                    }
+                                    if (hasGraphicInGroup) {
+                                        if (qTitle.toLowerCase().contains("graphic")) {
+                                            qImageUrl = images.get(0);
+                                        }
+                                    } else if (qOrderInGroup == subQuestionsNode.size()) {
+                                        qImageUrl = images.get(0);
+                                    }
+                                } else if (partNumber == 6 || partNumber == 7) {
+                                    qImageUrl = images.get(0);
+                                }
+                            }
                             String qAudioUrl = (audioUrl != null && !audioUrl.isBlank()) ? audioUrl : null;
 
                             Question question = questionRepository.findByQuestionCode(questionCode).orElse(null);
