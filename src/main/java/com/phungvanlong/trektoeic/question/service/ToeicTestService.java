@@ -4,6 +4,7 @@ import com.phungvanlong.trektoeic.question.dto.request.AddTestQuestionsRequest;
 import com.phungvanlong.trektoeic.question.dto.request.CreateRandomTestRequest;
 import com.phungvanlong.trektoeic.question.dto.request.CreateToeicTestRequest;
 import com.phungvanlong.trektoeic.question.dto.request.RandomTestGenerateRequest;
+import com.phungvanlong.trektoeic.question.dto.request.RejectTestRequest;
 import com.phungvanlong.trektoeic.question.dto.request.ReorderTestQuestionsRequest;
 import com.phungvanlong.trektoeic.question.dto.request.ToeicTestFilterRequest;
 import com.phungvanlong.trektoeic.question.dto.response.ToeicTestDetailResponse;
@@ -36,4 +37,18 @@ public interface ToeicTestService {
     ToeicTestDetailResponse removeQuestionFromTest(Long testId, Long questionId);
 
     ToeicTestDetailResponse reorderTestQuestions(Long testId, ReorderTestQuestionsRequest request);
+
+    ToeicTestResponse submitReview(Long testId);
+
+    ToeicTestResponse approveTest(Long testId, Long approverId);
+
+    ToeicTestResponse rejectTest(Long testId, RejectTestRequest request, Long rejectorId);
+
+    ToeicTestResponse publishTest(Long testId);
+
+    ToeicTestResponse archiveTest(Long testId);
+
+    ToeicTestResponse unarchiveTest(Long testId);
+
+    ToeicTestDetailResponse getExamPaperPreview(Long testId);
 }

@@ -1,5 +1,6 @@
 package com.phungvanlong.trektoeic.question;
 
+import com.phungvanlong.trektoeic.account.entity.Account;
 import com.phungvanlong.trektoeic.account.repository.AccountRepository;
 import com.phungvanlong.trektoeic.common.exception.AppException;
 import com.phungvanlong.trektoeic.common.exception.ErrorCode;
@@ -8,6 +9,7 @@ import com.phungvanlong.trektoeic.question.dto.request.CreateRandomTestRequest;
 import com.phungvanlong.trektoeic.question.dto.request.CreateToeicTestRequest;
 import com.phungvanlong.trektoeic.question.dto.request.QuestionOrderItem;
 import com.phungvanlong.trektoeic.question.dto.request.RandomTestGenerateRequest;
+import com.phungvanlong.trektoeic.question.dto.request.RejectTestRequest;
 import com.phungvanlong.trektoeic.question.dto.request.ReorderTestQuestionsRequest;
 import com.phungvanlong.trektoeic.question.dto.request.ToeicTestFilterRequest;
 import com.phungvanlong.trektoeic.question.dto.response.ToeicTestDetailResponse;
@@ -40,6 +42,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -269,5 +272,256 @@ class ToeicTestServiceTest {
 
         assertThat(testEntity.isDeleted()).isTrue();
         verify(testRepository).save(testEntity);
+    }
+
+    @Test
+    @DisplayName("Should submit test for review successfully when all questions valid")
+    void testSubmitReview_Success() {
+        testEntity.setTestType(TestType.MINI_TEST);
+        testEntity.setStatus(TestStatus.DRAFT);
+        when(testRepository.findById(1L)).thenReturn(Optional.of(testEntity));
+        when(testRepository.save(any(ToeicTest.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        // Create 20 valid questions for MINI_TEST
+        List<TestQuestion> items = new ArrayList<>();
+        for (int i = 1; i <= 20; i++) {
+            Question q = Question.builder()
+                    .id((long) i)
+                    .questionCode("MINI-Q" + i)
+                    .partNumber((short) 5)
+                    .questionText("Question text " + i)
+                    .optionA("A").optionB("B").optionC("C").optionD("D")
+                    .correctOption("A")
+                    .explanation("Lời giải thích chi tiết câu hỏi trên 20 ký tự.")
+                    .build();
+            TestQuestion tq = TestQuestion.builder()
+                    .id((long) i)
+                    .test(testEntity)
+                    .question(q)
+                    .displayOrder((short) i)
+                    .build();
+            items.add(tq);
+        }
+        when(testQuestionRepository.findByTestIdOrderByDisplayOrderAsc(1L)).thenReturn(items);
+
+        ToeicTestResponse res = testService.submitReview(1L);
+
+        assertThat(res).isNotNull();
+        assertThat(testEntity.getStatus()).isEqualTo(TestStatus.PENDING_REVIEW);
+        assertThat(testEntity.getRejectionReason()).isNull();
+        verify(testRepository).save(testEntity);
+    }
+
+    @Test
+    @DisplayName("Should throw exception when submit test with invalid status")
+    void testSubmitReview_InvalidStatus_ThrowsException() {
+        testEntity.setStatus(TestStatus.PUBLISHED);
+        when(testRepository.findById(1L)).thenReturn(Optional.of(testEntity));
+
+        assertThatThrownBy(() -> testService.submitReview(1L))
+                .isInstanceOf(AppException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.TEST_INVALID_STATUS_TRANSITION);
+    }
+
+    @Test
+    @DisplayName("Should throw exception when Full Test question count is not 200")
+    void testSubmitReview_FullTest_QuestionCountMismatch_ThrowsException() {
+        testEntity.setTestType(TestType.FULL_TEST);
+        testEntity.setStatus(TestStatus.DRAFT);
+        when(testRepository.findById(1L)).thenReturn(Optional.of(testEntity));
+
+        List<TestQuestion> items = List.of(testQuestionItem); // Only 1 question instead of 200
+        when(testQuestionRepository.findByTestIdOrderByDisplayOrderAsc(1L)).thenReturn(items);
+
+        assertThatThrownBy(() -> testService.submitReview(1L))
+                .isInstanceOf(AppException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.TEST_QUESTION_COUNT_INVALID);
+    }
+
+    @Test
+    @DisplayName("Should throw exception when question in test is missing explanation")
+    void testSubmitReview_MissingExplanation_ThrowsException() {
+        testEntity.setTestType(TestType.MINI_TEST);
+        testEntity.setStatus(TestStatus.DRAFT);
+        when(testRepository.findById(1L)).thenReturn(Optional.of(testEntity));
+
+        List<TestQuestion> items = new ArrayList<>();
+        for (int i = 1; i <= 20; i++) {
+            Question q = Question.builder()
+                    .id((long) i)
+                    .questionCode("MINI-Q" + i)
+                    .partNumber((short) 5)
+                    .questionText("Question text " + i)
+                    .explanation(i == 1 ? "Short" : "Lời giải thích chi tiết câu hỏi trên 20 ký tự.")
+                    .build();
+            TestQuestion tq = TestQuestion.builder()
+                    .id((long) i)
+                    .test(testEntity)
+                    .question(q)
+                    .displayOrder((short) i)
+                    .build();
+            items.add(tq);
+        }
+        when(testQuestionRepository.findByTestIdOrderByDisplayOrderAsc(1L)).thenReturn(items);
+
+        assertThatThrownBy(() -> testService.submitReview(1L))
+                .isInstanceOf(AppException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.TEST_INCOMPLETE_QUESTIONS);
+    }
+
+    @Test
+    @DisplayName("Should throw exception when listening question in test is missing audio")
+    void testSubmitReview_MissingAudio_ThrowsException() {
+        testEntity.setTestType(TestType.MINI_TEST);
+        testEntity.setStatus(TestStatus.DRAFT);
+        when(testRepository.findById(1L)).thenReturn(Optional.of(testEntity));
+
+        List<TestQuestion> items = new ArrayList<>();
+        for (int i = 1; i <= 20; i++) {
+            Question q = Question.builder()
+                    .id((long) i)
+                    .questionCode("MINI-Q" + i)
+                    .partNumber((short) 1)
+                    .imageUrl("http://localhost/image.png")
+                    .audioUrl(null) // missing audio
+                    .questionText("Question text " + i)
+                    .explanation("Lời giải thích chi tiết câu hỏi trên 20 ký tự.")
+                    .build();
+            TestQuestion tq = TestQuestion.builder()
+                    .id((long) i)
+                    .test(testEntity)
+                    .question(q)
+                    .displayOrder((short) i)
+                    .build();
+            items.add(tq);
+        }
+        when(testQuestionRepository.findByTestIdOrderByDisplayOrderAsc(1L)).thenReturn(items);
+
+        assertThatThrownBy(() -> testService.submitReview(1L))
+                .isInstanceOf(AppException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.TEST_MISSING_AUDIO);
+    }
+
+    @Test
+    @DisplayName("Should approve test successfully when status is PENDING_REVIEW")
+    void testApproveTest_Success() {
+        testEntity.setStatus(TestStatus.PENDING_REVIEW);
+        Account admin = Account.builder().id(99L).email("admin@trektoeic.vn").build();
+
+        when(testRepository.findById(1L)).thenReturn(Optional.of(testEntity));
+        when(accountRepository.findById(99L)).thenReturn(Optional.of(admin));
+        when(testRepository.save(any(ToeicTest.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        ToeicTestResponse res = testService.approveTest(1L, 99L);
+
+        assertThat(res).isNotNull();
+        assertThat(testEntity.getStatus()).isEqualTo(TestStatus.APPROVED);
+        assertThat(testEntity.getApprovedBy()).isEqualTo(admin);
+        assertThat(testEntity.getApprovedAt()).isNotNull();
+        assertThat(testEntity.getRejectionReason()).isNull();
+        verify(testRepository).save(testEntity);
+    }
+
+    @Test
+    @DisplayName("Should throw exception when approve test with status other than PENDING_REVIEW")
+    void testApproveTest_InvalidStatus_ThrowsException() {
+        testEntity.setStatus(TestStatus.DRAFT);
+        when(testRepository.findById(1L)).thenReturn(Optional.of(testEntity));
+
+        assertThatThrownBy(() -> testService.approveTest(1L, 99L))
+                .isInstanceOf(AppException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.TEST_INVALID_STATUS_TRANSITION);
+    }
+
+    @Test
+    @DisplayName("Should reject test with reason successfully when status is PENDING_REVIEW")
+    void testRejectTest_Success() {
+        testEntity.setStatus(TestStatus.PENDING_REVIEW);
+        when(testRepository.findById(1L)).thenReturn(Optional.of(testEntity));
+        when(testRepository.save(any(ToeicTest.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        RejectTestRequest req = RejectTestRequest.builder()
+                .rejectionReason("Cần chỉnh sửa lại audio Part 1")
+                .build();
+
+        ToeicTestResponse res = testService.rejectTest(1L, req, 99L);
+
+        assertThat(res).isNotNull();
+        assertThat(testEntity.getStatus()).isEqualTo(TestStatus.REJECTED);
+        assertThat(testEntity.getRejectionReason()).isEqualTo("Cần chỉnh sửa lại audio Part 1");
+        verify(testRepository).save(testEntity);
+    }
+
+    @Test
+    @DisplayName("Should throw exception when rejecting test without reason")
+    void testRejectTest_MissingReason_ThrowsException() {
+        testEntity.setStatus(TestStatus.PENDING_REVIEW);
+        when(testRepository.findById(1L)).thenReturn(Optional.of(testEntity));
+
+        RejectTestRequest req = RejectTestRequest.builder()
+                .rejectionReason("   ")
+                .build();
+
+        assertThatThrownBy(() -> testService.rejectTest(1L, req, 99L))
+                .isInstanceOf(AppException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.TEST_REJECTION_REASON_REQUIRED);
+    }
+
+    @Test
+    @DisplayName("Should publish test successfully")
+    void testPublishTest_Success() {
+        testEntity.setStatus(TestStatus.APPROVED);
+        when(testRepository.findById(1L)).thenReturn(Optional.of(testEntity));
+        when(testRepository.save(any(ToeicTest.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        ToeicTestResponse res = testService.publishTest(1L);
+
+        assertThat(res).isNotNull();
+        assertThat(testEntity.getStatus()).isEqualTo(TestStatus.PUBLISHED);
+        verify(testRepository).save(testEntity);
+    }
+
+    @Test
+    @DisplayName("Should archive published test successfully")
+    void testArchiveTest_Success() {
+        testEntity.setStatus(TestStatus.PUBLISHED);
+        when(testRepository.findById(1L)).thenReturn(Optional.of(testEntity));
+        when(testRepository.save(any(ToeicTest.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        ToeicTestResponse res = testService.archiveTest(1L);
+
+        assertThat(res).isNotNull();
+        assertThat(testEntity.getStatus()).isEqualTo(TestStatus.ARCHIVED);
+        verify(testRepository).save(testEntity);
+    }
+
+    @Test
+    @DisplayName("Should unarchive archived test successfully")
+    void testUnarchiveTest_Success() {
+        testEntity.setStatus(TestStatus.ARCHIVED);
+        when(testRepository.findById(1L)).thenReturn(Optional.of(testEntity));
+        when(testRepository.save(any(ToeicTest.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        ToeicTestResponse res = testService.unarchiveTest(1L);
+
+        assertThat(res).isNotNull();
+        assertThat(testEntity.getStatus()).isEqualTo(TestStatus.PUBLISHED);
+        verify(testRepository).save(testEntity);
+    }
+
+    @Test
+    @DisplayName("Should mask answers, explanations, and transcripts in preview paper")
+    void testGetExamPaperPreview_MasksAnswersAndExplanations() {
+        when(testRepository.findById(1L)).thenReturn(Optional.of(testEntity));
+        when(testQuestionRepository.findByTestIdOrderByDisplayOrderAsc(1L)).thenReturn(List.of(testQuestionItem));
+
+        ToeicTestDetailResponse res = testService.getExamPaperPreview(1L);
+
+        assertThat(res).isNotNull();
+        assertThat(res.getQuestions()).hasSize(1);
+        assertThat(res.getQuestions().get(0).getQuestion().getCorrectOption()).isNull();
+        assertThat(res.getQuestions().get(0).getQuestion().getExplanation()).isNull();
+        assertThat(res.getQuestions().get(0).getQuestion().getTranscript()).isNull();
+        assertThat(res.getQuestions().get(0).getQuestion().getQuestionText()).isEqualTo("Sample Question");
     }
 }

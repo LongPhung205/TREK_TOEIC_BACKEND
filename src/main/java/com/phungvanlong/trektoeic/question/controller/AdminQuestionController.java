@@ -12,6 +12,7 @@ import com.phungvanlong.trektoeic.question.dto.request.CreateToeicTestRequest;
 import com.phungvanlong.trektoeic.question.dto.request.PassageFilterRequest;
 import com.phungvanlong.trektoeic.question.dto.request.QuestionFilterRequest;
 import com.phungvanlong.trektoeic.question.dto.request.RandomTestGenerateRequest;
+import com.phungvanlong.trektoeic.question.dto.request.RejectTestRequest;
 import com.phungvanlong.trektoeic.question.dto.request.ReorderTestQuestionsRequest;
 import com.phungvanlong.trektoeic.question.dto.request.ToeicTestFilterRequest;
 import com.phungvanlong.trektoeic.question.dto.request.UpdatePassageRequest;
@@ -327,7 +328,64 @@ public class AdminQuestionController {
     }
 
     // ==========================================
-    // 6. Seeding & Analytics APIs
+    // 6. Test Approval & Publishing Workflow
+    // ==========================================
+
+    @PostMapping("/tests/{id}/submit-review")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    @Operation(summary = "Gửi đề thi lên phê duyệt (DRAFT/REJECTED -> PENDING_REVIEW)")
+    public ResponseEntity<ApiResponse<ToeicTestResponse>> submitReview(@PathVariable Long id) {
+        return ResponseEntity.ok(ApiResponse.success(testService.submitReview(id)));
+    }
+
+    @PostMapping("/tests/{id}/approve")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Phê duyệt đề thi (PENDING_REVIEW -> APPROVED)")
+    public ResponseEntity<ApiResponse<ToeicTestResponse>> approveTest(@PathVariable Long id) {
+        Long currentUserId = SecurityUtils.getCurrentUserId();
+        return ResponseEntity.ok(ApiResponse.success(testService.approveTest(id, currentUserId)));
+    }
+
+    @PostMapping("/tests/{id}/reject")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Từ chối đề thi kèm lý do (PENDING_REVIEW -> REJECTED)")
+    public ResponseEntity<ApiResponse<ToeicTestResponse>> rejectTest(
+            @PathVariable Long id,
+            @Valid @RequestBody RejectTestRequest request) {
+        Long currentUserId = SecurityUtils.getCurrentUserId();
+        return ResponseEntity.ok(ApiResponse.success(testService.rejectTest(id, request, currentUserId)));
+    }
+
+    @PostMapping("/tests/{id}/publish")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Xuất bản đề thi (APPROVED/DRAFT -> PUBLISHED)")
+    public ResponseEntity<ApiResponse<ToeicTestResponse>> publishTest(@PathVariable Long id) {
+        return ResponseEntity.ok(ApiResponse.success(testService.publishTest(id)));
+    }
+
+    @PostMapping("/tests/{id}/archive")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Lưu trữ đề thi (PUBLISHED/APPROVED -> ARCHIVED)")
+    public ResponseEntity<ApiResponse<ToeicTestResponse>> archiveTest(@PathVariable Long id) {
+        return ResponseEntity.ok(ApiResponse.success(testService.archiveTest(id)));
+    }
+
+    @PostMapping("/tests/{id}/unarchive")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Khôi phục đề thi từ lưu trữ (ARCHIVED -> PUBLISHED)")
+    public ResponseEntity<ApiResponse<ToeicTestResponse>> unarchiveTest(@PathVariable Long id) {
+        return ResponseEntity.ok(ApiResponse.success(testService.unarchiveTest(id)));
+    }
+
+    @GetMapping("/tests/{id}/preview-paper")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    @Operation(summary = "Xem trước đề thi theo định dạng học sinh (đã ẩn đáp án và giải thích)")
+    public ResponseEntity<ApiResponse<ToeicTestDetailResponse>> getExamPaperPreview(@PathVariable Long id) {
+        return ResponseEntity.ok(ApiResponse.success(testService.getExamPaperPreview(id)));
+    }
+
+    // ==========================================
+    // 7. Seeding & Analytics APIs
     // ==========================================
 
     @PostMapping("/seed-test")

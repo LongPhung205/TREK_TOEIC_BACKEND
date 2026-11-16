@@ -9,6 +9,7 @@ import com.phungvanlong.trektoeic.question.dto.request.CreateRandomTestRequest;
 import com.phungvanlong.trektoeic.question.dto.request.CreateToeicTestRequest;
 import com.phungvanlong.trektoeic.question.dto.request.QuestionOrderItem;
 import com.phungvanlong.trektoeic.question.dto.request.RandomTestGenerateRequest;
+import com.phungvanlong.trektoeic.question.dto.request.RejectTestRequest;
 import com.phungvanlong.trektoeic.question.dto.request.ReorderTestQuestionsRequest;
 import com.phungvanlong.trektoeic.question.dto.request.ToeicTestFilterRequest;
 import com.phungvanlong.trektoeic.question.dto.response.ToeicTestDetailResponse;
@@ -35,11 +36,14 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -351,6 +355,218 @@ public class ToeicTestServiceImpl implements ToeicTestService {
 
         List<TestQuestion> updatedList = testQuestionRepository.findByTestIdOrderByDisplayOrderAsc(testId);
         return questionMapper.toTestDetailResponse(test, updatedList);
+    }
+
+    // ==========================================
+    // Phase 4: Approval Workflow & Publication
+    // ==========================================
+
+    @Override
+    @Transactional
+    public ToeicTestResponse submitReview(Long testId) {
+        ToeicTest test = testRepository.findById(testId)
+                .orElseThrow(() -> new AppException(ErrorCode.TEST_NOT_FOUND));
+
+        if (test.getStatus() != TestStatus.DRAFT && test.getStatus() != TestStatus.REJECTED) {
+            throw new AppException(ErrorCode.TEST_INVALID_STATUS_TRANSITION,
+                    "Chỉ có thể gửi phê duyệt đề thi đang ở trạng thái DRAFT hoặc REJECTED (hiện tại: " + test.getStatus() + ")");
+        }
+
+        List<TestQuestion> items = testQuestionRepository.findByTestIdOrderByDisplayOrderAsc(testId);
+        validateTestBeforeSubmit(test, items);
+
+        test.setStatus(TestStatus.PENDING_REVIEW);
+        test.setRejectionReason(null);
+        test = testRepository.save(test);
+
+        log.info("Test id={} code={} submitted for review", test.getId(), test.getTestCode());
+        return questionMapper.toTestResponse(test);
+    }
+
+    @Override
+    @Transactional
+    public ToeicTestResponse approveTest(Long testId, Long approverId) {
+        ToeicTest test = testRepository.findById(testId)
+                .orElseThrow(() -> new AppException(ErrorCode.TEST_NOT_FOUND));
+
+        if (test.getStatus() != TestStatus.PENDING_REVIEW) {
+            throw new AppException(ErrorCode.TEST_INVALID_STATUS_TRANSITION,
+                    "Chỉ có thể phê duyệt đề thi đang ở trạng thái PENDING_REVIEW (hiện tại: " + test.getStatus() + ")");
+        }
+
+        Account approver = null;
+        if (approverId != null) {
+            approver = accountRepository.findById(approverId).orElse(null);
+        }
+
+        test.setStatus(TestStatus.APPROVED);
+        test.setApprovedBy(approver);
+        test.setApprovedAt(LocalDateTime.now());
+        test.setRejectionReason(null);
+        test = testRepository.save(test);
+
+        log.info("Test id={} code={} approved by accountId={}", test.getId(), test.getTestCode(), approverId);
+        return questionMapper.toTestResponse(test);
+    }
+
+    @Override
+    @Transactional
+    public ToeicTestResponse rejectTest(Long testId, RejectTestRequest request, Long rejectorId) {
+        ToeicTest test = testRepository.findById(testId)
+                .orElseThrow(() -> new AppException(ErrorCode.TEST_NOT_FOUND));
+
+        if (test.getStatus() != TestStatus.PENDING_REVIEW) {
+            throw new AppException(ErrorCode.TEST_INVALID_STATUS_TRANSITION,
+                    "Chỉ có thể từ chối đề thi đang ở trạng thái PENDING_REVIEW (hiện tại: " + test.getStatus() + ")");
+        }
+
+        if (request == null || request.getRejectionReason() == null || request.getRejectionReason().isBlank()) {
+            throw new AppException(ErrorCode.TEST_REJECTION_REASON_REQUIRED);
+        }
+
+        test.setStatus(TestStatus.REJECTED);
+        test.setRejectionReason(request.getRejectionReason().trim());
+        test = testRepository.save(test);
+
+        log.info("Test id={} code={} rejected. Reason: {}", test.getId(), test.getTestCode(), test.getRejectionReason());
+        return questionMapper.toTestResponse(test);
+    }
+
+    @Override
+    @Transactional
+    public ToeicTestResponse publishTest(Long testId) {
+        ToeicTest test = testRepository.findById(testId)
+                .orElseThrow(() -> new AppException(ErrorCode.TEST_NOT_FOUND));
+
+        if (test.getStatus() != TestStatus.APPROVED && test.getStatus() != TestStatus.DRAFT) {
+            throw new AppException(ErrorCode.TEST_INVALID_STATUS_TRANSITION,
+                    "Chỉ có thể phát hành đề thi đã được phê duyệt (APPROVED) hoặc bản nháp hợp lệ (hiện tại: " + test.getStatus() + ")");
+        }
+
+        test.setStatus(TestStatus.PUBLISHED);
+        test = testRepository.save(test);
+
+        log.info("Test id={} code={} published", test.getId(), test.getTestCode());
+        return questionMapper.toTestResponse(test);
+    }
+
+    @Override
+    @Transactional
+    public ToeicTestResponse archiveTest(Long testId) {
+        ToeicTest test = testRepository.findById(testId)
+                .orElseThrow(() -> new AppException(ErrorCode.TEST_NOT_FOUND));
+
+        if (test.getStatus() != TestStatus.PUBLISHED && test.getStatus() != TestStatus.APPROVED) {
+            throw new AppException(ErrorCode.TEST_INVALID_STATUS_TRANSITION,
+                    "Chỉ có thể lưu trữ đề thi đang phát hành hoặc đã duyệt (hiện tại: " + test.getStatus() + ")");
+        }
+
+        test.setStatus(TestStatus.ARCHIVED);
+        test = testRepository.save(test);
+
+        log.info("Test id={} code={} archived", test.getId(), test.getTestCode());
+        return questionMapper.toTestResponse(test);
+    }
+
+    @Override
+    @Transactional
+    public ToeicTestResponse unarchiveTest(Long testId) {
+        ToeicTest test = testRepository.findById(testId)
+                .orElseThrow(() -> new AppException(ErrorCode.TEST_NOT_FOUND));
+
+        if (test.getStatus() != TestStatus.ARCHIVED) {
+            throw new AppException(ErrorCode.TEST_INVALID_STATUS_TRANSITION,
+                    "Chỉ có thể khôi phục lưu trữ đề thi đang ở trạng thái ARCHIVED (hiện tại: " + test.getStatus() + ")");
+        }
+
+        test.setStatus(TestStatus.PUBLISHED);
+        test = testRepository.save(test);
+
+        log.info("Test id={} code={} unarchived", test.getId(), test.getTestCode());
+        return questionMapper.toTestResponse(test);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ToeicTestDetailResponse getExamPaperPreview(Long testId) {
+        ToeicTest test = testRepository.findById(testId)
+                .orElseThrow(() -> new AppException(ErrorCode.TEST_NOT_FOUND));
+
+        List<TestQuestion> items = testQuestionRepository.findByTestIdOrderByDisplayOrderAsc(testId);
+        ToeicTestDetailResponse fullDetail = questionMapper.toTestDetailResponse(test, items);
+
+        // Security: Mask answers & explanations for student exam view
+        if (fullDetail != null && fullDetail.getQuestions() != null) {
+            for (var item : fullDetail.getQuestions()) {
+                if (item.getQuestion() != null) {
+                    item.getQuestion().setCorrectOption(null);
+                    item.getQuestion().setExplanation(null);
+                    item.getQuestion().setTranscript(null);
+                }
+            }
+        }
+
+        return fullDetail;
+    }
+
+    private void validateTestBeforeSubmit(ToeicTest test, List<TestQuestion> items) {
+        if (items.isEmpty()) {
+            throw new AppException(ErrorCode.TEST_QUESTION_COUNT_INVALID, "Đề thi chưa có bất kỳ câu hỏi nào");
+        }
+
+        if (test.getTestType() == TestType.FULL_TEST) {
+            if (items.size() != 200) {
+                throw new AppException(ErrorCode.TEST_QUESTION_COUNT_INVALID,
+                        "Đề thi Full Test bắt buộc phải có đủ đúng 200 câu hỏi (hiện có: " + items.size() + " câu)");
+            }
+        } else if (test.getTestType() == TestType.MINI_TEST) {
+            if (items.size() < 20) {
+                throw new AppException(ErrorCode.TEST_QUESTION_COUNT_INVALID,
+                        "Đề thi Mini Test phải có tối thiểu 20 câu hỏi (hiện có: " + items.size() + " câu)");
+            }
+        }
+
+        Set<String> seenCodes = new HashSet<>();
+        for (TestQuestion item : items) {
+            Question q = item.getQuestion();
+            if (q == null) {
+                throw new AppException(ErrorCode.TEST_INCOMPLETE_QUESTIONS, "Phát hiện câu hỏi không hợp lệ trong đề thi");
+            }
+
+            if (q.getQuestionCode() != null) {
+                if (!seenCodes.add(q.getQuestionCode())) {
+                    throw new AppException(ErrorCode.VALIDATION_FAILED, "Phát hiện câu hỏi trùng lặp trong đề: " + q.getQuestionCode());
+                }
+            }
+
+            if (q.getExplanation() == null || q.getExplanation().trim().length() < 20) {
+                throw new AppException(ErrorCode.TEST_INCOMPLETE_QUESTIONS,
+                        "Câu hỏi " + q.getQuestionCode() + " chưa có lời giải thích hoặc lời giải thích quá ngắn (tối thiểu 20 ký tự)");
+            }
+
+            if (q.getPartNumber() <= 4) {
+                boolean hasAudio = (q.getAudioUrl() != null && !q.getAudioUrl().isBlank())
+                        || (q.getPassage() != null && q.getPassage().getAudioUrl() != null && !q.getPassage().getAudioUrl().isBlank());
+                if (!hasAudio) {
+                    throw new AppException(ErrorCode.TEST_MISSING_AUDIO,
+                            "Câu hỏi phần Nghe " + q.getQuestionCode() + " (Part " + q.getPartNumber() + ") thiếu tệp âm thanh");
+                }
+            }
+
+            if (q.getPartNumber() == 1) {
+                if (q.getImageUrl() == null || q.getImageUrl().isBlank()) {
+                    throw new AppException(ErrorCode.QUESTION_IMAGE_REQUIRED,
+                            "Câu hỏi Part 1 " + q.getQuestionCode() + " thiếu hình ảnh");
+                }
+            }
+
+            if (q.getPartNumber() == 3 || q.getPartNumber() == 4 || q.getPartNumber() == 6 || q.getPartNumber() == 7) {
+                if (q.getPassage() == null) {
+                    throw new AppException(ErrorCode.QUESTION_PASSAGE_REQUIRED,
+                            "Câu hỏi Part " + q.getPartNumber() + " (" + q.getQuestionCode() + ") phải thuộc một đoạn văn hoặc bài nghe chùm");
+                }
+            }
+        }
     }
 
     private List<Question> sampleQuestionsForTest(
