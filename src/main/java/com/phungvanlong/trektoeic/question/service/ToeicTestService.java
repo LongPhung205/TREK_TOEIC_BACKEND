@@ -1,6 +1,8 @@
 package com.phungvanlong.trektoeic.question.service;
 
 import com.phungvanlong.trektoeic.question.dto.request.AddTestQuestionsRequest;
+import com.phungvanlong.trektoeic.question.dto.request.CreatePassageWithQuestionsRequest;
+import com.phungvanlong.trektoeic.question.dto.request.CreateQuestionRequest;
 import com.phungvanlong.trektoeic.question.dto.request.CreateRandomTestRequest;
 import com.phungvanlong.trektoeic.question.dto.request.CreateToeicTestRequest;
 import com.phungvanlong.trektoeic.question.dto.request.RandomTestGenerateRequest;
@@ -33,6 +35,10 @@ public interface ToeicTestService {
     ToeicTestDetailResponse createAndGenerateRandomTest(CreateRandomTestRequest request, Long accountId);
 
     ToeicTestDetailResponse addQuestionsToTest(Long testId, AddTestQuestionsRequest request);
+
+    ToeicTestDetailResponse addSingleQuestion(Long testId, CreateQuestionRequest request, Long accountId);
+
+    ToeicTestDetailResponse addGroupedQuestions(Long testId, CreatePassageWithQuestionsRequest request, Long accountId);
 
     ToeicTestDetailResponse removeQuestionFromTest(Long testId, Long questionId);
 

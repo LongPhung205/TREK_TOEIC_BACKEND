@@ -6,6 +6,7 @@ import com.phungvanlong.trektoeic.common.util.SecurityUtils;
 import com.phungvanlong.trektoeic.question.dto.request.AddTestQuestionsRequest;
 import com.phungvanlong.trektoeic.question.dto.request.CreateGroupedQuestionRequest;
 import com.phungvanlong.trektoeic.question.dto.request.CreatePassageRequest;
+import com.phungvanlong.trektoeic.question.dto.request.CreatePassageWithQuestionsRequest;
 import com.phungvanlong.trektoeic.question.dto.request.CreateQuestionRequest;
 import com.phungvanlong.trektoeic.question.dto.request.CreateRandomTestRequest;
 import com.phungvanlong.trektoeic.question.dto.request.CreateTestSeriesRequest;
@@ -41,6 +42,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -387,6 +389,50 @@ public class AdminQuestionController {
     @Operation(summary = "Xem trước đề thi theo định dạng học sinh (đã ẩn đáp án và giải thích)")
     public ResponseEntity<ApiResponse<ToeicTestDetailResponse>> getExamPaperPreview(@PathVariable Long id) {
         return ResponseEntity.ok(ApiResponse.success(testService.getExamPaperPreview(id)));
+    }
+
+    @PostMapping("/tests/{id}/questions/single")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    @Operation(summary = "Thêm một câu hỏi mới trực tiếp vào bài test")
+    public ResponseEntity<ApiResponse<ToeicTestDetailResponse>> addSingleQuestionToTest(
+            @PathVariable Long id,
+            @Valid @RequestBody CreateQuestionRequest request) {
+        Long currentUserId = SecurityUtils.getCurrentUserId();
+        ToeicTestDetailResponse res = testService.addSingleQuestion(id, request, currentUserId);
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(res));
+    }
+
+    @PostMapping("/tests/{id}/questions/grouped")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    @Operation(summary = "Thêm một chùm câu hỏi / bài đọc mới trực tiếp vào bài test")
+    public ResponseEntity<ApiResponse<ToeicTestDetailResponse>> addGroupedQuestionsToTest(
+            @PathVariable Long id,
+            @Valid @RequestBody CreatePassageWithQuestionsRequest request) {
+        Long currentUserId = SecurityUtils.getCurrentUserId();
+        ToeicTestDetailResponse res = testService.addGroupedQuestions(id, request, currentUserId);
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(res));
+    }
+
+    @PostMapping(value = "/tests/{id}/import-excel", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    @Operation(summary = "Import nhanh các câu hỏi từ tệp Excel (.xlsx, .xls) trực tiếp vào bài test")
+    public ResponseEntity<ApiResponse<QuestionImportBatchResponse>> importExcelToTest(
+            @PathVariable Long id,
+            @RequestParam("file") MultipartFile file) {
+        Long currentUserId = SecurityUtils.getCurrentUserId();
+        QuestionImportBatchResponse res = importService.importQuestionsFromExcelToTest(id, file, currentUserId);
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(res));
+    }
+
+    @GetMapping("/tests/excel-template")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    @Operation(summary = "Tải về tệp mẫu Excel (.xlsx) chuẩn hóa để soạn câu hỏi")
+    public ResponseEntity<byte[]> downloadExcelTemplate() {
+        byte[] bytes = importService.generateExcelTemplate();
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"toeic_questions_template.xlsx\"")
+                .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                .body(bytes);
     }
 
     // ==========================================

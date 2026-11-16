@@ -106,7 +106,9 @@ public enum ErrorCode {
     TEST_REJECTION_REASON_REQUIRED(1120, "Lý do từ chối đề thi không được để trống", HttpStatus.BAD_REQUEST),
     TEST_QUESTION_COUNT_INVALID(1121, "Số lượng câu hỏi trong đề thi không khớp với quy chuẩn loại đề", HttpStatus.BAD_REQUEST),
     TEST_MISSING_AUDIO(1122, "Các câu hỏi phần Nghe trong đề thi vẫn còn câu thiếu tệp âm thanh", HttpStatus.BAD_REQUEST),
-    TEST_INCOMPLETE_QUESTIONS(1123, "Đề thi vẫn còn câu hỏi chưa hoàn thiện dữ liệu hoặc thiếu lời giải thích", HttpStatus.BAD_REQUEST);
+    TEST_INCOMPLETE_QUESTIONS(1123, "Đề thi vẫn còn câu hỏi chưa hoàn thiện dữ liệu hoặc thiếu lời giải thích", HttpStatus.BAD_REQUEST),
+    IMPORT_FAILED(1124, "Quá trình import dữ liệu thất bại", HttpStatus.BAD_REQUEST),
+    EXPORT_FAILED(1125, "Quá trình xuất tệp dữ liệu thất bại", HttpStatus.INTERNAL_SERVER_ERROR);
 
     private final int code;
     private final String message;

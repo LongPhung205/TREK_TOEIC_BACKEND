@@ -7,6 +7,9 @@ import com.phungvanlong.trektoeic.question.repository.TestSeriesRepository;
 import com.phungvanlong.trektoeic.common.exception.AppException;
 import com.phungvanlong.trektoeic.common.exception.ErrorCode;
 import com.phungvanlong.trektoeic.question.dto.request.AddTestQuestionsRequest;
+import com.phungvanlong.trektoeic.question.dto.request.CreateGroupedQuestionRequest;
+import com.phungvanlong.trektoeic.question.dto.request.CreatePassageWithQuestionsRequest;
+import com.phungvanlong.trektoeic.question.dto.request.CreateQuestionRequest;
 import com.phungvanlong.trektoeic.question.dto.request.CreateRandomTestRequest;
 import com.phungvanlong.trektoeic.question.dto.request.CreateToeicTestRequest;
 import com.phungvanlong.trektoeic.question.dto.request.QuestionOrderItem;
@@ -21,6 +24,7 @@ import com.phungvanlong.trektoeic.question.entity.QuestionPassage;
 import com.phungvanlong.trektoeic.question.entity.TestQuestion;
 import com.phungvanlong.trektoeic.question.entity.ToeicTest;
 import com.phungvanlong.trektoeic.question.enums.DifficultyLevel;
+import com.phungvanlong.trektoeic.question.enums.PassageType;
 import com.phungvanlong.trektoeic.question.enums.TestStatus;
 import com.phungvanlong.trektoeic.question.enums.TestType;
 import com.phungvanlong.trektoeic.question.mapper.QuestionMapper;
@@ -355,6 +359,136 @@ public class ToeicTestServiceImpl implements ToeicTestService {
 
         List<TestQuestion> allItems = testQuestionRepository.findByTestIdOrderByDisplayOrderAsc(testId);
         return questionMapper.toTestDetailResponse(test, allItems);
+    }
+
+    @Override
+    @Transactional
+    public ToeicTestDetailResponse addSingleQuestion(Long testId, CreateQuestionRequest req, Long accountId) {
+        ToeicTest test = testRepository.findById(testId)
+                .orElseThrow(() -> new AppException(ErrorCode.TEST_NOT_FOUND));
+
+        if (test.getStatus() != TestStatus.DRAFT && test.getStatus() != TestStatus.REJECTED) {
+            throw new AppException(ErrorCode.TEST_NOT_MODIFIABLE);
+        }
+
+        Account creator = null;
+        if (accountId != null) {
+            creator = accountRepository.findById(accountId).orElse(null);
+        }
+
+        String questionCode = req.getQuestionCode();
+        if (questionCode == null || questionCode.trim().isEmpty()) {
+            questionCode = "Q-" + test.getTestCode() + "-P" + req.getPartNumber() + "-" + System.currentTimeMillis();
+        }
+
+        QuestionPassage passage = null;
+        if (req.getPassageId() != null) {
+            passage = passageRepository.findByIdAndIsDeletedFalse(req.getPassageId())
+                    .orElse(null);
+        }
+
+        Question q = Question.builder()
+                .questionCode(questionCode)
+                .passage(passage)
+                .partNumber(req.getPartNumber())
+                .questionNumberInPart(req.getQuestionNumberInPart())
+                .questionText(req.getQuestionText())
+                .audioUrl(req.getAudioUrl())
+                .imageUrl(req.getImageUrl())
+                .optionA(req.getOptionA())
+                .optionB(req.getOptionB())
+                .optionC(req.getOptionC())
+                .optionD(req.getOptionD())
+                .correctOption(req.getCorrectOption() != null ? req.getCorrectOption().toUpperCase() : "A")
+                .difficulty(req.getDifficulty() != null ? req.getDifficulty() : DifficultyLevel.MEDIUM)
+                .questionType(req.getQuestionType())
+                .topicTag(req.getTopicTag())
+                .targetScoreRange(req.getTargetScoreRange())
+                .explanation(req.getExplanation() != null ? req.getExplanation() : "Chưa có lời giải chi tiết")
+                .transcript(req.getTranscript())
+                .createdBy(creator)
+                .build();
+
+        q = questionRepository.save(q);
+        log.info("Created Question id={} code={} directly in testId={}", q.getId(), q.getQuestionCode(), testId);
+
+        return addQuestionsToTest(testId, AddTestQuestionsRequest.builder()
+                .questionIds(List.of(q.getId()))
+                .build());
+    }
+
+    @Override
+    @Transactional
+    public ToeicTestDetailResponse addGroupedQuestions(Long testId, CreatePassageWithQuestionsRequest req, Long accountId) {
+        ToeicTest test = testRepository.findById(testId)
+                .orElseThrow(() -> new AppException(ErrorCode.TEST_NOT_FOUND));
+
+        if (test.getStatus() != TestStatus.DRAFT && test.getStatus() != TestStatus.REJECTED) {
+            throw new AppException(ErrorCode.TEST_NOT_MODIFIABLE);
+        }
+
+        Account creator = null;
+        if (accountId != null) {
+            creator = accountRepository.findById(accountId).orElse(null);
+        }
+
+        String passageCode = req.getPassageCode();
+        if (passageCode == null || passageCode.trim().isEmpty()) {
+            passageCode = "PAS-" + test.getTestCode() + "-P" + req.getPartNumber() + "-" + System.currentTimeMillis();
+        }
+
+        QuestionPassage passage = QuestionPassage.builder()
+                .passageCode(passageCode)
+                .partNumber(req.getPartNumber())
+                .passageTitle(req.getPassageTitle() != null ? req.getPassageTitle() : "Đoạn văn Part " + req.getPartNumber())
+                .passageText(req.getPassageText())
+                .audioUrl(req.getAudioUrl())
+                .imageUrls(req.getImageUrls() != null ? req.getImageUrls() : List.of())
+                .passageType(req.getPassageType() != null ? req.getPassageType() : PassageType.ARTICLE)
+                .createdBy(creator)
+                .build();
+
+        passage = passageRepository.save(passage);
+        log.info("Created QuestionPassage id={} code={} for testId={}", passage.getId(), passage.getPassageCode(), testId);
+
+        List<Long> questionIds = new ArrayList<>();
+        int subIdx = 1;
+        for (CreateGroupedQuestionRequest qReq : req.getQuestions()) {
+            String qCode = qReq.getQuestionCode();
+            if (qCode == null || qCode.trim().isEmpty()) {
+                qCode = passage.getPassageCode() + "-Q" + subIdx;
+            }
+
+            Question q = Question.builder()
+                    .questionCode(qCode)
+                    .passage(passage)
+                    .partNumber(req.getPartNumber())
+                    .questionNumberInPart(qReq.getQuestionNumberInPart())
+                    .questionText(qReq.getQuestionText())
+                    .audioUrl(qReq.getAudioUrl() != null ? qReq.getAudioUrl() : req.getAudioUrl())
+                    .imageUrl(qReq.getImageUrl())
+                    .optionA(qReq.getOptionA())
+                    .optionB(qReq.getOptionB())
+                    .optionC(qReq.getOptionC())
+                    .optionD(qReq.getOptionD())
+                    .correctOption(qReq.getCorrectOption() != null ? qReq.getCorrectOption().toUpperCase() : "A")
+                    .difficulty(qReq.getDifficulty() != null ? qReq.getDifficulty() : DifficultyLevel.MEDIUM)
+                    .questionType(qReq.getQuestionType())
+                    .topicTag(qReq.getTopicTag())
+                    .targetScoreRange(qReq.getTargetScoreRange())
+                    .explanation(qReq.getExplanation() != null ? qReq.getExplanation() : "Chưa có lời giải chi tiết")
+                    .transcript(passage.getPassageText())
+                    .createdBy(creator)
+                    .build();
+
+            q = questionRepository.save(q);
+            questionIds.add(q.getId());
+            subIdx++;
+        }
+
+        return addQuestionsToTest(testId, AddTestQuestionsRequest.builder()
+                .questionIds(questionIds)
+                .build());
     }
 
     @Override

@@ -14,4 +14,12 @@ public interface QuestionImportService {
             Boolean createTest,
             Long accountId
     );
+
+    QuestionImportBatchResponse importQuestionsFromExcelToTest(
+            Long testId,
+            MultipartFile file,
+            Long accountId
+    );
+
+    byte[] generateExcelTemplate();
 }
