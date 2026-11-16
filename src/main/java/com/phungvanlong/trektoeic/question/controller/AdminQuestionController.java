@@ -57,7 +57,7 @@ import java.util.List;
 import java.util.Map;
 
 @RestController
-@RequestMapping("/api/admin/questions")
+@RequestMapping({"/admin/questions", "/api/v1/admin/questions", "/api/admin/questions"})
 @RequiredArgsConstructor
 @Tag(name = "Question & Test Management", description = "Các API Quản lý ngân hàng câu hỏi, bài đọc passage, đề thi TOEIC và import hàng loạt (FC_quanlyde)")
 public class AdminQuestionController {
