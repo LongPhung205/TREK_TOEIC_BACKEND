@@ -95,6 +95,12 @@ public class ToeicTestServiceImpl implements ToeicTestService {
         String testCode = req.getTestCode();
         if (testCode == null || testCode.trim().isEmpty()) {
             testCode = "TEST-" + System.currentTimeMillis();
+        } else {
+            testCode = testCode.trim().toUpperCase();
+        }
+
+        if (testRepository.existsByTestCodeAndIsDeletedFalse(testCode)) {
+            throw new AppException(ErrorCode.TEST_CODE_EXISTED);
         }
 
         short totalQ = req.getTotalQuestions() != null ? req.getTotalQuestions() : (short) 200;
@@ -181,8 +187,11 @@ public class ToeicTestServiceImpl implements ToeicTestService {
         ToeicTest test = testRepository.findById(id)
                 .orElseThrow(() -> new AppException(ErrorCode.TEST_NOT_FOUND));
         test.setDeleted(true);
+        if (test.getTestCode() != null && !test.getTestCode().contains("_DELETED_")) {
+            test.setTestCode(test.getTestCode() + "_DELETED_" + id);
+        }
         testRepository.save(test);
-        log.info("Soft deleted ToeicTest id={}", id);
+        log.info("Soft deleted ToeicTest id={} newCode={}", id, test.getTestCode());
     }
 
     @Override

@@ -16,7 +16,11 @@ public interface ToeicTestRepository extends JpaRepository<ToeicTest, Long>, Jpa
 
     Optional<ToeicTest> findByTestCode(String testCode);
 
+    Optional<ToeicTest> findByTestCodeAndIsDeletedFalse(String testCode);
+
     boolean existsByTestCode(String testCode);
+
+    boolean existsByTestCodeAndIsDeletedFalse(String testCode);
 
     Page<ToeicTest> findByIsDeletedFalse(Pageable pageable);
 
