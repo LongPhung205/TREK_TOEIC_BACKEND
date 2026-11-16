@@ -8,6 +8,7 @@ import com.phungvanlong.trektoeic.question.dto.request.CreateGroupedQuestionRequ
 import com.phungvanlong.trektoeic.question.dto.request.CreatePassageRequest;
 import com.phungvanlong.trektoeic.question.dto.request.CreateQuestionRequest;
 import com.phungvanlong.trektoeic.question.dto.request.CreateRandomTestRequest;
+import com.phungvanlong.trektoeic.question.dto.request.CreateTestSeriesRequest;
 import com.phungvanlong.trektoeic.question.dto.request.CreateToeicTestRequest;
 import com.phungvanlong.trektoeic.question.dto.request.PassageFilterRequest;
 import com.phungvanlong.trektoeic.question.dto.request.QuestionFilterRequest;
@@ -17,17 +18,20 @@ import com.phungvanlong.trektoeic.question.dto.request.ReorderTestQuestionsReque
 import com.phungvanlong.trektoeic.question.dto.request.ToeicTestFilterRequest;
 import com.phungvanlong.trektoeic.question.dto.request.UpdatePassageRequest;
 import com.phungvanlong.trektoeic.question.dto.request.UpdateQuestionRequest;
+import com.phungvanlong.trektoeic.question.dto.request.UpdateTestSeriesRequest;
 import com.phungvanlong.trektoeic.question.dto.response.MediaUploadResponse;
 import com.phungvanlong.trektoeic.question.dto.response.QuestionImportBatchResponse;
 import com.phungvanlong.trektoeic.question.dto.response.QuestionPassageDetailResponse;
 import com.phungvanlong.trektoeic.question.dto.response.QuestionPassageResponse;
 import com.phungvanlong.trektoeic.question.dto.response.QuestionResponse;
+import com.phungvanlong.trektoeic.question.dto.response.TestSeriesResponse;
 import com.phungvanlong.trektoeic.question.dto.response.ToeicTestDetailResponse;
 import com.phungvanlong.trektoeic.question.dto.response.ToeicTestResponse;
 import com.phungvanlong.trektoeic.question.service.QuestionImportService;
 import com.phungvanlong.trektoeic.question.service.QuestionPassageService;
 import com.phungvanlong.trektoeic.question.service.QuestionSeedService;
 import com.phungvanlong.trektoeic.question.service.QuestionService;
+import com.phungvanlong.trektoeic.question.service.TestSeriesService;
 import com.phungvanlong.trektoeic.question.service.ToeicTestService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -68,6 +72,7 @@ public class AdminQuestionController {
     private final QuestionSeedService seedService;
     private final QuestionImportService importService;
     private final FileStorageService fileStorageService;
+    private final TestSeriesService seriesService;
 
     // ==========================================
     // 1. Passage APIs
@@ -382,6 +387,62 @@ public class AdminQuestionController {
     @Operation(summary = "Xem trước đề thi theo định dạng học sinh (đã ẩn đáp án và giải thích)")
     public ResponseEntity<ApiResponse<ToeicTestDetailResponse>> getExamPaperPreview(@PathVariable Long id) {
         return ResponseEntity.ok(ApiResponse.success(testService.getExamPaperPreview(id)));
+    }
+
+    // ==========================================
+    // 6. Test Series (Bộ Đề Thi) APIs
+    // ==========================================
+
+    @GetMapping("/series")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    @Operation(summary = "Lấy danh sách tất cả bộ đề thi kèm thống kê số đề và ảnh bìa")
+    public ResponseEntity<ApiResponse<List<TestSeriesResponse>>> getAllSeries() {
+        return ResponseEntity.ok(ApiResponse.success(seriesService.getAllSeries()));
+    }
+
+    @GetMapping("/series/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    @Operation(summary = "Lấy thông tin chi tiết một bộ đề thi")
+    public ResponseEntity<ApiResponse<TestSeriesResponse>> getSeriesById(@PathVariable Long id) {
+        return ResponseEntity.ok(ApiResponse.success(seriesService.getSeriesById(id)));
+    }
+
+    @PostMapping("/series")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Tạo mới một bộ đề thi")
+    public ResponseEntity<ApiResponse<TestSeriesResponse>> createSeries(
+            @Valid @RequestBody CreateTestSeriesRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(seriesService.createSeries(request)));
+    }
+
+    @PutMapping("/series/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Cập nhật thông tin bộ đề thi (tên, mô tả, ảnh bìa)")
+    public ResponseEntity<ApiResponse<TestSeriesResponse>> updateSeries(
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateTestSeriesRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(seriesService.updateSeries(id, request)));
+    }
+
+    @PutMapping("/series/{id}/image")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Cập nhật ảnh bìa bộ đề thi và đồng bộ tự động xuống toàn bộ các đề thi trong bộ")
+    public ResponseEntity<ApiResponse<TestSeriesResponse>> updateSeriesImage(
+            @PathVariable Long id,
+            @RequestBody Map<String, String> body) {
+        String imageUrl = body.get("imageUrl");
+        if (imageUrl == null || imageUrl.isBlank()) {
+            imageUrl = "/images/series/custom-series.png";
+        }
+        return ResponseEntity.ok(ApiResponse.success(seriesService.updateSeriesImage(id, imageUrl)));
+    }
+
+    @DeleteMapping("/series/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Xóa mềm bộ đề thi")
+    public ResponseEntity<ApiResponse<Void>> deleteSeries(@PathVariable Long id) {
+        seriesService.deleteSeries(id);
+        return ResponseEntity.ok(ApiResponse.success(null));
     }
 
     // ==========================================

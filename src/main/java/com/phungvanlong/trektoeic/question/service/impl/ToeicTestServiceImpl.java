@@ -2,6 +2,8 @@ package com.phungvanlong.trektoeic.question.service.impl;
 
 import com.phungvanlong.trektoeic.account.entity.Account;
 import com.phungvanlong.trektoeic.account.repository.AccountRepository;
+import com.phungvanlong.trektoeic.question.entity.TestSeries;
+import com.phungvanlong.trektoeic.question.repository.TestSeriesRepository;
 import com.phungvanlong.trektoeic.common.exception.AppException;
 import com.phungvanlong.trektoeic.common.exception.ErrorCode;
 import com.phungvanlong.trektoeic.question.dto.request.AddTestQuestionsRequest;
@@ -56,7 +58,43 @@ public class ToeicTestServiceImpl implements ToeicTestService {
     private final QuestionRepository questionRepository;
     private final QuestionPassageRepository passageRepository;
     private final AccountRepository accountRepository;
+    private final TestSeriesRepository testSeriesRepository;
     private final QuestionMapper questionMapper;
+
+    private TestSeries resolveOrCreateSeries(String seriesName) {
+        if (seriesName == null || seriesName.trim().isEmpty()) {
+            return null;
+        }
+        String name = seriesName.trim();
+        return testSeriesRepository.findBySeriesNameIgnoreCaseAndIsDeletedFalse(name)
+                .orElseGet(() -> {
+                    String code = name.replaceAll("\\s+", "_").toUpperCase();
+                    String category = "OTHER";
+                    String lower = name.toLowerCase();
+                    if (lower.contains("ets")) category = "ETS";
+                    else if (lower.contains("hacker")) category = "HACKER";
+
+                    String img;
+                    if (lower.contains("2026")) img = "/images/series/ets-2026.png";
+                    else if (lower.contains("2024")) img = "/images/series/ets-2024.png";
+                    else if (lower.contains("2023")) img = "/images/series/ets-2023.png";
+                    else if (lower.contains("2022")) img = "/images/series/ets-2022.png";
+                    else if (lower.contains("2020")) img = "/images/series/ets-2020.png";
+                    else if (lower.contains("2019")) img = "/images/series/ets-2019.png";
+                    else if (lower.contains("2018")) img = "/images/series/ets-2018.png";
+                    else if (lower.contains("hacker") && lower.contains("2")) img = "/images/series/hacker-2.png";
+                    else if (lower.contains("hacker") && lower.contains("3")) img = "/images/series/hacker-3.png";
+                    else img = "/images/series/custom-series.png";
+
+                    TestSeries newSeries = TestSeries.builder()
+                            .seriesCode(code)
+                            .seriesName(name)
+                            .category(category)
+                            .imageUrl(img)
+                            .build();
+                    return testSeriesRepository.save(newSeries);
+                });
+    }
 
     @Override
     @Transactional
@@ -74,6 +112,12 @@ public class ToeicTestServiceImpl implements ToeicTestService {
         short totalQ = req.getTotalQuestions() != null ? req.getTotalQuestions() : (short) 200;
         short duration = req.getDurationMinutes() != null ? req.getDurationMinutes() : (short) 120;
 
+        TestSeries series = resolveOrCreateSeries(req.getSeries());
+        String img = req.getImageUrl();
+        if ((img == null || img.isBlank()) && series != null) {
+            img = series.getImageUrl();
+        }
+
         ToeicTest test = ToeicTest.builder()
                 .testCode(testCode)
                 .title(req.getTitle())
@@ -85,6 +129,8 @@ public class ToeicTestServiceImpl implements ToeicTestService {
                 .targetScore(req.getTargetScore())
                 .status(TestStatus.DRAFT)
                 .series(req.getSeries())
+                .testSeries(series)
+                .imageUrl(img)
                 .testNumber(req.getTestNumber())
                 .audioFullUrl(req.getAudioFullUrl())
                 .createdBy(creator)
@@ -237,6 +283,9 @@ public class ToeicTestServiceImpl implements ToeicTestService {
         String testCode = "TEST-RND-" + System.currentTimeMillis();
         short duration = request.getDurationMinutes() != null ? request.getDurationMinutes() : (short) 120;
 
+        TestSeries series = resolveOrCreateSeries(request.getSeries());
+        String img = series != null ? series.getImageUrl() : "/images/series/custom-series.png";
+
         ToeicTest test = ToeicTest.builder()
                 .testCode(testCode)
                 .title(request.getTitle())
@@ -247,6 +296,8 @@ public class ToeicTestServiceImpl implements ToeicTestService {
                 .targetScore(request.getTargetScore())
                 .status(TestStatus.DRAFT)
                 .series(request.getSeries())
+                .testSeries(series)
+                .imageUrl(img)
                 .testNumber(request.getTestNumber())
                 .createdBy(creator)
                 .build();

@@ -91,6 +91,13 @@ public class ToeicTest extends BaseAuditEntity {
     @Column(name = "series", length = 100)
     private String series;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "series_id")
+    private TestSeries testSeries;
+
+    @Column(name = "image_url", length = 500)
+    private String imageUrl;
+
     @Column(name = "test_number")
     private Short testNumber;
 
@@ -104,4 +111,14 @@ public class ToeicTest extends BaseAuditEntity {
     @OrderBy("displayOrder ASC")
     @Builder.Default
     private List<TestQuestion> testQuestions = new ArrayList<>();
+
+    public String getEffectiveImageUrl() {
+        if (imageUrl != null && !imageUrl.isBlank()) {
+            return imageUrl;
+        }
+        if (testSeries != null && testSeries.getImageUrl() != null && !testSeries.getImageUrl().isBlank()) {
+            return testSeries.getImageUrl();
+        }
+        return null;
+    }
 }

@@ -39,4 +39,6 @@ public class CreateToeicTestRequest {
     private Short testNumber;
 
     private String audioFullUrl;
+
+    private String imageUrl;
 }

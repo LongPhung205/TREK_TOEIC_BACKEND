@@ -11,10 +11,12 @@ import com.phungvanlong.trektoeic.question.enums.DifficultyLevel;
 import com.phungvanlong.trektoeic.question.enums.PassageType;
 import com.phungvanlong.trektoeic.question.enums.TestStatus;
 import com.phungvanlong.trektoeic.question.enums.TestType;
+import com.phungvanlong.trektoeic.question.entity.TestSeries;
 import com.phungvanlong.trektoeic.question.repository.QuestionImportBatchRepository;
 import com.phungvanlong.trektoeic.question.repository.QuestionPassageRepository;
 import com.phungvanlong.trektoeic.question.repository.QuestionRepository;
 import com.phungvanlong.trektoeic.question.repository.TestQuestionRepository;
+import com.phungvanlong.trektoeic.question.repository.TestSeriesRepository;
 import com.phungvanlong.trektoeic.question.repository.ToeicTestRepository;
 import com.phungvanlong.trektoeic.question.service.QuestionSeedService;
 import lombok.RequiredArgsConstructor;
@@ -48,6 +50,7 @@ public class QuestionSeedServiceImpl implements QuestionSeedService {
     private final ToeicTestRepository testRepository;
     private final TestQuestionRepository testQuestionRepository;
     private final QuestionImportBatchRepository batchRepository;
+    private final TestSeriesRepository seriesRepository;
     private final ObjectMapper objectMapper;
 
     @Value("${exam.seed.data-path:d:/TREK_TOEIC/DeThi_Toeic}")
@@ -85,6 +88,10 @@ public class QuestionSeedServiceImpl implements QuestionSeedService {
                 throw new IllegalArgumentException("Expected array of parts in " + jsonPath);
             }
 
+            TestSeries testSeries = seriesRepository.findBySeriesNameIgnoreCaseAndIsDeletedFalse(series.trim())
+                    .orElse(null);
+            String coverImage = testSeries != null ? testSeries.getImageUrl() : null;
+
             ToeicTest toeicTest = ToeicTest.builder()
                     .testCode(testCode)
                     .title(series + " Test " + testNumber)
@@ -94,6 +101,8 @@ public class QuestionSeedServiceImpl implements QuestionSeedService {
                     .durationMinutes((short) 120)
                     .status(TestStatus.PUBLISHED)
                     .series(series)
+                    .testSeries(testSeries)
+                    .imageUrl(coverImage)
                     .testNumber(testNumber)
                     .build();
 

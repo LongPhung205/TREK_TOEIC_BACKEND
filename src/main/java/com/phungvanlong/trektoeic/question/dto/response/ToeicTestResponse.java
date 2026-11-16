@@ -32,6 +32,9 @@ public class ToeicTestResponse {
     private String approvedByName;
     private String rejectionReason;
     private String series;
+    private Long seriesId;
+    private String imageUrl;
+    private String seriesImageUrl;
     private Short testNumber;
     private String audioFullUrl;
     private LocalDateTime createdAt;

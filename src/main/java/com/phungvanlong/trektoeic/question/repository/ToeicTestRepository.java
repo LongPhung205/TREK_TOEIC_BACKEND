@@ -22,5 +22,9 @@ public interface ToeicTestRepository extends JpaRepository<ToeicTest, Long>, Jpa
 
     List<ToeicTest> findBySeriesOrderByTestNumberAsc(String series);
 
+    List<ToeicTest> findByTestSeriesIdAndIsDeletedFalse(Long seriesId);
+
+    List<ToeicTest> findByTestSeriesIdOrderByTestNumberAsc(Long seriesId);
+
     List<ToeicTest> findByStatusAndIsDeletedFalse(TestStatus status);
 }

@@ -5,13 +5,16 @@ import com.phungvanlong.trektoeic.question.dto.response.QuestionPassageDetailRes
 import com.phungvanlong.trektoeic.question.dto.response.QuestionPassageResponse;
 import com.phungvanlong.trektoeic.question.dto.response.QuestionResponse;
 import com.phungvanlong.trektoeic.question.dto.response.TestQuestionItemResponse;
+import com.phungvanlong.trektoeic.question.dto.response.TestSeriesResponse;
 import com.phungvanlong.trektoeic.question.dto.response.ToeicTestDetailResponse;
 import com.phungvanlong.trektoeic.question.dto.response.ToeicTestResponse;
 import com.phungvanlong.trektoeic.question.entity.Question;
 import com.phungvanlong.trektoeic.question.entity.QuestionImportBatch;
 import com.phungvanlong.trektoeic.question.entity.QuestionPassage;
 import com.phungvanlong.trektoeic.question.entity.TestQuestion;
+import com.phungvanlong.trektoeic.question.entity.TestSeries;
 import com.phungvanlong.trektoeic.question.entity.ToeicTest;
+import com.phungvanlong.trektoeic.question.enums.TestStatus;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -179,6 +182,9 @@ public class QuestionMapper {
                 .approvedByName(approvedByName)
                 .rejectionReason(test.getRejectionReason())
                 .series(test.getSeries())
+                .seriesId(test.getTestSeries() != null ? test.getTestSeries().getId() : null)
+                .imageUrl(test.getEffectiveImageUrl())
+                .seriesImageUrl(test.getTestSeries() != null ? test.getTestSeries().getImageUrl() : null)
                 .testNumber(test.getTestNumber())
                 .audioFullUrl(test.getAudioFullUrl())
                 .createdAt(test.getCreatedAt())
@@ -247,6 +253,39 @@ public class QuestionMapper {
                 .errorLog(batch.getErrorLog())
                 .importedByName(importedByName)
                 .importedAt(batch.getImportedAt())
+                .build();
+    }
+
+    public TestSeriesResponse toSeriesResponse(TestSeries series) {
+        if (series == null) {
+            return null;
+        }
+        int totalTests = series.getTests() != null ? series.getTests().size() : 0;
+        int published = 0;
+        int totalQuestions = 0;
+        if (series.getTests() != null) {
+            for (ToeicTest t : series.getTests()) {
+                if (!t.isDeleted()) {
+                    if (t.getStatus() == TestStatus.PUBLISHED) {
+                        published++;
+                    }
+                    totalQuestions += (t.getTotalQuestions() != null ? t.getTotalQuestions() : 200);
+                }
+            }
+        }
+        return TestSeriesResponse.builder()
+                .id(series.getId())
+                .seriesCode(series.getSeriesCode())
+                .seriesName(series.getSeriesName())
+                .category(series.getCategory())
+                .imageUrl(series.getImageUrl())
+                .description(series.getDescription())
+                .targetYear(series.getTargetYear())
+                .totalTests(totalTests)
+                .publishedTests(published)
+                .totalQuestions(totalQuestions)
+                .createdAt(series.getCreatedAt())
+                .updatedAt(series.getUpdatedAt())
                 .build();
     }
 }
