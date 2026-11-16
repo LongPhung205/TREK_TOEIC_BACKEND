@@ -797,23 +797,139 @@ public class ToeicTestServiceImpl implements ToeicTestService {
                     }
                 }
 
-                Collections.shuffle(candidatePassages);
-                int collectedInPart = 0;
-                for (QuestionPassage p : candidatePassages) {
-                    List<Question> passageQuestions = questionRepository
-                            .findByPassageIdAndIsDeletedFalseOrderByQuestionNumberInPartAsc(p.getId());
-                    if (passageQuestions.isEmpty()) continue;
-
-                    result.addAll(passageQuestions);
-                    collectedInPart += passageQuestions.size();
-                    if (collectedInPart >= targetCount) {
-                        break;
-                    }
-                }
+                List<Question> partQuestions = samplePassagesExact(candidatePassages, targetCount, part);
+                result.addAll(partQuestions);
             }
         }
 
         return result;
+    }
+
+    private List<Question> samplePassagesExact(List<QuestionPassage> candidatePassages, int targetCount, int part) {
+        if (candidatePassages == null || candidatePassages.isEmpty() || targetCount <= 0) {
+            return Collections.emptyList();
+        }
+
+        List<PassageGroup> allGroups = new ArrayList<>();
+        Map<Integer, List<PassageGroup>> bySize = new HashMap<>();
+
+        for (QuestionPassage p : candidatePassages) {
+            List<Question> pQuestions = questionRepository
+                    .findByPassageIdAndIsDeletedFalseOrderByQuestionNumberInPartAsc(p.getId());
+            if (pQuestions.isEmpty()) continue;
+            PassageGroup pg = new PassageGroup(p, pQuestions);
+            allGroups.add(pg);
+            bySize.computeIfAbsent(pQuestions.size(), k -> new ArrayList<>()).add(pg);
+        }
+
+        if (allGroups.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        // 1. Authentic TOEIC breakdown for Part 7 Full Test (target = 54):
+        // 4 passages x 2 Qs (8) + 3 passages x 3 Qs (9) + 3 passages x 4 Qs (12) + 5 passages x 5 Qs (25) = 54 Qs
+        if (part == 7 && targetCount == 54) {
+            List<PassageGroup> s2 = bySize.getOrDefault(2, Collections.emptyList());
+            List<PassageGroup> s3 = bySize.getOrDefault(3, Collections.emptyList());
+            List<PassageGroup> s4 = bySize.getOrDefault(4, Collections.emptyList());
+            List<PassageGroup> s5 = bySize.getOrDefault(5, Collections.emptyList());
+
+            if (s2.size() >= 4 && s3.size() >= 3 && s4.size() >= 3 && s5.size() >= 5) {
+                Collections.shuffle(s2);
+                Collections.shuffle(s3);
+                Collections.shuffle(s4);
+                Collections.shuffle(s5);
+
+                List<Question> selected = new ArrayList<>();
+                for (int i = 0; i < 4; i++) selected.addAll(s2.get(i).questions);
+                for (int i = 0; i < 3; i++) selected.addAll(s3.get(i).questions);
+                for (int i = 0; i < 3; i++) selected.addAll(s4.get(i).questions);
+                for (int i = 0; i < 5; i++) selected.addAll(s5.get(i).questions);
+                return selected;
+            }
+        }
+
+        // 2. Authentic TOEIC breakdown for Part 6 Full Test (target = 16: 4 passages x 4 Qs = 16 Qs)
+        if (part == 6 && targetCount == 16) {
+            List<PassageGroup> s4 = bySize.getOrDefault(4, Collections.emptyList());
+            if (s4.size() >= 4) {
+                Collections.shuffle(s4);
+                List<Question> selected = new ArrayList<>();
+                for (int i = 0; i < 4; i++) selected.addAll(s4.get(i).questions);
+                return selected;
+            }
+        }
+
+        // 3. Authentic TOEIC breakdown for Part 3 Full Test (target = 39: 13 passages x 3 Qs = 39 Qs)
+        if (part == 3 && targetCount == 39) {
+            List<PassageGroup> s3 = bySize.getOrDefault(3, Collections.emptyList());
+            if (s3.size() >= 13) {
+                Collections.shuffle(s3);
+                List<Question> selected = new ArrayList<>();
+                for (int i = 0; i < 13; i++) selected.addAll(s3.get(i).questions);
+                return selected;
+            }
+        }
+
+        // 4. Authentic TOEIC breakdown for Part 4 Full Test (target = 30: 10 passages x 3 Qs = 30 Qs)
+        if (part == 4 && targetCount == 30) {
+            List<PassageGroup> s3 = bySize.getOrDefault(3, Collections.emptyList());
+            if (s3.size() >= 10) {
+                Collections.shuffle(s3);
+                List<Question> selected = new ArrayList<>();
+                for (int i = 0; i < 10; i++) selected.addAll(s3.get(i).questions);
+                return selected;
+            }
+        }
+
+        // 5. Dynamic Programming Subset Sum for exact target count
+        Collections.shuffle(allGroups);
+        Map<Integer, List<PassageGroup>> dp = new HashMap<>();
+        dp.put(0, new ArrayList<>());
+
+        for (PassageGroup group : allGroups) {
+            int size = group.questions.size();
+            if (size <= 0 || size > targetCount) continue;
+
+            Map<Integer, List<PassageGroup>> nextDp = new HashMap<>(dp);
+            for (Map.Entry<Integer, List<PassageGroup>> entry : dp.entrySet()) {
+                int newSum = entry.getKey() + size;
+                if (newSum <= targetCount && !nextDp.containsKey(newSum)) {
+                    List<PassageGroup> combo = new ArrayList<>(entry.getValue());
+                    combo.add(group);
+                    nextDp.put(newSum, combo);
+                    if (newSum == targetCount) {
+                        break;
+                    }
+                }
+            }
+            dp = nextDp;
+            if (dp.containsKey(targetCount)) {
+                break;
+            }
+        }
+
+        List<PassageGroup> chosenGroups = dp.get(targetCount);
+        if (chosenGroups == null) {
+            int bestSum = dp.keySet().stream().filter(s -> s <= targetCount).max(Integer::compareTo).orElse(0);
+            chosenGroups = dp.getOrDefault(bestSum, Collections.emptyList());
+        }
+
+        List<Question> selected = new ArrayList<>();
+        for (PassageGroup g : chosenGroups) {
+            selected.addAll(g.questions);
+        }
+        return selected;
+    }
+
+    private static class PassageGroup {
+        final QuestionPassage passage;
+        final List<Question> questions;
+
+        PassageGroup(QuestionPassage passage, List<Question> questions) {
+            this.passage = passage;
+            this.questions = questions;
+        }
     }
 
     private Map<Integer, Integer> resolveDistribution(TestType testType, Map<Integer, Integer> customDist, Short targetPart) {
