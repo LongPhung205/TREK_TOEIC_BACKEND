@@ -58,7 +58,7 @@ class TestSeriesServiceTest {
                 .seriesCode("ETS_2024")
                 .seriesName("ETS 2024")
                 .category("ETS")
-                .imageUrl("/images/series/ets-2024.png")
+                .imageUrl("https://example.com/ets2024.png")
                 .description("Bộ đề thi TOEIC ETS 2024 mới nhất")
                 .targetYear(2024)
                 .build();
@@ -72,7 +72,7 @@ class TestSeriesServiceTest {
                 .status(TestStatus.PUBLISHED)
                 .series("ETS 2024")
                 .testSeries(sampleSeries)
-                .imageUrl("/images/series/ets-2024.png")
+                .imageUrl("https://example.com/ets2024.png")
                 .build();
 
         sampleTest2 = ToeicTest.builder()
@@ -83,7 +83,7 @@ class TestSeriesServiceTest {
                 .status(TestStatus.DRAFT)
                 .series("ETS 2024")
                 .testSeries(sampleSeries)
-                .imageUrl("/images/series/ets-2024.png")
+                .imageUrl("https://example.com/ets2024.png")
                 .build();
     }
 
@@ -99,7 +99,7 @@ class TestSeriesServiceTest {
         assertThat(responses).hasSize(1);
         TestSeriesResponse res = responses.get(0);
         assertThat(res.getSeriesName()).isEqualTo("ETS 2024");
-        assertThat(res.getImageUrl()).isEqualTo("/images/series/ets-2024.png");
+        assertThat(res.getImageUrl()).isEqualTo("https://example.com/ets2024.png");
         assertThat(res.getTotalTests()).isEqualTo(2);
         assertThat(res.getPublishedTests()).isEqualTo(1);
     }
@@ -126,12 +126,13 @@ class TestSeriesServiceTest {
     }
 
     @Test
-    @DisplayName("createSeries - tao moi bo de voi anh biet truoc hoac tu dong nhan dang")
+    @DisplayName("createSeries - tao moi bo de voi anh truyen vao tu nguoi dung")
     void createSeries_success() {
         CreateTestSeriesRequest request = CreateTestSeriesRequest.builder()
                 .seriesName("ETS 2026")
                 .category("ETS")
                 .targetYear(2026)
+                .imageUrl("https://example.com/ets2026.png")
                 .build();
 
         when(seriesRepository.findBySeriesNameIgnoreCaseAndIsDeletedFalse("ETS 2026"))
@@ -146,7 +147,7 @@ class TestSeriesServiceTest {
 
         assertThat(res.getId()).isEqualTo(2L);
         assertThat(res.getSeriesName()).isEqualTo("ETS 2026");
-        assertThat(res.getImageUrl()).isEqualTo("/images/series/ets-2026.png");
+        assertThat(res.getImageUrl()).isEqualTo("https://example.com/ets2026.png");
         verify(seriesRepository).save(any(TestSeries.class));
     }
 

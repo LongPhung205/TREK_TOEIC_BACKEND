@@ -74,23 +74,11 @@ public class ToeicTestServiceImpl implements ToeicTestService {
                     if (lower.contains("ets")) category = "ETS";
                     else if (lower.contains("hacker")) category = "HACKER";
 
-                    String img;
-                    if (lower.contains("2026")) img = "/images/series/ets-2026.png";
-                    else if (lower.contains("2024")) img = "/images/series/ets-2024.png";
-                    else if (lower.contains("2023")) img = "/images/series/ets-2023.png";
-                    else if (lower.contains("2022")) img = "/images/series/ets-2022.png";
-                    else if (lower.contains("2020")) img = "/images/series/ets-2020.png";
-                    else if (lower.contains("2019")) img = "/images/series/ets-2019.png";
-                    else if (lower.contains("2018")) img = "/images/series/ets-2018.png";
-                    else if (lower.contains("hacker") && lower.contains("2")) img = "/images/series/hacker-2.png";
-                    else if (lower.contains("hacker") && lower.contains("3")) img = "/images/series/hacker-3.png";
-                    else img = "/images/series/custom-series.png";
-
                     TestSeries newSeries = TestSeries.builder()
                             .seriesCode(code)
                             .seriesName(name)
                             .category(category)
-                            .imageUrl(img)
+                            .imageUrl(null)
                             .build();
                     return testSeriesRepository.save(newSeries);
                 });
@@ -284,7 +272,7 @@ public class ToeicTestServiceImpl implements ToeicTestService {
         short duration = request.getDurationMinutes() != null ? request.getDurationMinutes() : (short) 120;
 
         TestSeries series = resolveOrCreateSeries(request.getSeries());
-        String img = series != null ? series.getImageUrl() : "/images/series/custom-series.png";
+        String img = series != null ? series.getImageUrl() : null;
 
         ToeicTest test = ToeicTest.builder()
                 .testCode(testCode)

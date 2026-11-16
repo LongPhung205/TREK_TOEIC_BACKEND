@@ -431,10 +431,17 @@ public class AdminQuestionController {
             @PathVariable Long id,
             @RequestBody Map<String, String> body) {
         String imageUrl = body.get("imageUrl");
-        if (imageUrl == null || imageUrl.isBlank()) {
-            imageUrl = "/images/series/custom-series.png";
-        }
         return ResponseEntity.ok(ApiResponse.success(seriesService.updateSeriesImage(id, imageUrl)));
+    }
+
+    @PostMapping(value = "/series/{id}/upload-cover", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Tải lên tệp ảnh bìa cho bộ đề thi từ máy tính và tự động đồng bộ xuống tất cả test con")
+    public ResponseEntity<ApiResponse<TestSeriesResponse>> uploadSeriesCover(
+            @PathVariable Long id,
+            @RequestParam("file") MultipartFile file) {
+        String fileUrl = fileStorageService.uploadMedia("series/covers", file, "image");
+        return ResponseEntity.ok(ApiResponse.success(seriesService.updateSeriesImage(id, fileUrl)));
     }
 
     @DeleteMapping("/series/{id}")

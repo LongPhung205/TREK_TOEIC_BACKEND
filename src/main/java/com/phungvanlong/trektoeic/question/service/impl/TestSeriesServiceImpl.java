@@ -73,20 +73,9 @@ public class TestSeriesServiceImpl implements TestSeriesService {
             }
         }
 
-        String imageUrl = request.getImageUrl();
-        if (imageUrl == null || imageUrl.isBlank()) {
-            String lower = name.toLowerCase();
-            if (lower.contains("2026")) imageUrl = "/images/series/ets-2026.png";
-            else if (lower.contains("2024")) imageUrl = "/images/series/ets-2024.png";
-            else if (lower.contains("2023")) imageUrl = "/images/series/ets-2023.png";
-            else if (lower.contains("2022")) imageUrl = "/images/series/ets-2022.png";
-            else if (lower.contains("2020")) imageUrl = "/images/series/ets-2020.png";
-            else if (lower.contains("2019")) imageUrl = "/images/series/ets-2019.png";
-            else if (lower.contains("2018")) imageUrl = "/images/series/ets-2018.png";
-            else if (lower.contains("hacker") && lower.contains("2")) imageUrl = "/images/series/hacker-2.png";
-            else if (lower.contains("hacker") && lower.contains("3")) imageUrl = "/images/series/hacker-3.png";
-            else imageUrl = "/images/series/custom-series.png";
-        }
+        String imageUrl = (request.getImageUrl() != null && !request.getImageUrl().isBlank())
+                ? request.getImageUrl().trim()
+                : null;
 
         TestSeries series = TestSeries.builder()
                 .seriesCode(code)
@@ -149,13 +138,14 @@ public class TestSeriesServiceImpl implements TestSeriesService {
                 .orElseThrow(() -> new AppException(ErrorCode.TEST_NOT_FOUND));
 
         String oldImage = series.getImageUrl();
-        series.setImageUrl(imageUrl.trim());
+        String newUrl = (imageUrl != null && !imageUrl.isBlank()) ? imageUrl.trim() : null;
+        series.setImageUrl(newUrl);
         series = seriesRepository.save(series);
 
         List<ToeicTest> tests = testRepository.findByTestSeriesIdAndIsDeletedFalse(series.getId());
         for (ToeicTest t : tests) {
             if (t.getImageUrl() == null || t.getImageUrl().equals(oldImage)) {
-                t.setImageUrl(series.getImageUrl());
+                t.setImageUrl(newUrl);
             }
         }
         testRepository.saveAll(tests);
