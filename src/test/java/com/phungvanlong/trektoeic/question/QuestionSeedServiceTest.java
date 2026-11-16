@@ -84,7 +84,7 @@ class QuestionSeedServiceTest {
 
         when(questionRepository.findByQuestionCode(any())).thenReturn(Optional.empty());
         when(questionRepository.save(any(Question.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(testQuestionRepository.save(any(TestQuestion.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(testQuestionRepository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(batchRepository.save(any(QuestionImportBatch.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         Map<String, Object> result = seedService.seedSingleTest("ets 2018", (short) 1);
@@ -96,7 +96,7 @@ class QuestionSeedServiceTest {
         verify(testRepository).save(any(ToeicTest.class));
         verify(passageRepository, atLeastOnce()).save(any(QuestionPassage.class));
         verify(questionRepository, atLeastOnce()).save(any(Question.class));
-        verify(testQuestionRepository, atLeastOnce()).save(any(TestQuestion.class));
+        verify(testQuestionRepository).saveAll(any());
         verify(batchRepository).save(any(QuestionImportBatch.class));
     }
 

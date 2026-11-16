@@ -101,6 +101,7 @@ public class QuestionSeedServiceImpl implements QuestionSeedService {
 
             int groupIndex = 0;
             int totalQuestionsSaved = 0;
+            List<TestQuestion> testQuestionsToSave = new ArrayList<>();
 
             for (JsonNode partNode : rootNode) {
                 String partName = partNode.path("part_name").asText("Part 1");
@@ -211,12 +212,16 @@ public class QuestionSeedServiceImpl implements QuestionSeedService {
                                     .displayOrder(qIndex)
                                     .section(section)
                                     .build();
-                            testQuestionRepository.save(testQuestion);
+                            testQuestionsToSave.add(testQuestion);
 
                             totalQuestionsSaved++;
                         }
                     }
                 }
+            }
+
+            if (!testQuestionsToSave.isEmpty()) {
+                testQuestionRepository.saveAll(testQuestionsToSave);
             }
 
             QuestionImportBatch batch = QuestionImportBatch.builder()
