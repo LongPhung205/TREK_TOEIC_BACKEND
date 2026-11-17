@@ -20,6 +20,7 @@ import com.phungvanlong.trektoeic.question.dto.request.ToeicTestFilterRequest;
 import com.phungvanlong.trektoeic.question.dto.request.UpdatePassageRequest;
 import com.phungvanlong.trektoeic.question.dto.request.UpdateQuestionRequest;
 import com.phungvanlong.trektoeic.question.dto.request.UpdateTestSeriesRequest;
+import com.phungvanlong.trektoeic.question.dto.request.UpdateToeicTestRequest;
 import com.phungvanlong.trektoeic.question.dto.response.MediaUploadResponse;
 import com.phungvanlong.trektoeic.question.dto.response.QuestionImportBatchResponse;
 import com.phungvanlong.trektoeic.question.dto.response.QuestionPassageDetailResponse;
@@ -255,6 +256,16 @@ public class AdminQuestionController {
         Long currentUserId = SecurityUtils.getCurrentUserId();
         ToeicTestResponse res = testService.createTest(request, currentUserId);
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(res));
+    }
+
+    @PutMapping("/tests/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    @Operation(summary = "Cập nhật thông tin cơ bản đề thi (tiêu đề, bộ đề, thời lượng)")
+    public ResponseEntity<ApiResponse<ToeicTestResponse>> updateTest(
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateToeicTestRequest request) {
+        ToeicTestResponse res = testService.updateTest(id, request);
+        return ResponseEntity.ok(ApiResponse.success(res));
     }
 
     @PostMapping("/tests/generate-random")

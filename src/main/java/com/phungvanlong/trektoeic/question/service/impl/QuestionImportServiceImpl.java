@@ -373,7 +373,7 @@ public class QuestionImportServiceImpl implements QuestionImportService {
         ToeicTest test = testRepository.findById(testId)
                 .orElseThrow(() -> new AppException(ErrorCode.TEST_NOT_FOUND));
 
-        if (test.getStatus() != TestStatus.DRAFT && test.getStatus() != TestStatus.REJECTED) {
+        if (test.getStatus() != TestStatus.DRAFT && test.getStatus() != TestStatus.REJECTED && test.getStatus() != TestStatus.ARCHIVED) {
             throw new AppException(ErrorCode.TEST_NOT_MODIFIABLE);
         }
 

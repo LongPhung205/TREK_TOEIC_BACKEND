@@ -17,6 +17,7 @@ import com.phungvanlong.trektoeic.question.dto.request.RandomTestGenerateRequest
 import com.phungvanlong.trektoeic.question.dto.request.RejectTestRequest;
 import com.phungvanlong.trektoeic.question.dto.request.ReorderTestQuestionsRequest;
 import com.phungvanlong.trektoeic.question.dto.request.ToeicTestFilterRequest;
+import com.phungvanlong.trektoeic.question.dto.request.UpdateToeicTestRequest;
 import com.phungvanlong.trektoeic.question.dto.response.ToeicTestDetailResponse;
 import com.phungvanlong.trektoeic.question.dto.response.ToeicTestResponse;
 import com.phungvanlong.trektoeic.question.entity.Question;
@@ -147,6 +148,59 @@ public class ToeicTestServiceImpl implements ToeicTestService {
         return questionMapper.toTestResponse(test);
     }
 
+    private boolean isModifiable(ToeicTest test) {
+        return test.getStatus() == TestStatus.DRAFT
+                || test.getStatus() == TestStatus.REJECTED
+                || test.getStatus() == TestStatus.ARCHIVED;
+    }
+
+    @Override
+    @Transactional
+    public ToeicTestResponse updateTest(Long id, UpdateToeicTestRequest req) {
+        ToeicTest test = testRepository.findById(id)
+                .orElseThrow(() -> new AppException(ErrorCode.TEST_NOT_FOUND));
+
+        if (!isModifiable(test)) {
+            throw new AppException(ErrorCode.TEST_NOT_MODIFIABLE,
+                    "Chỉ có thể sửa đề thi ở trạng thái DRAFT, REJECTED hoặc ARCHIVED (hiện tại: " + test.getStatus() + ")");
+        }
+
+        if (req.getTitle() != null && !req.getTitle().isBlank()) {
+            test.setTitle(req.getTitle().trim());
+        }
+        if (req.getTitleVi() != null) {
+            test.setTitleVi(req.getTitleVi().trim());
+        }
+        if (req.getDurationMinutes() != null && req.getDurationMinutes() > 0) {
+            test.setDurationMinutes(req.getDurationMinutes());
+        }
+        if (req.getTargetScore() != null) {
+            test.setTargetScore(req.getTargetScore());
+        }
+        if (req.getTestNumber() != null) {
+            test.setTestNumber(req.getTestNumber());
+        }
+        if (req.getImageUrl() != null) {
+            test.setImageUrl(req.getImageUrl().trim());
+        }
+        if (req.getAudioFullUrl() != null) {
+            test.setAudioFullUrl(req.getAudioFullUrl().trim());
+        }
+        if (req.getSeries() != null && !req.getSeries().isBlank()) {
+            String seriesName = req.getSeries().trim();
+            test.setSeries(seriesName);
+            TestSeries series = resolveOrCreateSeries(seriesName);
+            test.setTestSeries(series);
+            if (test.getImageUrl() == null && series != null && series.getImageUrl() != null) {
+                test.setImageUrl(series.getImageUrl());
+            }
+        }
+
+        test = testRepository.save(test);
+        log.info("Updated ToeicTest id={} title='{}'", test.getId(), test.getTitle());
+        return questionMapper.toTestResponse(test);
+    }
+
     @Override
     @Transactional(readOnly = true)
     public ToeicTestResponse getTestById(Long id) {
@@ -212,7 +266,7 @@ public class ToeicTestServiceImpl implements ToeicTestService {
         ToeicTest test = testRepository.findById(testId)
                 .orElseThrow(() -> new AppException(ErrorCode.TEST_NOT_FOUND));
 
-        if (test.getStatus() != TestStatus.DRAFT && test.getStatus() != TestStatus.REJECTED) {
+        if (!isModifiable(test)) {
             throw new AppException(ErrorCode.TEST_NOT_MODIFIABLE);
         }
 
@@ -239,7 +293,7 @@ public class ToeicTestServiceImpl implements ToeicTestService {
         ToeicTest test = testRepository.findById(testId)
                 .orElseThrow(() -> new AppException(ErrorCode.TEST_NOT_FOUND));
 
-        if (test.getStatus() != TestStatus.DRAFT && test.getStatus() != TestStatus.REJECTED) {
+        if (!isModifiable(test)) {
             throw new AppException(ErrorCode.TEST_NOT_MODIFIABLE);
         }
 
@@ -330,7 +384,7 @@ public class ToeicTestServiceImpl implements ToeicTestService {
         ToeicTest test = testRepository.findById(testId)
                 .orElseThrow(() -> new AppException(ErrorCode.TEST_NOT_FOUND));
 
-        if (test.getStatus() != TestStatus.DRAFT && test.getStatus() != TestStatus.REJECTED) {
+        if (!isModifiable(test)) {
             throw new AppException(ErrorCode.TEST_NOT_MODIFIABLE);
         }
 
@@ -375,7 +429,7 @@ public class ToeicTestServiceImpl implements ToeicTestService {
         ToeicTest test = testRepository.findById(testId)
                 .orElseThrow(() -> new AppException(ErrorCode.TEST_NOT_FOUND));
 
-        if (test.getStatus() != TestStatus.DRAFT && test.getStatus() != TestStatus.REJECTED) {
+        if (!isModifiable(test)) {
             throw new AppException(ErrorCode.TEST_NOT_MODIFIABLE);
         }
 
@@ -431,7 +485,7 @@ public class ToeicTestServiceImpl implements ToeicTestService {
         ToeicTest test = testRepository.findById(testId)
                 .orElseThrow(() -> new AppException(ErrorCode.TEST_NOT_FOUND));
 
-        if (test.getStatus() != TestStatus.DRAFT && test.getStatus() != TestStatus.REJECTED) {
+        if (!isModifiable(test)) {
             throw new AppException(ErrorCode.TEST_NOT_MODIFIABLE);
         }
 
@@ -505,7 +559,7 @@ public class ToeicTestServiceImpl implements ToeicTestService {
         ToeicTest test = testRepository.findById(testId)
                 .orElseThrow(() -> new AppException(ErrorCode.TEST_NOT_FOUND));
 
-        if (test.getStatus() != TestStatus.DRAFT && test.getStatus() != TestStatus.REJECTED) {
+        if (!isModifiable(test)) {
             throw new AppException(ErrorCode.TEST_NOT_MODIFIABLE);
         }
 
@@ -530,7 +584,7 @@ public class ToeicTestServiceImpl implements ToeicTestService {
         ToeicTest test = testRepository.findById(testId)
                 .orElseThrow(() -> new AppException(ErrorCode.TEST_NOT_FOUND));
 
-        if (test.getStatus() != TestStatus.DRAFT && test.getStatus() != TestStatus.REJECTED) {
+        if (!isModifiable(test)) {
             throw new AppException(ErrorCode.TEST_NOT_MODIFIABLE);
         }
 
@@ -557,9 +611,9 @@ public class ToeicTestServiceImpl implements ToeicTestService {
         ToeicTest test = testRepository.findById(testId)
                 .orElseThrow(() -> new AppException(ErrorCode.TEST_NOT_FOUND));
 
-        if (test.getStatus() != TestStatus.DRAFT && test.getStatus() != TestStatus.REJECTED) {
+        if (!isModifiable(test)) {
             throw new AppException(ErrorCode.TEST_INVALID_STATUS_TRANSITION,
-                    "Chỉ có thể gửi phê duyệt đề thi đang ở trạng thái DRAFT hoặc REJECTED (hiện tại: " + test.getStatus() + ")");
+                    "Chỉ có thể gửi phê duyệt đề thi đang ở trạng thái DRAFT, REJECTED hoặc ARCHIVED (hiện tại: " + test.getStatus() + ")");
         }
 
         List<TestQuestion> items = testQuestionRepository.findByTestIdOrderByDisplayOrderAsc(testId);
