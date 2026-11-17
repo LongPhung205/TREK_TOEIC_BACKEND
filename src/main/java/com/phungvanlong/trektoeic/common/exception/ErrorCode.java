@@ -108,7 +108,12 @@ public enum ErrorCode {
     TEST_MISSING_AUDIO(1122, "Các câu hỏi phần Nghe trong đề thi vẫn còn câu thiếu tệp âm thanh", HttpStatus.BAD_REQUEST),
     TEST_INCOMPLETE_QUESTIONS(1123, "Đề thi vẫn còn câu hỏi chưa hoàn thiện dữ liệu hoặc thiếu lời giải thích", HttpStatus.BAD_REQUEST),
     IMPORT_FAILED(1124, "Quá trình import dữ liệu thất bại", HttpStatus.BAD_REQUEST),
-    EXPORT_FAILED(1125, "Quá trình xuất tệp dữ liệu thất bại", HttpStatus.INTERNAL_SERVER_ERROR);
+    EXPORT_FAILED(1125, "Quá trình xuất tệp dữ liệu thất bại", HttpStatus.INTERNAL_SERVER_ERROR),
+    ATTEMPT_NOT_FOUND(1130, "Không tìm thấy lượt thi yêu cầu", HttpStatus.NOT_FOUND),
+    ATTEMPT_NOT_IN_PROGRESS(1131, "Lượt thi này đã kết thúc hoặc không còn hiệu lực", HttpStatus.BAD_REQUEST),
+    ATTEMPT_NOT_COMPLETED(1132, "Lượt thi chưa hoàn thành, không thể xem lời giải chi tiết", HttpStatus.BAD_REQUEST),
+    TEST_NOT_PUBLISHED(1133, "Đề thi chưa được xuất bản hoặc đang bị tạm khóa", HttpStatus.BAD_REQUEST),
+    ATTEMPT_ACCESS_DENIED(1134, "Bạn không có quyền truy cập vào lượt thi của học viên khác", HttpStatus.FORBIDDEN);
 
     private final int code;
     private final String message;
