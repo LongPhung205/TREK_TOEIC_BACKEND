@@ -1,0 +1,6 @@
+package com.phungvanlong.trektoeic.exam.enums;
+
+public enum AttemptMode {
+    FULL_TEST,
+    PRACTICE_WRONG
+}
