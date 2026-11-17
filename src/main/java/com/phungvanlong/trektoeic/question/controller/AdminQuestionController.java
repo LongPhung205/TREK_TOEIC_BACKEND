@@ -6,27 +6,33 @@ import com.phungvanlong.trektoeic.common.util.SecurityUtils;
 import com.phungvanlong.trektoeic.question.dto.request.AddTestQuestionsRequest;
 import com.phungvanlong.trektoeic.question.dto.request.CreateGroupedQuestionRequest;
 import com.phungvanlong.trektoeic.question.dto.request.CreatePassageRequest;
+import com.phungvanlong.trektoeic.question.dto.request.CreatePassageWithQuestionsRequest;
 import com.phungvanlong.trektoeic.question.dto.request.CreateQuestionRequest;
 import com.phungvanlong.trektoeic.question.dto.request.CreateRandomTestRequest;
+import com.phungvanlong.trektoeic.question.dto.request.CreateTestSeriesRequest;
 import com.phungvanlong.trektoeic.question.dto.request.CreateToeicTestRequest;
 import com.phungvanlong.trektoeic.question.dto.request.PassageFilterRequest;
 import com.phungvanlong.trektoeic.question.dto.request.QuestionFilterRequest;
 import com.phungvanlong.trektoeic.question.dto.request.RandomTestGenerateRequest;
+import com.phungvanlong.trektoeic.question.dto.request.RejectTestRequest;
 import com.phungvanlong.trektoeic.question.dto.request.ReorderTestQuestionsRequest;
 import com.phungvanlong.trektoeic.question.dto.request.ToeicTestFilterRequest;
 import com.phungvanlong.trektoeic.question.dto.request.UpdatePassageRequest;
 import com.phungvanlong.trektoeic.question.dto.request.UpdateQuestionRequest;
+import com.phungvanlong.trektoeic.question.dto.request.UpdateTestSeriesRequest;
 import com.phungvanlong.trektoeic.question.dto.response.MediaUploadResponse;
 import com.phungvanlong.trektoeic.question.dto.response.QuestionImportBatchResponse;
 import com.phungvanlong.trektoeic.question.dto.response.QuestionPassageDetailResponse;
 import com.phungvanlong.trektoeic.question.dto.response.QuestionPassageResponse;
 import com.phungvanlong.trektoeic.question.dto.response.QuestionResponse;
+import com.phungvanlong.trektoeic.question.dto.response.TestSeriesResponse;
 import com.phungvanlong.trektoeic.question.dto.response.ToeicTestDetailResponse;
 import com.phungvanlong.trektoeic.question.dto.response.ToeicTestResponse;
 import com.phungvanlong.trektoeic.question.service.QuestionImportService;
 import com.phungvanlong.trektoeic.question.service.QuestionPassageService;
 import com.phungvanlong.trektoeic.question.service.QuestionSeedService;
 import com.phungvanlong.trektoeic.question.service.QuestionService;
+import com.phungvanlong.trektoeic.question.service.TestSeriesService;
 import com.phungvanlong.trektoeic.question.service.ToeicTestService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -36,6 +42,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -56,7 +63,7 @@ import java.util.List;
 import java.util.Map;
 
 @RestController
-@RequestMapping("/api/admin/questions")
+@RequestMapping({"/admin/questions", "/api/v1/admin/questions", "/api/admin/questions"})
 @RequiredArgsConstructor
 @Tag(name = "Question & Test Management", description = "Các API Quản lý ngân hàng câu hỏi, bài đọc passage, đề thi TOEIC và import hàng loạt (FC_quanlyde)")
 public class AdminQuestionController {
@@ -67,6 +74,7 @@ public class AdminQuestionController {
     private final QuestionSeedService seedService;
     private final QuestionImportService importService;
     private final FileStorageService fileStorageService;
+    private final TestSeriesService seriesService;
 
     // ==========================================
     // 1. Passage APIs
@@ -327,7 +335,171 @@ public class AdminQuestionController {
     }
 
     // ==========================================
-    // 6. Seeding & Analytics APIs
+    // 6. Test Approval & Publishing Workflow
+    // ==========================================
+
+    @PostMapping("/tests/{id}/submit-review")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    @Operation(summary = "Gửi đề thi lên phê duyệt (DRAFT/REJECTED -> PENDING_REVIEW)")
+    public ResponseEntity<ApiResponse<ToeicTestResponse>> submitReview(@PathVariable Long id) {
+        return ResponseEntity.ok(ApiResponse.success(testService.submitReview(id)));
+    }
+
+    @PostMapping("/tests/{id}/approve")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Phê duyệt đề thi (PENDING_REVIEW -> APPROVED)")
+    public ResponseEntity<ApiResponse<ToeicTestResponse>> approveTest(@PathVariable Long id) {
+        Long currentUserId = SecurityUtils.getCurrentUserId();
+        return ResponseEntity.ok(ApiResponse.success(testService.approveTest(id, currentUserId)));
+    }
+
+    @PostMapping("/tests/{id}/reject")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Từ chối đề thi kèm lý do (PENDING_REVIEW -> REJECTED)")
+    public ResponseEntity<ApiResponse<ToeicTestResponse>> rejectTest(
+            @PathVariable Long id,
+            @Valid @RequestBody RejectTestRequest request) {
+        Long currentUserId = SecurityUtils.getCurrentUserId();
+        return ResponseEntity.ok(ApiResponse.success(testService.rejectTest(id, request, currentUserId)));
+    }
+
+    @PostMapping("/tests/{id}/publish")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Xuất bản đề thi (APPROVED/DRAFT -> PUBLISHED)")
+    public ResponseEntity<ApiResponse<ToeicTestResponse>> publishTest(@PathVariable Long id) {
+        return ResponseEntity.ok(ApiResponse.success(testService.publishTest(id)));
+    }
+
+    @PostMapping("/tests/{id}/archive")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Lưu trữ đề thi (PUBLISHED/APPROVED -> ARCHIVED)")
+    public ResponseEntity<ApiResponse<ToeicTestResponse>> archiveTest(@PathVariable Long id) {
+        return ResponseEntity.ok(ApiResponse.success(testService.archiveTest(id)));
+    }
+
+    @PostMapping("/tests/{id}/unarchive")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Khôi phục đề thi từ lưu trữ (ARCHIVED -> PUBLISHED)")
+    public ResponseEntity<ApiResponse<ToeicTestResponse>> unarchiveTest(@PathVariable Long id) {
+        return ResponseEntity.ok(ApiResponse.success(testService.unarchiveTest(id)));
+    }
+
+    @GetMapping("/tests/{id}/preview-paper")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    @Operation(summary = "Xem trước đề thi theo định dạng học sinh (đã ẩn đáp án và giải thích)")
+    public ResponseEntity<ApiResponse<ToeicTestDetailResponse>> getExamPaperPreview(@PathVariable Long id) {
+        return ResponseEntity.ok(ApiResponse.success(testService.getExamPaperPreview(id)));
+    }
+
+    @PostMapping("/tests/{id}/questions/single")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    @Operation(summary = "Thêm một câu hỏi mới trực tiếp vào bài test")
+    public ResponseEntity<ApiResponse<ToeicTestDetailResponse>> addSingleQuestionToTest(
+            @PathVariable Long id,
+            @Valid @RequestBody CreateQuestionRequest request) {
+        Long currentUserId = SecurityUtils.getCurrentUserId();
+        ToeicTestDetailResponse res = testService.addSingleQuestion(id, request, currentUserId);
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(res));
+    }
+
+    @PostMapping("/tests/{id}/questions/grouped")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    @Operation(summary = "Thêm một chùm câu hỏi / bài đọc mới trực tiếp vào bài test")
+    public ResponseEntity<ApiResponse<ToeicTestDetailResponse>> addGroupedQuestionsToTest(
+            @PathVariable Long id,
+            @Valid @RequestBody CreatePassageWithQuestionsRequest request) {
+        Long currentUserId = SecurityUtils.getCurrentUserId();
+        ToeicTestDetailResponse res = testService.addGroupedQuestions(id, request, currentUserId);
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(res));
+    }
+
+    @PostMapping(value = "/tests/{id}/import-excel", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    @Operation(summary = "Import nhanh các câu hỏi từ tệp Excel (.xlsx, .xls) trực tiếp vào bài test")
+    public ResponseEntity<ApiResponse<QuestionImportBatchResponse>> importExcelToTest(
+            @PathVariable Long id,
+            @RequestParam("file") MultipartFile file) {
+        Long currentUserId = SecurityUtils.getCurrentUserId();
+        QuestionImportBatchResponse res = importService.importQuestionsFromExcelToTest(id, file, currentUserId);
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(res));
+    }
+
+    @GetMapping("/tests/excel-template")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    @Operation(summary = "Tải về tệp mẫu Excel (.xlsx) chuẩn hóa để soạn câu hỏi")
+    public ResponseEntity<byte[]> downloadExcelTemplate() {
+        byte[] bytes = importService.generateExcelTemplate();
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"toeic_questions_template.xlsx\"")
+                .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                .body(bytes);
+    }
+
+    // ==========================================
+    // 6. Test Series (Bộ Đề Thi) APIs
+    // ==========================================
+
+    @GetMapping("/series")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    @Operation(summary = "Lấy danh sách tất cả bộ đề thi kèm thống kê số đề và ảnh bìa")
+    public ResponseEntity<ApiResponse<List<TestSeriesResponse>>> getAllSeries() {
+        return ResponseEntity.ok(ApiResponse.success(seriesService.getAllSeries()));
+    }
+
+    @GetMapping("/series/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    @Operation(summary = "Lấy thông tin chi tiết một bộ đề thi")
+    public ResponseEntity<ApiResponse<TestSeriesResponse>> getSeriesById(@PathVariable Long id) {
+        return ResponseEntity.ok(ApiResponse.success(seriesService.getSeriesById(id)));
+    }
+
+    @PostMapping("/series")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Tạo mới một bộ đề thi")
+    public ResponseEntity<ApiResponse<TestSeriesResponse>> createSeries(
+            @Valid @RequestBody CreateTestSeriesRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(seriesService.createSeries(request)));
+    }
+
+    @PutMapping("/series/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Cập nhật thông tin bộ đề thi (tên, mô tả, ảnh bìa)")
+    public ResponseEntity<ApiResponse<TestSeriesResponse>> updateSeries(
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateTestSeriesRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(seriesService.updateSeries(id, request)));
+    }
+
+    @PutMapping("/series/{id}/image")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Cập nhật ảnh bìa bộ đề thi và đồng bộ tự động xuống toàn bộ các đề thi trong bộ")
+    public ResponseEntity<ApiResponse<TestSeriesResponse>> updateSeriesImage(
+            @PathVariable Long id,
+            @RequestBody Map<String, String> body) {
+        String imageUrl = body.get("imageUrl");
+        return ResponseEntity.ok(ApiResponse.success(seriesService.updateSeriesImage(id, imageUrl)));
+    }
+
+    @PostMapping(value = "/series/{id}/upload-cover", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Tải lên tệp ảnh bìa cho bộ đề thi từ máy tính và tự động đồng bộ xuống tất cả test con")
+    public ResponseEntity<ApiResponse<TestSeriesResponse>> uploadSeriesCover(
+            @PathVariable Long id,
+            @RequestParam("file") MultipartFile file) {
+        String fileUrl = fileStorageService.uploadMedia("series/covers", file, "image");
+        return ResponseEntity.ok(ApiResponse.success(seriesService.updateSeriesImage(id, fileUrl)));
+    }
+
+    @DeleteMapping("/series/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Xóa mềm bộ đề thi")
+    public ResponseEntity<ApiResponse<Void>> deleteSeries(@PathVariable Long id) {
+        seriesService.deleteSeries(id);
+        return ResponseEntity.ok(ApiResponse.success(null));
+    }
+
+    // ==========================================
+    // 7. Seeding & Analytics APIs
     // ==========================================
 
     @PostMapping("/seed-test")

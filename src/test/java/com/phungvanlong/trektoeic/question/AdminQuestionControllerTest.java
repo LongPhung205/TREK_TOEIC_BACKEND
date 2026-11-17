@@ -10,6 +10,7 @@ import com.phungvanlong.trektoeic.question.dto.request.CreatePassageRequest;
 import com.phungvanlong.trektoeic.question.dto.request.CreateQuestionRequest;
 import com.phungvanlong.trektoeic.question.dto.request.CreateRandomTestRequest;
 import com.phungvanlong.trektoeic.question.dto.request.QuestionOrderItem;
+import com.phungvanlong.trektoeic.question.dto.request.RejectTestRequest;
 import com.phungvanlong.trektoeic.question.dto.request.ReorderTestQuestionsRequest;
 import com.phungvanlong.trektoeic.question.dto.request.UpdatePassageRequest;
 import com.phungvanlong.trektoeic.question.dto.request.UpdateQuestionRequest;
@@ -21,6 +22,7 @@ import com.phungvanlong.trektoeic.question.dto.response.ToeicTestDetailResponse;
 import com.phungvanlong.trektoeic.question.dto.response.ToeicTestResponse;
 import com.phungvanlong.trektoeic.question.enums.DifficultyLevel;
 import com.phungvanlong.trektoeic.question.enums.PassageType;
+import com.phungvanlong.trektoeic.question.enums.TestStatus;
 import com.phungvanlong.trektoeic.question.enums.TestType;
 import com.phungvanlong.trektoeic.question.service.QuestionImportService;
 import com.phungvanlong.trektoeic.question.service.QuestionPassageService;
@@ -365,5 +367,138 @@ class AdminQuestionControllerTest {
                 .andExpect(jsonPath("$.code").value(1000));
 
         verify(questionService).deleteQuestion(100L);
+    }
+
+    @Test
+    @DisplayName("Should submit test for review successfully")
+    void testSubmitReview_Success() throws Exception {
+        ToeicTestResponse res = ToeicTestResponse.builder()
+                .id(1L)
+                .testCode("TEST-SUBMIT-1")
+                .status(TestStatus.PENDING_REVIEW)
+                .build();
+
+        when(testService.submitReview(1L)).thenReturn(res);
+
+        mockMvc.perform(post("/api/admin/questions/tests/1/submit-review"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(1000))
+                .andExpect(jsonPath("$.data.id").value(1))
+                .andExpect(jsonPath("$.data.status").value("PENDING_REVIEW"));
+    }
+
+    @Test
+    @DisplayName("Should approve test successfully")
+    void testApproveTest_Success() throws Exception {
+        ToeicTestResponse res = ToeicTestResponse.builder()
+                .id(1L)
+                .testCode("TEST-APPROVE-1")
+                .status(TestStatus.APPROVED)
+                .build();
+
+        when(testService.approveTest(eq(1L), any())).thenReturn(res);
+
+        mockMvc.perform(post("/api/admin/questions/tests/1/approve"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(1000))
+                .andExpect(jsonPath("$.data.id").value(1))
+                .andExpect(jsonPath("$.data.status").value("APPROVED"));
+    }
+
+    @Test
+    @DisplayName("Should reject test with reason successfully")
+    void testRejectTest_Success() throws Exception {
+        RejectTestRequest req = RejectTestRequest.builder()
+                .rejectionReason("Cần bổ sung lời giải thích chi tiết hơn.")
+                .build();
+
+        ToeicTestResponse res = ToeicTestResponse.builder()
+                .id(1L)
+                .testCode("TEST-REJECT-1")
+                .status(TestStatus.REJECTED)
+                .rejectionReason("Cần bổ sung lời giải thích chi tiết hơn.")
+                .build();
+
+        when(testService.rejectTest(eq(1L), any(RejectTestRequest.class), any())).thenReturn(res);
+
+        mockMvc.perform(post("/api/admin/questions/tests/1/reject")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(req)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(1000))
+                .andExpect(jsonPath("$.data.id").value(1))
+                .andExpect(jsonPath("$.data.status").value("REJECTED"))
+                .andExpect(jsonPath("$.data.rejectionReason").value("Cần bổ sung lời giải thích chi tiết hơn."));
+    }
+
+    @Test
+    @DisplayName("Should publish test successfully")
+    void testPublishTest_Success() throws Exception {
+        ToeicTestResponse res = ToeicTestResponse.builder()
+                .id(1L)
+                .testCode("TEST-PUBLISH-1")
+                .status(TestStatus.PUBLISHED)
+                .build();
+
+        when(testService.publishTest(1L)).thenReturn(res);
+
+        mockMvc.perform(post("/api/admin/questions/tests/1/publish"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(1000))
+                .andExpect(jsonPath("$.data.id").value(1))
+                .andExpect(jsonPath("$.data.status").value("PUBLISHED"));
+    }
+
+    @Test
+    @DisplayName("Should archive test successfully")
+    void testArchiveTest_Success() throws Exception {
+        ToeicTestResponse res = ToeicTestResponse.builder()
+                .id(1L)
+                .testCode("TEST-ARCHIVE-1")
+                .status(TestStatus.ARCHIVED)
+                .build();
+
+        when(testService.archiveTest(1L)).thenReturn(res);
+
+        mockMvc.perform(post("/api/admin/questions/tests/1/archive"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(1000))
+                .andExpect(jsonPath("$.data.id").value(1))
+                .andExpect(jsonPath("$.data.status").value("ARCHIVED"));
+    }
+
+    @Test
+    @DisplayName("Should unarchive test successfully")
+    void testUnarchiveTest_Success() throws Exception {
+        ToeicTestResponse res = ToeicTestResponse.builder()
+                .id(1L)
+                .testCode("TEST-UNARCHIVE-1")
+                .status(TestStatus.PUBLISHED)
+                .build();
+
+        when(testService.unarchiveTest(1L)).thenReturn(res);
+
+        mockMvc.perform(post("/api/admin/questions/tests/1/unarchive"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(1000))
+                .andExpect(jsonPath("$.data.id").value(1))
+                .andExpect(jsonPath("$.data.status").value("PUBLISHED"));
+    }
+
+    @Test
+    @DisplayName("Should get exam paper preview with masked answers")
+    void testGetExamPaperPreview_Success() throws Exception {
+        ToeicTestDetailResponse detail = ToeicTestDetailResponse.builder()
+                .test(ToeicTestResponse.builder().id(1L).testCode("TEST-PREVIEW-1").build())
+                .questions(Collections.emptyList())
+                .build();
+
+        when(testService.getExamPaperPreview(1L)).thenReturn(detail);
+
+        mockMvc.perform(get("/api/admin/questions/tests/1/preview-paper"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(1000))
+                .andExpect(jsonPath("$.data.test.id").value(1))
+                .andExpect(jsonPath("$.data.test.testCode").value("TEST-PREVIEW-1"));
     }
 }

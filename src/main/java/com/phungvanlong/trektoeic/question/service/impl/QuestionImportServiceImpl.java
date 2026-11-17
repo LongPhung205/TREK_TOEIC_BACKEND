@@ -28,7 +28,20 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.CellStyle;
+import org.apache.poi.ss.usermodel.DateUtil;
+import org.apache.poi.ss.usermodel.FillPatternType;
+import org.apache.poi.ss.usermodel.Font;
+import org.apache.poi.ss.usermodel.HorizontalAlignment;
+import org.apache.poi.ss.usermodel.IndexedColors;
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.ss.usermodel.WorkbookFactory;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -201,7 +214,30 @@ public class QuestionImportServiceImpl implements QuestionImportService {
                             String optD = (partNumber == 2) ? null : choiceMap.getOrDefault("D", "");
 
                             String questionCode = seriesCode + "-T" + actualTestNumber + "-Q" + qIndex;
-                            String qImageUrl = (partNumber == 1 && !images.isEmpty()) ? images.get(0) : null;
+
+                            String qImageUrl = null;
+                            if (!images.isEmpty()) {
+                                if (partNumber == 1) {
+                                    qImageUrl = images.get(0);
+                                } else if (partNumber == 3 || partNumber == 4) {
+                                    boolean hasGraphicInGroup = false;
+                                    for (JsonNode subQ : subQuestionsNode) {
+                                        if (subQ.path("title").asText("").toLowerCase().contains("graphic")) {
+                                            hasGraphicInGroup = true;
+                                            break;
+                                        }
+                                    }
+                                    if (hasGraphicInGroup) {
+                                        if (qTitle.toLowerCase().contains("graphic")) {
+                                            qImageUrl = images.get(0);
+                                        }
+                                    } else if (qOrderInGroup == subQuestionsNode.size()) {
+                                        qImageUrl = images.get(0);
+                                    }
+                                } else if (partNumber == 6 || partNumber == 7) {
+                                    qImageUrl = images.get(0);
+                                }
+                            }
                             String qAudioUrl = (audioUrl != null && !audioUrl.isBlank()) ? audioUrl : null;
 
                             Question question = questionRepository.findByQuestionCode(questionCode).orElse(null);
@@ -321,5 +357,259 @@ public class QuestionImportServiceImpl implements QuestionImportService {
             return PassageType.ARTICLE;
         }
         return PassageType.ARTICLE;
+    }
+
+    @Override
+    @Transactional
+    public QuestionImportBatchResponse importQuestionsFromExcelToTest(
+            Long testId,
+            MultipartFile file,
+            Long accountId
+    ) {
+        if (file == null || file.isEmpty()) {
+            throw new AppException(ErrorCode.IMPORT_FILE_EMPTY);
+        }
+
+        ToeicTest test = testRepository.findById(testId)
+                .orElseThrow(() -> new AppException(ErrorCode.TEST_NOT_FOUND));
+
+        if (test.getStatus() != TestStatus.DRAFT && test.getStatus() != TestStatus.REJECTED) {
+            throw new AppException(ErrorCode.TEST_NOT_MODIFIABLE);
+        }
+
+        Account creator = null;
+        if (accountId != null) {
+            creator = accountRepository.findById(accountId).orElse(null);
+        }
+
+        List<String> logs = new ArrayList<>();
+        List<Long> importedQuestionIds = new ArrayList<>();
+        Map<String, QuestionPassage> passageCache = new HashMap<>();
+
+        try (Workbook workbook = WorkbookFactory.create(file.getInputStream())) {
+            Sheet sheet = workbook.getSheetAt(0);
+            int lastRowNum = sheet.getLastRowNum();
+            logs.add("Bắt đầu xử lý file Excel: " + file.getOriginalFilename() + " (" + lastRowNum + " dòng)");
+
+            short currentMaxOrder = testQuestionRepository.findFirstByTestIdOrderByDisplayOrderDesc(testId)
+                    .map(TestQuestion::getDisplayOrder)
+                    .orElse((short) 0);
+
+            for (int r = 1; r <= lastRowNum; r++) {
+                Row row = sheet.getRow(r);
+                if (row == null) continue;
+
+                String partStr = getCellStringValue(row.getCell(0));
+                String questionText = getCellStringValue(row.getCell(1));
+                String optA = getCellStringValue(row.getCell(2));
+                String optB = getCellStringValue(row.getCell(3));
+                String optC = getCellStringValue(row.getCell(4));
+                String optD = getCellStringValue(row.getCell(5));
+                String correctOpt = getCellStringValue(row.getCell(6)).toUpperCase();
+                String diffStr = getCellStringValue(row.getCell(7));
+                String explanation = getCellStringValue(row.getCell(8));
+                String audioUrl = getCellStringValue(row.getCell(9));
+                String imageUrl = getCellStringValue(row.getCell(10));
+                String passageTitle = getCellStringValue(row.getCell(11));
+                String passageText = getCellStringValue(row.getCell(12));
+
+                if (partStr.isBlank() && questionText.isBlank() && optA.isBlank()) {
+                    continue;
+                }
+
+                short part = 5;
+                try {
+                    String cleanPart = partStr.replaceAll("[^0-9]", "");
+                    if (!cleanPart.isBlank()) {
+                        part = Short.parseShort(cleanPart);
+                    }
+                } catch (Exception ignored) {
+                    part = 5;
+                }
+                if (part < 1 || part > 7) part = 5;
+
+                if (correctOpt.isBlank() || !List.of("A", "B", "C", "D").contains(correctOpt)) {
+                    correctOpt = "A";
+                }
+
+                DifficultyLevel diff = resolveDifficulty(diffStr);
+                if (explanation.isBlank()) {
+                    explanation = "Chưa có lời giải chi tiết";
+                }
+
+                QuestionPassage passage = null;
+                if (!passageTitle.isBlank() || !passageText.isBlank()) {
+                    String pKey = part + ":" + passageTitle + ":" + passageText;
+                    passage = passageCache.get(pKey);
+                    if (passage == null) {
+                        String pCode = "PAS-" + test.getTestCode() + "-P" + part + "-" + (passageCache.size() + 1);
+                        passage = QuestionPassage.builder()
+                                .passageCode(pCode)
+                                .partNumber(part)
+                                .passageTitle(!passageTitle.isBlank() ? passageTitle : "Đoạn văn Part " + part)
+                                .passageText(passageText)
+                                .audioUrl(!audioUrl.isBlank() && (part == 3 || part == 4) ? audioUrl : null)
+                                .passageType(resolvePassageType(part, !imageUrl.isBlank() ? 1 : 0))
+                                .createdBy(creator)
+                                .build();
+                        passage = passageRepository.save(passage);
+                        passageCache.put(pKey, passage);
+                        logs.add("Tạo đoạn văn/chùm câu Part " + part + ": " + passage.getPassageTitle());
+                    }
+                }
+
+                currentMaxOrder++;
+                String qCode = test.getTestCode() + "-Q" + currentMaxOrder;
+
+                Question q = Question.builder()
+                        .questionCode(qCode)
+                        .passage(passage)
+                        .partNumber(part)
+                        .questionNumberInPart(currentMaxOrder)
+                        .questionText(!questionText.isBlank() ? questionText : "Câu hỏi #" + currentMaxOrder)
+                        .audioUrl(!audioUrl.isBlank() ? audioUrl : (passage != null ? passage.getAudioUrl() : null))
+                        .imageUrl(!imageUrl.isBlank() ? imageUrl : null)
+                        .optionA(!optA.isBlank() ? optA : "Đáp án A")
+                        .optionB(!optB.isBlank() ? optB : "Đáp án B")
+                        .optionC(!optC.isBlank() ? optC : (part == 2 ? null : "Đáp án C"))
+                        .optionD(!optD.isBlank() ? optD : (part == 2 ? null : "Đáp án D"))
+                        .correctOption(correctOpt)
+                        .difficulty(diff)
+                        .explanation(explanation)
+                        .transcript(passage != null ? passage.getPassageText() : null)
+                        .createdBy(creator)
+                        .build();
+
+                q = questionRepository.save(q);
+
+                String section = part <= 4 ? "LISTENING" : "READING";
+                TestQuestion tq = TestQuestion.builder()
+                        .test(test)
+                        .question(q)
+                        .displayOrder(currentMaxOrder)
+                        .section(section)
+                        .build();
+                testQuestionRepository.save(tq);
+
+                importedQuestionIds.add(q.getId());
+            }
+
+            long total = testQuestionRepository.countByTestId(testId);
+            test.setTotalQuestions((short) total);
+            testRepository.save(test);
+
+            logs.add("Đã gán thành công " + importedQuestionIds.size() + " câu hỏi từ Excel vào bài test " + test.getTestCode());
+        } catch (Exception e) {
+            log.error("Error importing Excel for testId={}: {}", testId, e.getMessage(), e);
+            throw new AppException(ErrorCode.IMPORT_FAILED, "Lỗi đọc file Excel: " + e.getMessage());
+        }
+
+        String batchCode = "BATCH-EXCEL-" + System.currentTimeMillis();
+        QuestionImportBatch batch = QuestionImportBatch.builder()
+                .batchCode(batchCode)
+                .fileName(file.getOriginalFilename())
+                .sourceType("EXCEL")
+                .series(test.getSeries())
+                .testNumber(test.getTestNumber())
+                .totalRows(importedQuestionIds.size())
+                .successfulRows(importedQuestionIds.size())
+                .failedRows(0)
+                .errorLog(String.join("\n", logs))
+                .importedBy(creator)
+                .build();
+        batch = batchRepository.save(batch);
+
+        return questionMapper.toImportBatchResponse(batch);
+    }
+
+    @Override
+    public byte[] generateExcelTemplate() {
+        try (Workbook workbook = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            Sheet sheet = workbook.createSheet("TOEIC Questions");
+
+            CellStyle headerStyle = workbook.createCellStyle();
+            Font font = workbook.createFont();
+            font.setBold(true);
+            font.setColor(IndexedColors.WHITE.getIndex());
+            headerStyle.setFont(font);
+            headerStyle.setFillForegroundColor(IndexedColors.ROYAL_BLUE.getIndex());
+            headerStyle.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+            headerStyle.setAlignment(HorizontalAlignment.CENTER);
+
+            String[] headers = {
+                    "Part (1-7)",
+                    "Nội dung câu hỏi",
+                    "Đáp án A",
+                    "Đáp án B",
+                    "Đáp án C",
+                    "Đáp án D",
+                    "Đáp án đúng (A/B/C/D)",
+                    "Độ khó (EASY/MEDIUM/HARD)",
+                    "Giải thích đáp án",
+                    "Audio URL",
+                    "Image URL",
+                    "Tiêu đề đoạn văn (Part 3/4/6/7)",
+                    "Nội dung đoạn văn / bài đọc"
+            };
+
+            Row headerRow = sheet.createRow(0);
+            for (int i = 0; i < headers.length; i++) {
+                Cell cell = headerRow.createCell(i);
+                cell.setCellValue(headers[i]);
+                cell.setCellStyle(headerStyle);
+            }
+
+            String[][] sampleData = {
+                    {"1", "Where is the woman standing?", "Next to the counter", "Under the tree", "Behind the door", "Across the street", "A", "EASY", "Người phụ nữ đang đứng cạnh quầy phục vụ", "https://example.com/audio1.mp3", "https://example.com/photo1.jpg", "", ""},
+                    {"2", "When will the meeting start?", "At two o'clock", "Yes, in the conference room", "Mr. John will lead it", "", "A", "MEDIUM", "Hỏi When trả lời mốc thời gian At two o'clock", "https://example.com/audio2.mp3", "", "", ""},
+                    {"5", "The manager requested that all employees ______ the safety training.", "complete", "completes", "completed", "completion", "A", "MEDIUM", "Cấu trúc giả định request that + S + V (bare-infinitive)", "", "", "", ""},
+                    {"7", "What is the purpose of the email?", "To announce a schedule change", "To invite customers to an event", "To confirm an order", "To decline an offer", "A", "MEDIUM", "Mục đích thông báo thay đổi lịch trình được nêu ở đoạn 1", "", "", "Important Schedule Update", "Dear all staff, please note that tomorrow's meeting will be postponed to 3 PM due to maintenance."},
+                    {"7", "What time will the meeting take place?", "At 9 AM", "At 12 PM", "At 3 PM", "At 5 PM", "C", "EASY", "Theo nội dung email, cuộc họp diễn ra lúc 3 PM", "", "", "Important Schedule Update", "Dear all staff, please note that tomorrow's meeting will be postponed to 3 PM due to maintenance."}
+            };
+
+            for (int r = 0; r < sampleData.length; r++) {
+                Row row = sheet.createRow(r + 1);
+                for (int c = 0; c < sampleData[r].length; c++) {
+                    row.createCell(c).setCellValue(sampleData[r][c]);
+                }
+            }
+
+            for (int i = 0; i < headers.length; i++) {
+                sheet.autoSizeColumn(i);
+            }
+
+            workbook.write(out);
+            return out.toByteArray();
+        } catch (Exception e) {
+            log.error("Failed to generate Excel template: {}", e.getMessage(), e);
+            throw new AppException(ErrorCode.EXPORT_FAILED, "Không thể tạo tệp mẫu Excel");
+        }
+    }
+
+    private String getCellStringValue(Cell cell) {
+        if (cell == null) return "";
+        switch (cell.getCellType()) {
+            case STRING:
+                return cell.getStringCellValue().trim();
+            case NUMERIC:
+                if (DateUtil.isCellDateFormatted(cell)) {
+                    return cell.getDateCellValue().toString();
+                }
+                double num = cell.getNumericCellValue();
+                if (num == (long) num) {
+                    return String.valueOf((long) num);
+                }
+                return String.valueOf(num);
+            case BOOLEAN:
+                return String.valueOf(cell.getBooleanCellValue());
+            case FORMULA:
+                try {
+                    return cell.getStringCellValue().trim();
+                } catch (Exception e) {
+                    return String.valueOf(cell.getNumericCellValue());
+                }
+            default:
+                return "";
+        }
     }
 }

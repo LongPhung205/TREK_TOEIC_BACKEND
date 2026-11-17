@@ -11,10 +11,12 @@ import com.phungvanlong.trektoeic.question.enums.DifficultyLevel;
 import com.phungvanlong.trektoeic.question.enums.PassageType;
 import com.phungvanlong.trektoeic.question.enums.TestStatus;
 import com.phungvanlong.trektoeic.question.enums.TestType;
+import com.phungvanlong.trektoeic.question.entity.TestSeries;
 import com.phungvanlong.trektoeic.question.repository.QuestionImportBatchRepository;
 import com.phungvanlong.trektoeic.question.repository.QuestionPassageRepository;
 import com.phungvanlong.trektoeic.question.repository.QuestionRepository;
 import com.phungvanlong.trektoeic.question.repository.TestQuestionRepository;
+import com.phungvanlong.trektoeic.question.repository.TestSeriesRepository;
 import com.phungvanlong.trektoeic.question.repository.ToeicTestRepository;
 import com.phungvanlong.trektoeic.question.service.QuestionSeedService;
 import lombok.RequiredArgsConstructor;
@@ -48,6 +50,7 @@ public class QuestionSeedServiceImpl implements QuestionSeedService {
     private final ToeicTestRepository testRepository;
     private final TestQuestionRepository testQuestionRepository;
     private final QuestionImportBatchRepository batchRepository;
+    private final TestSeriesRepository seriesRepository;
     private final ObjectMapper objectMapper;
 
     @Value("${exam.seed.data-path:d:/TREK_TOEIC/DeThi_Toeic}")
@@ -85,6 +88,10 @@ public class QuestionSeedServiceImpl implements QuestionSeedService {
                 throw new IllegalArgumentException("Expected array of parts in " + jsonPath);
             }
 
+            TestSeries testSeries = seriesRepository.findBySeriesNameIgnoreCaseAndIsDeletedFalse(series.trim())
+                    .orElse(null);
+            String coverImage = testSeries != null ? testSeries.getImageUrl() : null;
+
             ToeicTest toeicTest = ToeicTest.builder()
                     .testCode(testCode)
                     .title(series + " Test " + testNumber)
@@ -94,6 +101,8 @@ public class QuestionSeedServiceImpl implements QuestionSeedService {
                     .durationMinutes((short) 120)
                     .status(TestStatus.PUBLISHED)
                     .series(series)
+                    .testSeries(testSeries)
+                    .imageUrl(coverImage)
                     .testNumber(testNumber)
                     .build();
 
@@ -101,6 +110,7 @@ public class QuestionSeedServiceImpl implements QuestionSeedService {
 
             int groupIndex = 0;
             int totalQuestionsSaved = 0;
+            List<TestQuestion> testQuestionsToSave = new ArrayList<>();
 
             for (JsonNode partNode : rootNode) {
                 String partName = partNode.path("part_name").asText("Part 1");
@@ -176,7 +186,29 @@ public class QuestionSeedServiceImpl implements QuestionSeedService {
 
                             String questionCode = seriesCode + "-T" + testNumber + "-Q" + qIndex;
 
-                            String qImageUrl = (partNumber == 1 && !images.isEmpty()) ? images.get(0) : null;
+                            String qImageUrl = null;
+                            if (!images.isEmpty()) {
+                                if (partNumber == 1) {
+                                    qImageUrl = images.get(0);
+                                } else if (partNumber == 3 || partNumber == 4) {
+                                    boolean hasGraphicInGroup = false;
+                                    for (JsonNode subQ : subQuestionsNode) {
+                                        if (subQ.path("title").asText("").toLowerCase().contains("graphic")) {
+                                            hasGraphicInGroup = true;
+                                            break;
+                                        }
+                                    }
+                                    if (hasGraphicInGroup) {
+                                        if (qTitle.toLowerCase().contains("graphic")) {
+                                            qImageUrl = images.get(0);
+                                        }
+                                    } else if (qOrderInGroup == subQuestionsNode.size()) {
+                                        qImageUrl = images.get(0);
+                                    }
+                                } else if (partNumber == 6 || partNumber == 7) {
+                                    qImageUrl = images.get(0);
+                                }
+                            }
                             String qAudioUrl = (audioUrl != null && !audioUrl.isBlank()) ? audioUrl : null;
 
                             Question question = questionRepository.findByQuestionCode(questionCode)
@@ -202,6 +234,11 @@ public class QuestionSeedServiceImpl implements QuestionSeedService {
                                         .explanation(explanation.isBlank() ? "Đáp án: " + rightAnswer : explanation)
                                         .build();
                                 question = questionRepository.save(question);
+                            } else {
+                                if (qImageUrl != null && (question.getImageUrl() == null || !qImageUrl.equals(question.getImageUrl()))) {
+                                    question.setImageUrl(qImageUrl);
+                                    question = questionRepository.save(question);
+                                }
                             }
 
                             String section = (qIndex <= 100) ? "LISTENING" : "READING";
@@ -211,12 +248,16 @@ public class QuestionSeedServiceImpl implements QuestionSeedService {
                                     .displayOrder(qIndex)
                                     .section(section)
                                     .build();
-                            testQuestionRepository.save(testQuestion);
+                            testQuestionsToSave.add(testQuestion);
 
                             totalQuestionsSaved++;
                         }
                     }
                 }
+            }
+
+            if (!testQuestionsToSave.isEmpty()) {
+                testQuestionRepository.saveAll(testQuestionsToSave);
             }
 
             QuestionImportBatch batch = QuestionImportBatch.builder()
