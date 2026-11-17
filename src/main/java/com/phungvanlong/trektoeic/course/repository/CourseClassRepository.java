@@ -46,6 +46,12 @@ public interface CourseClassRepository extends JpaRepository<CourseClass, Long>,
 
     long countByIsDeletedFalse();
 
+    @org.springframework.data.jpa.repository.Modifying
+    @Query("UPDATE CourseClass c SET c.status = :newStatus WHERE c.startDate <= :today AND c.status IN :eligibleStatuses AND c.isDeleted = false")
+    int autoTransitionClassesToStatus(@Param("today") java.time.LocalDate today,
+                                      @Param("eligibleStatuses") java.util.Collection<ClassStatus> eligibleStatuses,
+                                      @Param("newStatus") ClassStatus newStatus);
+
     List<CourseClass> findByIsDeletedFalseOrderByStartDateAsc();
 
     /**

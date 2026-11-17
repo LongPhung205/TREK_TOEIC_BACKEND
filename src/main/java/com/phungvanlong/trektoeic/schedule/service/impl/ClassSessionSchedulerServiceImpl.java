@@ -258,8 +258,9 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional
     public ClassKpiStatsResponse getClassKpiStats() {
+        autoTransitionStartedClasses();
         long totalClasses = courseClassRepository.countByIsDeletedFalse();
         long openClasses = courseClassRepository.countByStatusAndIsDeletedFalse(ClassStatus.OPEN);
         long inProgressClasses = courseClassRepository.countByStatusAndIsDeletedFalse(ClassStatus.IN_PROGRESS);
@@ -278,8 +279,9 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional
     public PageResponse<ClassSummaryResponse> getClassList(ClassFilterRequest filter, Pageable pageable) {
+        autoTransitionStartedClasses();
         Specification<CourseClass> spec = CourseClassSpecification.filter(filter);
         Page<CourseClass> page = courseClassRepository.findAll(spec, pageable);
 
@@ -298,8 +300,9 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional
     public ClassSummaryResponse getClassSummary(Long classId) {
+        autoTransitionStartedClasses();
         CourseClass courseClass = courseClassRepository.findByIdAndIsDeletedFalse(classId)
                 .orElseThrow(() -> new AppException(ErrorCode.CLASS_NOT_FOUND));
 
@@ -341,6 +344,11 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
             endDate = request.getStartDate().plusWeeks(durationWeeks);
         }
 
+        ClassStatus initialStatus = ClassStatus.OPEN;
+        if (request.getStartDate() != null && !request.getStartDate().isAfter(LocalDate.now())) {
+            initialStatus = ClassStatus.IN_PROGRESS;
+        }
+
         CourseClass courseClass = CourseClass.builder()
                 .course(course)
                 .teacher(teacher)
@@ -355,7 +363,7 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
                 .endDate(endDate)
                 .maxStudents(request.getMaxStudents())
                 .currentStudents(0)
-                .status(ClassStatus.OPEN)
+                .status(initialStatus)
                 .bannerUrl(request.getBannerUrl() != null && !request.getBannerUrl().isBlank() ? request.getBannerUrl().trim() : null)
                 .build();
 
@@ -395,7 +403,12 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
         courseClass.setRoomOrLink(request.getRoomOrLink());
         courseClass.setStartDate(request.getStartDate());
         courseClass.setMaxStudents(request.getMaxStudents());
-        courseClass.setStatus(request.getStatus());
+        ClassStatus targetStatus = request.getStatus();
+        if ((targetStatus == null || targetStatus == ClassStatus.OPEN || targetStatus == ClassStatus.FULL)
+                && request.getStartDate() != null && !request.getStartDate().isAfter(LocalDate.now())) {
+            targetStatus = ClassStatus.IN_PROGRESS;
+        }
+        courseClass.setStatus(targetStatus != null ? targetStatus : courseClass.getStatus());
         if (request.getBannerUrl() != null) {
             courseClass.setBannerUrl(request.getBannerUrl().trim().isEmpty() ? null : request.getBannerUrl().trim());
         }
@@ -455,6 +468,27 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
         courseClass.setDeleted(true);
         courseClassRepository.save(courseClass);
         log.info("Đã xóa mềm lớp học: id={}, code={}", classId, courseClass.getClassCode());
+    }
+
+    @Override
+    @Transactional
+    public int autoTransitionStartedClasses() {
+        LocalDate today = LocalDate.now();
+        int updated = courseClassRepository.autoTransitionClassesToStatus(
+                today,
+                List.of(ClassStatus.OPEN, ClassStatus.FULL),
+                ClassStatus.IN_PROGRESS
+        );
+        if (updated > 0) {
+            log.info("Đã tự động chuyển đổi {} lớp học đến ngày khai giảng sang trạng thái IN_PROGRESS (đang dạy)", updated);
+        }
+        return updated;
+    }
+
+    @org.springframework.scheduling.annotation.Scheduled(fixedRate = 300000)
+    @Transactional
+    public void sweepStartedClassesScheduled() {
+        autoTransitionStartedClasses();
     }
 
     // ===================================================================

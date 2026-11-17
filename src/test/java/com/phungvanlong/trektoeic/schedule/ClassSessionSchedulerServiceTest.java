@@ -299,4 +299,16 @@ class ClassSessionSchedulerServiceTest {
         verify(scheduledSessionRepository).saveAll(any());
         verify(courseClassRepository, atLeastOnce()).save(any(CourseClass.class));
     }
+
+    @Test
+    @DisplayName("Tự động chuyển trạng thái lớp sang IN_PROGRESS khi đến ngày khai giảng")
+    void testAutoTransitionStartedClasses() {
+        when(courseClassRepository.autoTransitionClassesToStatus(any(LocalDate.class), any(), eq(ClassStatus.IN_PROGRESS)))
+                .thenReturn(3);
+
+        int transitioned = schedulerService.autoTransitionStartedClasses();
+
+        assertEquals(3, transitioned);
+        verify(courseClassRepository).autoTransitionClassesToStatus(any(LocalDate.class), any(), eq(ClassStatus.IN_PROGRESS));
+    }
 }
