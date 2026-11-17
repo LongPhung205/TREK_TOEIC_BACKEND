@@ -24,6 +24,8 @@ public class TeacherClassSummaryResponse {
     private String classroomName;
     private String roomOrLink;
     private String bannerUrl;
+    private Long teacherId;
+    private String teacherName;
     private Integer currentStudents;
     private Integer maxStudents;
     private Double capacityRatePercent;

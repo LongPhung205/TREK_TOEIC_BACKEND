@@ -177,6 +177,13 @@ public class TeacherDashboardServiceImpl implements TeacherDashboardService {
         String courseTitle = c.getCourse() != null ? c.getCourse().getCourseName() : null;
         Integer targetScore = c.getCourse() != null ? c.getCourse().getTargetScore() : null;
 
+        String teacherName = null;
+        if (c.getTeacher() != null) {
+            teacherName = c.getTeacher().getUserProfile() != null
+                    ? c.getTeacher().getUserProfile().getFullName()
+                    : c.getTeacher().getEmail();
+        }
+
         return TeacherClassSummaryResponse.builder()
                 .classId(c.getId())
                 .classCode(c.getClassCode())
@@ -187,6 +194,8 @@ public class TeacherDashboardServiceImpl implements TeacherDashboardService {
                 .classroomName(c.getRoomOrLink())
                 .roomOrLink(c.getRoomOrLink())
                 .bannerUrl(c.getBannerUrl() != null && !c.getBannerUrl().isBlank() ? c.getBannerUrl() : (c.getCourse() != null ? c.getCourse().getBannerUrl() : null))
+                .teacherId(c.getTeacherId())
+                .teacherName(teacherName)
                 .currentStudents(current)
                 .maxStudents(max)
                 .capacityRatePercent(capacityRate)
