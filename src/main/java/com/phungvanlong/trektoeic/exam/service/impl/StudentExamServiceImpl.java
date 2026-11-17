@@ -1,0 +1,682 @@
+package com.phungvanlong.trektoeic.exam.service.impl;
+
+import com.phungvanlong.trektoeic.account.entity.Account;
+import com.phungvanlong.trektoeic.account.repository.AccountRepository;
+import com.phungvanlong.trektoeic.common.exception.AppException;
+import com.phungvanlong.trektoeic.common.exception.ErrorCode;
+import com.phungvanlong.trektoeic.common.util.SecurityUtils;
+import com.phungvanlong.trektoeic.exam.dto.request.SaveProgressRequest;
+import com.phungvanlong.trektoeic.exam.dto.request.StartPracticeRequest;
+import com.phungvanlong.trektoeic.exam.dto.request.StudentAnswerDto;
+import com.phungvanlong.trektoeic.exam.dto.request.SubmitAttemptRequest;
+import com.phungvanlong.trektoeic.exam.dto.response.AttemptProgressResponse;
+import com.phungvanlong.trektoeic.exam.dto.response.AttemptResultResponse;
+import com.phungvanlong.trektoeic.exam.dto.response.AttemptReviewResponse;
+import com.phungvanlong.trektoeic.exam.dto.response.AttemptStartResponse;
+import com.phungvanlong.trektoeic.exam.dto.response.ExamQuestionItemResponse;
+import com.phungvanlong.trektoeic.exam.dto.response.MyAttemptItemResponse;
+import com.phungvanlong.trektoeic.exam.dto.response.PartStatDto;
+import com.phungvanlong.trektoeic.exam.dto.response.QuestionReviewItemResponse;
+import com.phungvanlong.trektoeic.exam.dto.response.StudentExamTestItemResponse;
+import com.phungvanlong.trektoeic.exam.entity.ExamAnswer;
+import com.phungvanlong.trektoeic.exam.entity.ExamAttempt;
+import com.phungvanlong.trektoeic.exam.enums.AttemptMode;
+import com.phungvanlong.trektoeic.exam.enums.AttemptStatus;
+import com.phungvanlong.trektoeic.exam.repository.ExamAnswerRepository;
+import com.phungvanlong.trektoeic.exam.repository.ExamAttemptRepository;
+import com.phungvanlong.trektoeic.exam.service.ExamRedisService;
+import com.phungvanlong.trektoeic.exam.service.StudentExamService;
+import com.phungvanlong.trektoeic.exam.service.ToeicScoreCalculator;
+import com.phungvanlong.trektoeic.question.entity.Question;
+import com.phungvanlong.trektoeic.question.entity.QuestionPassage;
+import com.phungvanlong.trektoeic.question.entity.TestQuestion;
+import com.phungvanlong.trektoeic.question.entity.ToeicTest;
+import com.phungvanlong.trektoeic.question.enums.TestStatus;
+import com.phungvanlong.trektoeic.question.repository.QuestionRepository;
+import com.phungvanlong.trektoeic.question.repository.TestQuestionRepository;
+import com.phungvanlong.trektoeic.question.repository.ToeicTestRepository;
+import jakarta.persistence.criteria.Predicate;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+@Slf4j
+public class StudentExamServiceImpl implements StudentExamService {
+
+    private final ToeicTestRepository testRepository;
+    private final TestQuestionRepository testQuestionRepository;
+    private final QuestionRepository questionRepository;
+    private final ExamAttemptRepository attemptRepository;
+    private final ExamAnswerRepository answerRepository;
+    private final AccountRepository accountRepository;
+    private final ToeicScoreCalculator scoreCalculator;
+    private final ExamRedisService examRedisService;
+
+    private static final String[] PART_NAMES = {
+            "",
+            "Part 1: Photographs",
+            "Part 2: Question - Response",
+            "Part 3: Conversations",
+            "Part 4: Short Talks",
+            "Part 5: Incomplete Sentences",
+            "Part 6: Text Completion",
+            "Part 7: Reading Comprehension"
+    };
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<StudentExamTestItemResponse> getAvailableTests(
+            String series, String statusFilter, String keyword, Pageable pageable) {
+
+        Long currentUserId = SecurityUtils.getCurrentUserId();
+
+        Specification<ToeicTest> spec = (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            predicates.add(cb.equal(root.get("status"), TestStatus.PUBLISHED));
+            predicates.add(cb.isFalse(root.get("isDeleted")));
+
+            if (series != null && !series.trim().isEmpty() && !"ALL".equalsIgnoreCase(series)) {
+                predicates.add(cb.equal(root.get("series"), series.trim()));
+            }
+
+            if (keyword != null && !keyword.trim().isEmpty()) {
+                String pattern = "%" + keyword.trim().toLowerCase() + "%";
+                predicates.add(cb.or(
+                        cb.like(cb.lower(root.get("title")), pattern),
+                        cb.like(cb.lower(root.get("testCode")), pattern)
+                ));
+            }
+
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
+
+        Page<ToeicTest> testPage = testRepository.findAll(spec, pageable);
+
+        List<StudentExamTestItemResponse> items = testPage.getContent().stream()
+                .map(test -> mapToStudentTestItem(test, currentUserId))
+                .filter(item -> {
+                    if ("ATTEMPTED".equalsIgnoreCase(statusFilter)) {
+                        return Boolean.TRUE.equals(item.getHasCompletedByMe());
+                    } else if ("NOT_ATTEMPTED".equalsIgnoreCase(statusFilter)) {
+                        return !Boolean.TRUE.equals(item.getHasCompletedByMe());
+                    }
+                    return true;
+                })
+                .collect(Collectors.toList());
+
+        return new PageImpl<>(items, pageable, testPage.getTotalElements());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public StudentExamTestItemResponse getTestOverview(Long testId) {
+        Long currentUserId = SecurityUtils.getCurrentUserId();
+        ToeicTest test = testRepository.findById(testId)
+                .filter(t -> !t.isDeleted() && t.getStatus() == TestStatus.PUBLISHED)
+                .orElseThrow(() -> new AppException(ErrorCode.TEST_NOT_FOUND));
+
+        return mapToStudentTestItem(test, currentUserId);
+    }
+
+    @Override
+    @Transactional
+    public AttemptStartResponse startExamAttempt(Long testId) {
+        Long currentUserId = SecurityUtils.getCurrentUserId();
+        Account account = getAccount(currentUserId);
+
+        ToeicTest test = testRepository.findById(testId)
+                .filter(t -> !t.isDeleted() && t.getStatus() == TestStatus.PUBLISHED)
+                .orElseThrow(() -> new AppException(ErrorCode.TEST_NOT_FOUND));
+
+        // Kiểm tra xem học viên có phiên làm bài IN_PROGRESS còn hạn không
+        Optional<ExamAttempt> existingAttemptOpt = attemptRepository.findFirstByAccountIdAndTestIdAndStatus(
+                currentUserId, testId, AttemptStatus.IN_PROGRESS
+        );
+
+        int durationSeconds = (test.getDurationMinutes() != null ? test.getDurationMinutes() : 120) * 60;
+
+        if (existingAttemptOpt.isPresent()) {
+            ExamAttempt existing = existingAttemptOpt.get();
+            long elapsedSeconds = Duration.between(existing.getStartedAt(), LocalDateTime.now()).getSeconds();
+            if (elapsedSeconds < durationSeconds) {
+                // Tiếp tục phiên cũ còn hiệu lực
+                int remainingSeconds = (int) Math.max(0, durationSeconds - elapsedSeconds);
+                List<TestQuestion> testQuestions = testQuestionRepository.findByTestIdOrderByDisplayOrderAsc(testId);
+                List<ExamQuestionItemResponse> questionResponses = testQuestions.stream()
+                        .map(this::mapToExamQuestionItem)
+                        .collect(Collectors.toList());
+
+                return AttemptStartResponse.builder()
+                        .attemptId(existing.getId())
+                        .testId(test.getId())
+                        .testCode(test.getTestCode())
+                        .testTitle(test.getTitle())
+                        .mode(existing.getMode())
+                        .durationSeconds(durationSeconds)
+                        .remainingSeconds(remainingSeconds)
+                        .startedAt(existing.getStartedAt())
+                        .totalQuestions(questionResponses.size())
+                        .questions(questionResponses)
+                        .build();
+            } else {
+                // Phiên cũ đã hết giờ, chuyển sang ABANDONED
+                existing.setStatus(AttemptStatus.ABANDONED);
+                existing.setSubmittedAt(LocalDateTime.now());
+                attemptRepository.save(existing);
+            }
+        }
+
+        // Tạo phiên làm bài mới
+        ExamAttempt newAttempt = ExamAttempt.builder()
+                .account(account)
+                .test(test)
+                .mode(AttemptMode.FULL_TEST)
+                .startedAt(LocalDateTime.now())
+                .status(AttemptStatus.IN_PROGRESS)
+                .build();
+        newAttempt = attemptRepository.save(newAttempt);
+
+        List<TestQuestion> testQuestions = testQuestionRepository.findByTestIdOrderByDisplayOrderAsc(testId);
+        List<ExamQuestionItemResponse> questionResponses = testQuestions.stream()
+                .map(this::mapToExamQuestionItem)
+                .collect(Collectors.toList());
+
+        // Khởi tạo Redis cache rỗng cho attempt
+        examRedisService.saveProgress(newAttempt.getId(), Collections.emptyList());
+
+        return AttemptStartResponse.builder()
+                .attemptId(newAttempt.getId())
+                .testId(test.getId())
+                .testCode(test.getTestCode())
+                .testTitle(test.getTitle())
+                .mode(AttemptMode.FULL_TEST)
+                .durationSeconds(durationSeconds)
+                .remainingSeconds(durationSeconds)
+                .startedAt(newAttempt.getStartedAt())
+                .totalQuestions(questionResponses.size())
+                .questions(questionResponses)
+                .build();
+    }
+
+    @Override
+    @Transactional
+    public AttemptStartResponse startPracticeAttempt(StartPracticeRequest request) {
+        Long currentUserId = SecurityUtils.getCurrentUserId();
+        Account account = getAccount(currentUserId);
+
+        ToeicTest test = testRepository.findById(request.getTestId())
+                .filter(t -> !t.isDeleted() && t.getStatus() == TestStatus.PUBLISHED)
+                .orElseThrow(() -> new AppException(ErrorCode.TEST_NOT_FOUND));
+
+        Set<Long> targetQIds = new HashSet<>(request.getQuestionIds());
+        List<TestQuestion> testQuestions = testQuestionRepository.findByTestIdOrderByDisplayOrderAsc(request.getTestId())
+                .stream()
+                .filter(tq -> targetQIds.contains(tq.getQuestion().getId()))
+                .collect(Collectors.toList());
+
+        if (testQuestions.isEmpty()) {
+            throw new AppException(ErrorCode.QUESTION_NOT_FOUND);
+        }
+
+        // Thời gian làm bài cho phần luyện lại: 1.5 phút mỗi câu (tối thiểu 5 phút)
+        int durationSeconds = Math.max(300, testQuestions.size() * 90);
+
+        String questionIdsJson = request.getQuestionIds().stream()
+                .map(String::valueOf)
+                .collect(Collectors.joining(","));
+
+        ExamAttempt practiceAttempt = ExamAttempt.builder()
+                .account(account)
+                .test(test)
+                .mode(AttemptMode.PRACTICE_WRONG)
+                .practiceQuestionIds(questionIdsJson)
+                .startedAt(LocalDateTime.now())
+                .status(AttemptStatus.IN_PROGRESS)
+                .build();
+        practiceAttempt = attemptRepository.save(practiceAttempt);
+
+        List<ExamQuestionItemResponse> questionResponses = testQuestions.stream()
+                .map(this::mapToExamQuestionItem)
+                .collect(Collectors.toList());
+
+        examRedisService.saveProgress(practiceAttempt.getId(), Collections.emptyList());
+
+        return AttemptStartResponse.builder()
+                .attemptId(practiceAttempt.getId())
+                .testId(test.getId())
+                .testCode(test.getTestCode())
+                .testTitle(test.getTitle() + " (Luyện lại câu sai)")
+                .mode(AttemptMode.PRACTICE_WRONG)
+                .durationSeconds(durationSeconds)
+                .remainingSeconds(durationSeconds)
+                .startedAt(practiceAttempt.getStartedAt())
+                .totalQuestions(questionResponses.size())
+                .questions(questionResponses)
+                .build();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public AttemptProgressResponse resumeAttempt(Long attemptId) {
+        Long currentUserId = SecurityUtils.getCurrentUserId();
+        ExamAttempt attempt = getAttemptAndVerifyOwnership(attemptId, currentUserId);
+
+        if (attempt.getStatus() != AttemptStatus.IN_PROGRESS) {
+            throw new AppException(ErrorCode.ATTEMPT_NOT_IN_PROGRESS);
+        }
+
+        ToeicTest test = attempt.getTest();
+        int durationSeconds;
+        if (attempt.getMode() == AttemptMode.PRACTICE_WRONG && attempt.getPracticeQuestionIds() != null) {
+            int qCount = attempt.getPracticeQuestionIds().split(",").length;
+            durationSeconds = Math.max(300, qCount * 90);
+        } else {
+            durationSeconds = (test.getDurationMinutes() != null ? test.getDurationMinutes() : 120) * 60;
+        }
+
+        long elapsedSeconds = Duration.between(attempt.getStartedAt(), LocalDateTime.now()).getSeconds();
+        int remainingSeconds = (int) Math.max(0, durationSeconds - elapsedSeconds);
+
+        List<StudentAnswerDto> answers = examRedisService.getProgress(attemptId);
+
+        return AttemptProgressResponse.builder()
+                .attemptId(attempt.getId())
+                .testId(test.getId())
+                .testCode(test.getTestCode())
+                .testTitle(test.getTitle())
+                .mode(attempt.getMode())
+                .remainingSeconds(remainingSeconds)
+                .startedAt(attempt.getStartedAt())
+                .answers(answers)
+                .build();
+    }
+
+    @Override
+    public void saveProgress(Long attemptId, SaveProgressRequest request) {
+        Long currentUserId = SecurityUtils.getCurrentUserId();
+        ExamAttempt attempt = getAttemptAndVerifyOwnership(attemptId, currentUserId);
+
+        if (attempt.getStatus() != AttemptStatus.IN_PROGRESS) {
+            throw new AppException(ErrorCode.ATTEMPT_NOT_IN_PROGRESS);
+        }
+
+        if (request != null && request.getAnswers() != null) {
+            examRedisService.saveProgress(attemptId, request.getAnswers());
+        }
+    }
+
+    @Override
+    @Transactional
+    public AttemptResultResponse submitAttempt(Long attemptId, SubmitAttemptRequest request) {
+        Long currentUserId = SecurityUtils.getCurrentUserId();
+        ExamAttempt attempt = getAttemptAndVerifyOwnership(attemptId, currentUserId);
+
+        // Idempotency: nếu đã nộp bài trước đó, trả luôn kết quả
+        if (attempt.getStatus() == AttemptStatus.COMPLETED) {
+            return getAttemptResult(attemptId);
+        }
+
+        if (attempt.getStatus() != AttemptStatus.IN_PROGRESS) {
+            throw new AppException(ErrorCode.ATTEMPT_NOT_IN_PROGRESS);
+        }
+
+        // Lấy danh sách đáp án từ client hoặc fallback sang Redis
+        List<StudentAnswerDto> submittedAnswers = (request != null && request.getAnswers() != null && !request.getAnswers().isEmpty())
+                ? request.getAnswers()
+                : examRedisService.getProgress(attemptId);
+
+        Map<Long, StudentAnswerDto> answerMap = (submittedAnswers != null)
+                ? submittedAnswers.stream()
+                .filter(a -> a.getQuestionId() != null)
+                .collect(Collectors.toMap(StudentAnswerDto::getQuestionId, Function.identity(), (a, b) -> b))
+                : Collections.emptyMap();
+
+        // Lấy danh sách câu hỏi cần chấm
+        List<TestQuestion> testQuestions = testQuestionRepository.findByTestIdOrderByDisplayOrderAsc(attempt.getTest().getId());
+        if (attempt.getMode() == AttemptMode.PRACTICE_WRONG && attempt.getPracticeQuestionIds() != null) {
+            Set<Long> practiceQIds = Arrays.stream(attempt.getPracticeQuestionIds().split(","))
+                    .map(String::trim)
+                    .filter(s -> !s.isEmpty())
+                    .map(Long::parseLong)
+                    .collect(Collectors.toSet());
+            testQuestions = testQuestions.stream()
+                    .filter(tq -> practiceQIds.contains(tq.getQuestion().getId()))
+                    .collect(Collectors.toList());
+        }
+
+        int listeningCorrect = 0;
+        int readingCorrect = 0;
+        List<ExamAnswer> answerEntities = new ArrayList<>();
+
+        for (TestQuestion tq : testQuestions) {
+            Question q = tq.getQuestion();
+            StudentAnswerDto userAns = answerMap.get(q.getId());
+            String selected = userAns != null ? userAns.getOption() : null;
+            boolean flagged = userAns != null && Boolean.TRUE.equals(userAns.getFlagged());
+
+            String expected = q.getCorrectOption() != null ? q.getCorrectOption().trim() : "";
+            boolean isCorrect = selected != null && selected.trim().equalsIgnoreCase(expected);
+
+            if (isCorrect) {
+                if (q.getPartNumber() <= 4) {
+                    listeningCorrect++;
+                } else {
+                    readingCorrect++;
+                }
+            }
+
+            answerEntities.add(ExamAnswer.builder()
+                    .attempt(attempt)
+                    .question(q)
+                    .selectedOption(selected != null ? selected.trim().toUpperCase() : null)
+                    .isCorrect(isCorrect)
+                    .isFlagged(flagged)
+                    .answeredAt(LocalDateTime.now())
+                    .build());
+        }
+
+        // Xóa đáp án cũ (nếu có) và lưu toàn bộ đáp án mới
+        answerRepository.deleteByAttemptId(attemptId);
+        answerRepository.saveAll(answerEntities);
+
+        // Tính điểm theo thang điểm TOEIC chuẩn
+        ToeicScoreCalculator.ScoreResult scores = scoreCalculator.calculate(listeningCorrect, readingCorrect);
+        int timeSpentSeconds = (int) Math.max(0, Duration.between(attempt.getStartedAt(), LocalDateTime.now()).getSeconds());
+
+        attempt.setSubmittedAt(LocalDateTime.now());
+        attempt.setTimeSpentSeconds(timeSpentSeconds);
+        attempt.setListeningCorrect(listeningCorrect);
+        attempt.setReadingCorrect(readingCorrect);
+        attempt.setListeningScore(scores.getListeningScore());
+        attempt.setReadingScore(scores.getReadingScore());
+        attempt.setTotalScore(scores.getTotalScore());
+        attempt.setStatus(AttemptStatus.COMPLETED);
+        attemptRepository.save(attempt);
+
+        // Dọn dẹp cache Redis
+        examRedisService.deleteProgress(attemptId);
+
+        return getAttemptResult(attemptId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public AttemptResultResponse getAttemptResult(Long attemptId) {
+        Long currentUserId = SecurityUtils.getCurrentUserId();
+        ExamAttempt attempt = getAttemptAndVerifyOwnership(attemptId, currentUserId);
+
+        List<ExamAnswer> answers = answerRepository.findByAttemptId(attemptId);
+        int totalQuestions = answers.size();
+        int totalCorrect = (int) answers.stream().filter(ExamAnswer::getIsCorrect).count();
+        double accuracy = totalQuestions > 0 ? (totalCorrect * 100.0 / totalQuestions) : 0.0;
+
+        // Phân nhóm câu theo Part 1 - 7
+        Map<Short, List<ExamAnswer>> answersByPart = answers.stream()
+                .collect(Collectors.groupingBy(a -> a.getQuestion().getPartNumber()));
+
+        List<PartStatDto> partStats = new ArrayList<>();
+        for (short p = 1; p <= 7; p++) {
+            List<ExamAnswer> partAnswers = answersByPart.getOrDefault(p, Collections.emptyList());
+            int pTotal = partAnswers.size();
+            int pCorrect = (int) partAnswers.stream().filter(ExamAnswer::getIsCorrect).count();
+            int pUnattempted = (int) partAnswers.stream().filter(a -> a.getSelectedOption() == null).count();
+            int pWrong = pTotal - pCorrect - pUnattempted;
+            double pAccuracy = pTotal > 0 ? (pCorrect * 100.0 / pTotal) : 0.0;
+
+            partStats.add(PartStatDto.builder()
+                    .partNumber(p)
+                    .partName(p <= 7 ? PART_NAMES[p] : "Part " + p)
+                    .section(p <= 4 ? "LISTENING" : "READING")
+                    .totalQuestions(pTotal)
+                    .correctCount(pCorrect)
+                    .wrongCount(pWrong)
+                    .unattemptedCount(pUnattempted)
+                    .accuracyPercentage(Math.round(pAccuracy * 10.0) / 10.0)
+                    .build());
+        }
+
+        return AttemptResultResponse.builder()
+                .attemptId(attempt.getId())
+                .testId(attempt.getTest().getId())
+                .testCode(attempt.getTest().getTestCode())
+                .testTitle(attempt.getTest().getTitle())
+                .mode(attempt.getMode())
+                .status(attempt.getStatus())
+                .startedAt(attempt.getStartedAt())
+                .submittedAt(attempt.getSubmittedAt())
+                .timeSpentSeconds(attempt.getTimeSpentSeconds() != null ? attempt.getTimeSpentSeconds() : 0)
+                .totalQuestions(totalQuestions)
+                .totalCorrect(totalCorrect)
+                .listeningCorrect(attempt.getListeningCorrect() != null ? attempt.getListeningCorrect() : 0)
+                .readingCorrect(attempt.getReadingCorrect() != null ? attempt.getReadingCorrect() : 0)
+                .listeningScore(attempt.getListeningScore() != null ? attempt.getListeningScore() : 5)
+                .readingScore(attempt.getReadingScore() != null ? attempt.getReadingScore() : 5)
+                .totalScore(attempt.getTotalScore() != null ? attempt.getTotalScore() : 10)
+                .overallAccuracyPercentage(Math.round(accuracy * 10.0) / 10.0)
+                .partStats(partStats)
+                .build();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public AttemptReviewResponse getAttemptReview(Long attemptId) {
+        Long currentUserId = SecurityUtils.getCurrentUserId();
+        ExamAttempt attempt = getAttemptAndVerifyOwnership(attemptId, currentUserId);
+
+        if (attempt.getStatus() != AttemptStatus.COMPLETED) {
+            throw new AppException(ErrorCode.ATTEMPT_NOT_COMPLETED);
+        }
+
+        List<ExamAnswer> answers = answerRepository.findByAttemptId(attemptId);
+        List<TestQuestion> testQuestions = testQuestionRepository.findByTestIdOrderByDisplayOrderAsc(attempt.getTest().getId());
+        Map<Long, Integer> displayOrderMap = testQuestions.stream()
+                .collect(Collectors.toMap(tq -> tq.getQuestion().getId(), tq -> (int) tq.getDisplayOrder(), (a, b) -> a));
+
+        List<QuestionReviewItemResponse> reviewQuestions = answers.stream()
+                .sorted(Comparator.comparingInt(a -> displayOrderMap.getOrDefault(a.getQuestion().getId(), 0)))
+                .map(a -> {
+                    Question q = a.getQuestion();
+                    QuestionPassage p = q.getPassage();
+                    return QuestionReviewItemResponse.builder()
+                            .questionId(q.getId())
+                            .displayOrder(displayOrderMap.getOrDefault(q.getId(), 0))
+                            .section(q.getPartNumber() <= 4 ? "LISTENING" : "READING")
+                            .partNumber(q.getPartNumber())
+                            .questionNumberInPart(q.getQuestionNumberInPart())
+                            .questionText(q.getQuestionText())
+                            .audioUrl(q.getAudioUrl())
+                            .imageUrl(q.getImageUrl())
+                            .optionA(q.getOptionA())
+                            .optionB(q.getOptionB())
+                            .optionC(q.getOptionC())
+                            .optionD(q.getOptionD())
+                            .correctOption(q.getCorrectOption())
+                            .selectedOption(a.getSelectedOption())
+                            .isCorrect(a.getIsCorrect())
+                            .isFlagged(a.getIsFlagged())
+                            .explanation(q.getExplanation())
+                            .transcript(q.getTranscript())
+                            .questionType(q.getQuestionType())
+                            .topicTag(q.getTopicTag())
+                            .passageId(p != null ? p.getId() : null)
+                            .passageCode(p != null ? p.getPassageCode() : null)
+                            .passageTitle(p != null ? p.getPassageTitle() : null)
+                            .passageText(p != null ? p.getPassageText() : null)
+                            .passageAudioUrl(p != null ? p.getAudioUrl() : null)
+                            .passageImageUrls(p != null ? p.getImageUrls() : null)
+                            .passageType(p != null ? p.getPassageType() : null)
+                            .build();
+                })
+                .collect(Collectors.toList());
+
+        return AttemptReviewResponse.builder()
+                .attemptId(attempt.getId())
+                .testId(attempt.getTest().getId())
+                .testCode(attempt.getTest().getTestCode())
+                .testTitle(attempt.getTest().getTitle())
+                .mode(attempt.getMode())
+                .startedAt(attempt.getStartedAt())
+                .submittedAt(attempt.getSubmittedAt())
+                .timeSpentSeconds(attempt.getTimeSpentSeconds())
+                .listeningScore(attempt.getListeningScore())
+                .readingScore(attempt.getReadingScore())
+                .totalScore(attempt.getTotalScore())
+                .questions(reviewQuestions)
+                .build();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<MyAttemptItemResponse> getMyAttempts(Pageable pageable) {
+        Long currentUserId = SecurityUtils.getCurrentUserId();
+        Page<ExamAttempt> attemptPage = attemptRepository.findByAccountIdAndStatusOrderBySubmittedAtDesc(
+                currentUserId, AttemptStatus.COMPLETED, pageable
+        );
+
+        List<MyAttemptItemResponse> items = attemptPage.getContent().stream()
+                .map(a -> {
+                    int totalQ = a.getAnswers() != null ? a.getAnswers().size() : 200;
+                    int correctQ = (a.getListeningCorrect() != null ? a.getListeningCorrect() : 0)
+                            + (a.getReadingCorrect() != null ? a.getReadingCorrect() : 0);
+
+                    return MyAttemptItemResponse.builder()
+                            .attemptId(a.getId())
+                            .testId(a.getTest().getId())
+                            .testCode(a.getTest().getTestCode())
+                            .testTitle(a.getTest().getTitle())
+                            .series(a.getTest().getSeries())
+                            .mode(a.getMode())
+                            .status(a.getStatus())
+                            .listeningScore(a.getListeningScore())
+                            .readingScore(a.getReadingScore())
+                            .totalScore(a.getTotalScore())
+                            .totalCorrect(correctQ)
+                            .totalQuestions(totalQ)
+                            .timeSpentSeconds(a.getTimeSpentSeconds())
+                            .startedAt(a.getStartedAt())
+                            .submittedAt(a.getSubmittedAt())
+                            .build();
+                })
+                .collect(Collectors.toList());
+
+        return new PageImpl<>(items, pageable, attemptPage.getTotalElements());
+    }
+
+    // ==========================================
+    // HELPER METHODS
+    // ==========================================
+
+    private Account getAccount(Long accountId) {
+        if (accountId == null) {
+            throw new AppException(ErrorCode.UNAUTHORIZED);
+        }
+        return accountRepository.findById(accountId)
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+    }
+
+    private ExamAttempt getAttemptAndVerifyOwnership(Long attemptId, Long currentUserId) {
+        if (attemptId == null) {
+            throw new AppException(ErrorCode.ATTEMPT_NOT_FOUND);
+        }
+        ExamAttempt attempt = attemptRepository.findById(attemptId)
+                .orElseThrow(() -> new AppException(ErrorCode.ATTEMPT_NOT_FOUND));
+
+        if (!Objects.equals(attempt.getAccount().getId(), currentUserId)) {
+            throw new AppException(ErrorCode.ATTEMPT_ACCESS_DENIED);
+        }
+        return attempt;
+    }
+
+    private StudentExamTestItemResponse mapToStudentTestItem(ToeicTest test, Long currentUserId) {
+        boolean hasCompleted = false;
+        boolean hasInProgress = false;
+        Long inProgressId = null;
+
+        if (currentUserId != null) {
+            hasCompleted = attemptRepository.hasCompletedAttempt(currentUserId, test.getId());
+            Optional<ExamAttempt> inProgressOpt = attemptRepository.findFirstByAccountIdAndTestIdAndStatus(
+                    currentUserId, test.getId(), AttemptStatus.IN_PROGRESS
+            );
+            if (inProgressOpt.isPresent()) {
+                hasInProgress = true;
+                inProgressId = inProgressOpt.get().getId();
+            }
+        }
+
+        long completedCount = attemptRepository.countCompletedAttemptsByTestId(test.getId());
+
+        return StudentExamTestItemResponse.builder()
+                .id(test.getId())
+                .testCode(test.getTestCode())
+                .title(test.getTitle())
+                .titleVi(test.getTitleVi())
+                .testType(test.getTestType())
+                .targetPart(test.getTargetPart())
+                .totalQuestions(test.getTotalQuestions())
+                .durationMinutes(test.getDurationMinutes())
+                .targetScore(test.getTargetScore())
+                .series(test.getSeries())
+                .seriesId(test.getTestSeries() != null ? test.getTestSeries().getId() : null)
+                .imageUrl(test.getImageUrl())
+                .testNumber(test.getTestNumber())
+                .totalCompletedAttempts(completedCount)
+                .hasCompletedByMe(hasCompleted)
+                .hasInProgressByMe(hasInProgress)
+                .inProgressAttemptId(inProgressId)
+                .createdAt(test.getCreatedAt())
+                .build();
+    }
+
+    private ExamQuestionItemResponse mapToExamQuestionItem(TestQuestion tq) {
+        Question q = tq.getQuestion();
+        QuestionPassage p = q.getPassage();
+
+        return ExamQuestionItemResponse.builder()
+                .questionId(q.getId())
+                .displayOrder((int) tq.getDisplayOrder())
+                .section(tq.getSection())
+                .partNumber(q.getPartNumber())
+                .questionNumberInPart(q.getQuestionNumberInPart())
+                .questionText(q.getQuestionText())
+                .audioUrl(q.getAudioUrl())
+                .imageUrl(q.getImageUrl())
+                .optionA(q.getOptionA())
+                .optionB(q.getOptionB())
+                .optionC(q.getOptionC())
+                .optionD(q.getOptionD())
+                .questionType(q.getQuestionType())
+                .topicTag(q.getTopicTag())
+                .passageId(p != null ? p.getId() : null)
+                .passageCode(p != null ? p.getPassageCode() : null)
+                .passageTitle(p != null ? p.getPassageTitle() : null)
+                .passageText(p != null ? p.getPassageText() : null)
+                .passageAudioUrl(p != null ? p.getAudioUrl() : null)
+                .passageImageUrls(p != null ? p.getImageUrls() : null)
+                .passageType(p != null ? p.getPassageType() : null)
+                .build();
+    }
+}
