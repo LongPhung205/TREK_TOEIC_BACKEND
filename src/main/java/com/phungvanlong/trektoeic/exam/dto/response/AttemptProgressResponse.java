@@ -28,4 +28,5 @@ public class AttemptProgressResponse {
     private Integer remainingSeconds;
     private LocalDateTime startedAt;
     private List<StudentAnswerDto> answers;
+    private List<ExamQuestionItemResponse> questions;
 }

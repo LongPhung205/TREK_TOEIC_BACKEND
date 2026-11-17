@@ -7,6 +7,7 @@ import com.phungvanlong.trektoeic.common.exception.ErrorCode;
 import com.phungvanlong.trektoeic.common.util.SecurityUtils;
 import com.phungvanlong.trektoeic.exam.dto.request.SaveProgressRequest;
 import com.phungvanlong.trektoeic.exam.dto.request.StartPracticeRequest;
+import com.phungvanlong.trektoeic.exam.dto.request.StartTestRequest;
 import com.phungvanlong.trektoeic.exam.dto.request.StudentAnswerDto;
 import com.phungvanlong.trektoeic.exam.dto.request.SubmitAttemptRequest;
 import com.phungvanlong.trektoeic.exam.dto.response.AttemptProgressResponse;
@@ -145,6 +146,12 @@ public class StudentExamServiceImpl implements StudentExamService {
     @Override
     @Transactional
     public AttemptStartResponse startExamAttempt(Long testId) {
+        return startExamAttempt(testId, null);
+    }
+
+    @Override
+    @Transactional
+    public AttemptStartResponse startExamAttempt(Long testId, StartTestRequest request) {
         Long currentUserId = SecurityUtils.getCurrentUserId();
         Account account = getAccount(currentUserId);
 
@@ -152,7 +159,58 @@ public class StudentExamServiceImpl implements StudentExamService {
                 .filter(t -> !t.isDeleted() && t.getStatus() == TestStatus.PUBLISHED)
                 .orElseThrow(() -> new AppException(ErrorCode.TEST_NOT_FOUND));
 
-        // Kiểm tra xem học viên có phiên làm bài IN_PROGRESS còn hạn không
+        // Nếu người dùng chọn luyện theo từng Part
+        if (request != null && request.getMode() == AttemptMode.PRACTICE_PART && request.getParts() != null && !request.getParts().isEmpty()) {
+            Set<Integer> partSet = new HashSet<>(request.getParts());
+            List<TestQuestion> allQuestions = testQuestionRepository.findByTestIdOrderByDisplayOrderAsc(testId);
+            List<TestQuestion> filteredQuestions = allQuestions.stream()
+                    .filter(tq -> partSet.contains((int) tq.getQuestion().getPartNumber()))
+                    .collect(Collectors.toList());
+
+            if (filteredQuestions.isEmpty()) {
+                throw new AppException(ErrorCode.QUESTION_NOT_FOUND);
+            }
+
+            // Tính thời gian dựa trên các Part đã chọn (ước tính trung bình ~60s mỗi câu, tối thiểu 300s)
+            int durationSeconds = Math.max(300, filteredQuestions.size() * 60);
+
+            String questionIdsJson = filteredQuestions.stream()
+                    .map(tq -> String.valueOf(tq.getQuestion().getId()))
+                    .collect(Collectors.joining(","));
+
+            ExamAttempt partAttempt = ExamAttempt.builder()
+                    .account(account)
+                    .test(test)
+                    .mode(AttemptMode.PRACTICE_PART)
+                    .practiceQuestionIds(questionIdsJson)
+                    .startedAt(LocalDateTime.now())
+                    .status(AttemptStatus.IN_PROGRESS)
+                    .build();
+            partAttempt = attemptRepository.save(partAttempt);
+
+            List<ExamQuestionItemResponse> questionResponses = filteredQuestions.stream()
+                    .map(this::mapToExamQuestionItem)
+                    .collect(Collectors.toList());
+
+            examRedisService.saveProgress(partAttempt.getId(), Collections.emptyList());
+
+            String partsLabel = request.getParts().stream().sorted().map(p -> "Part " + p).collect(Collectors.joining(", "));
+
+            return AttemptStartResponse.builder()
+                    .attemptId(partAttempt.getId())
+                    .testId(test.getId())
+                    .testCode(test.getTestCode())
+                    .testTitle(test.getTitle() + " (" + partsLabel + ")")
+                    .mode(AttemptMode.PRACTICE_PART)
+                    .durationSeconds(durationSeconds)
+                    .remainingSeconds(durationSeconds)
+                    .startedAt(partAttempt.getStartedAt())
+                    .totalQuestions(questionResponses.size())
+                    .questions(questionResponses)
+                    .build();
+        }
+
+        // Kiểm tra xem học viên có phiên làm bài IN_PROGRESS còn hạn không (chế độ FULL_TEST)
         Optional<ExamAttempt> existingAttemptOpt = attemptRepository.findFirstByAccountIdAndTestIdAndStatus(
                 currentUserId, testId, AttemptStatus.IN_PROGRESS
         );
@@ -291,9 +349,11 @@ public class StudentExamServiceImpl implements StudentExamService {
 
         ToeicTest test = attempt.getTest();
         int durationSeconds;
-        if (attempt.getMode() == AttemptMode.PRACTICE_WRONG && attempt.getPracticeQuestionIds() != null) {
+        if ((attempt.getMode() == AttemptMode.PRACTICE_WRONG || attempt.getMode() == AttemptMode.PRACTICE_PART)
+                && attempt.getPracticeQuestionIds() != null) {
             int qCount = attempt.getPracticeQuestionIds().split(",").length;
-            durationSeconds = Math.max(300, qCount * 90);
+            int perQuestionSeconds = (attempt.getMode() == AttemptMode.PRACTICE_WRONG) ? 90 : 60;
+            durationSeconds = Math.max(300, qCount * perQuestionSeconds);
         } else {
             durationSeconds = (test.getDurationMinutes() != null ? test.getDurationMinutes() : 120) * 60;
         }
@@ -302,6 +362,24 @@ public class StudentExamServiceImpl implements StudentExamService {
         int remainingSeconds = (int) Math.max(0, durationSeconds - elapsedSeconds);
 
         List<StudentAnswerDto> answers = examRedisService.getProgress(attemptId);
+
+        // Nạp danh sách câu hỏi chính xác cho attempt này
+        List<TestQuestion> testQuestions = testQuestionRepository.findByTestIdOrderByDisplayOrderAsc(test.getId());
+        if ((attempt.getMode() == AttemptMode.PRACTICE_WRONG || attempt.getMode() == AttemptMode.PRACTICE_PART)
+                && attempt.getPracticeQuestionIds() != null) {
+            Set<Long> practiceQIds = Arrays.stream(attempt.getPracticeQuestionIds().split(","))
+                    .map(String::trim)
+                    .filter(s -> !s.isEmpty())
+                    .map(Long::parseLong)
+                    .collect(Collectors.toSet());
+            testQuestions = testQuestions.stream()
+                    .filter(tq -> practiceQIds.contains(tq.getQuestion().getId()))
+                    .collect(Collectors.toList());
+        }
+
+        List<ExamQuestionItemResponse> questionResponses = testQuestions.stream()
+                .map(this::mapToExamQuestionItem)
+                .collect(Collectors.toList());
 
         return AttemptProgressResponse.builder()
                 .attemptId(attempt.getId())
@@ -312,6 +390,7 @@ public class StudentExamServiceImpl implements StudentExamService {
                 .remainingSeconds(remainingSeconds)
                 .startedAt(attempt.getStartedAt())
                 .answers(answers)
+                .questions(questionResponses)
                 .build();
     }
 
@@ -357,7 +436,8 @@ public class StudentExamServiceImpl implements StudentExamService {
 
         // Lấy danh sách câu hỏi cần chấm
         List<TestQuestion> testQuestions = testQuestionRepository.findByTestIdOrderByDisplayOrderAsc(attempt.getTest().getId());
-        if (attempt.getMode() == AttemptMode.PRACTICE_WRONG && attempt.getPracticeQuestionIds() != null) {
+        if ((attempt.getMode() == AttemptMode.PRACTICE_WRONG || attempt.getMode() == AttemptMode.PRACTICE_PART)
+                && attempt.getPracticeQuestionIds() != null) {
             Set<Long> practiceQIds = Arrays.stream(attempt.getPracticeQuestionIds().split(","))
                     .map(String::trim)
                     .filter(s -> !s.isEmpty())
