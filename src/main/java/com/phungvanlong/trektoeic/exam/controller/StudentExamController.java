@@ -12,6 +12,8 @@ import com.phungvanlong.trektoeic.exam.dto.response.AttemptStartResponse;
 import com.phungvanlong.trektoeic.exam.dto.response.MyAttemptItemResponse;
 import com.phungvanlong.trektoeic.exam.dto.response.StudentExamTestItemResponse;
 import com.phungvanlong.trektoeic.exam.service.StudentExamService;
+import com.phungvanlong.trektoeic.question.dto.response.TestSeriesResponse;
+import com.phungvanlong.trektoeic.question.service.TestSeriesService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -40,10 +42,17 @@ import org.springframework.web.bind.annotation.RestController;
 public class StudentExamController {
 
     private final StudentExamService studentExamService;
+    private final TestSeriesService testSeriesService;
 
     // ==========================================
-    // 1. TT01: DANH SÁCH ĐỀ THI
+    // 1. TT01: DANH SÁCH ĐỀ THI VÀ BỘ ĐỀ
     // ==========================================
+
+    @GetMapping("/series")
+    @Operation(summary = "TT01: Lấy danh sách bộ đề thi TOEIC đã xuất bản cho học viên")
+    public ResponseEntity<ApiResponse<java.util.List<TestSeriesResponse>>> getAllSeries() {
+        return ResponseEntity.ok(ApiResponse.success(testSeriesService.getAllSeries()));
+    }
 
     @GetMapping("/tests")
     @Operation(summary = "TT01: Lấy danh sách đề thi đã xuất bản cho học viên")

@@ -31,11 +31,14 @@ import com.phungvanlong.trektoeic.exam.service.ToeicScoreCalculator;
 import com.phungvanlong.trektoeic.question.entity.Question;
 import com.phungvanlong.trektoeic.question.entity.QuestionPassage;
 import com.phungvanlong.trektoeic.question.entity.TestQuestion;
+import com.phungvanlong.trektoeic.question.entity.TestSeries;
 import com.phungvanlong.trektoeic.question.entity.ToeicTest;
 import com.phungvanlong.trektoeic.question.enums.TestStatus;
 import com.phungvanlong.trektoeic.question.repository.QuestionRepository;
 import com.phungvanlong.trektoeic.question.repository.TestQuestionRepository;
 import com.phungvanlong.trektoeic.question.repository.ToeicTestRepository;
+import jakarta.persistence.criteria.Join;
+import jakarta.persistence.criteria.JoinType;
 import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -101,14 +104,32 @@ public class StudentExamServiceImpl implements StudentExamService {
             predicates.add(cb.isFalse(root.get("isDeleted")));
 
             if (series != null && !series.trim().isEmpty() && !"ALL".equalsIgnoreCase(series)) {
-                predicates.add(cb.equal(root.get("series"), series.trim()));
+                String raw = series.trim();
+                String withSpace = raw.replace("_", " ").toLowerCase();
+                String withUnderscore = raw.replace(" ", "_").toLowerCase();
+                String rawLower = raw.toLowerCase();
+
+                Join<ToeicTest, TestSeries> tsJoin = root.join("testSeries", JoinType.LEFT);
+
+                predicates.add(cb.or(
+                        cb.equal(cb.lower(root.get("series")), rawLower),
+                        cb.equal(cb.lower(root.get("series")), withSpace),
+                        cb.equal(cb.lower(root.get("series")), withUnderscore),
+                        cb.like(cb.lower(root.get("series")), "%" + withSpace + "%"),
+                        cb.equal(cb.lower(tsJoin.get("seriesCode")), rawLower),
+                        cb.equal(cb.lower(tsJoin.get("seriesCode")), withUnderscore),
+                        cb.equal(cb.lower(tsJoin.get("seriesName")), rawLower),
+                        cb.equal(cb.lower(tsJoin.get("seriesName")), withSpace)
+                ));
             }
 
             if (keyword != null && !keyword.trim().isEmpty()) {
                 String pattern = "%" + keyword.trim().toLowerCase() + "%";
                 predicates.add(cb.or(
                         cb.like(cb.lower(root.get("title")), pattern),
-                        cb.like(cb.lower(root.get("testCode")), pattern)
+                        cb.like(cb.lower(root.get("titleVi")), pattern),
+                        cb.like(cb.lower(root.get("testCode")), pattern),
+                        cb.like(cb.lower(root.get("series")), pattern)
                 ));
             }
 
