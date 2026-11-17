@@ -28,8 +28,12 @@ public class MinioStorageServiceImpl implements FileStorageService {
     @Value("${app.minio.public-url:http://localhost:9000/trek-toeic}")
     private String publicUrl;
 
-    private static final List<String> ALLOWED_IMAGE_EXTENSIONS = List.of(".jpg", ".jpeg", ".png", ".webp");
+    private static final List<String> ALLOWED_IMAGE_EXTENSIONS = List.of(".jpg", ".jpeg", ".png", ".webp", ".gif");
+    private static final List<String> ALLOWED_AUDIO_EXTENSIONS = List.of(".mp3", ".wav", ".m4a", ".aac", ".ogg");
+    private static final List<String> ALLOWED_VIDEO_EXTENSIONS = List.of(".mp4", ".webm");
     private static final long MAX_IMAGE_SIZE = 10 * 1024 * 1024; // 10MB
+    private static final long MAX_AUDIO_SIZE = 30 * 1024 * 1024; // 30MB
+    private static final long MAX_VIDEO_SIZE = 100 * 1024 * 1024; // 100MB
 
     @Override
     public String uploadFile(String folder, MultipartFile file) {
@@ -37,17 +41,63 @@ public class MinioStorageServiceImpl implements FileStorageService {
             throw new AppException(ErrorCode.INVALID_KEY, "File tải lên không được để trống");
         }
 
-        if (file.getSize() > MAX_IMAGE_SIZE) {
-            throw new AppException(ErrorCode.FILE_TOO_LARGE);
-        }
-
         String originalFilename = file.getOriginalFilename();
-        String extension = getFileExtension(originalFilename);
+        String extension = getFileExtension(originalFilename).toLowerCase();
 
-        if (!ALLOWED_IMAGE_EXTENSIONS.contains(extension.toLowerCase())) {
+        if (ALLOWED_IMAGE_EXTENSIONS.contains(extension)) {
+            if (file.getSize() > MAX_IMAGE_SIZE) {
+                throw new AppException(ErrorCode.FILE_TOO_LARGE);
+            }
+        } else if (ALLOWED_AUDIO_EXTENSIONS.contains(extension)) {
+            if (file.getSize() > MAX_AUDIO_SIZE) {
+                throw new AppException(ErrorCode.AUDIO_FILE_TOO_LARGE);
+            }
+        } else if (ALLOWED_VIDEO_EXTENSIONS.contains(extension)) {
+            if (file.getSize() > MAX_VIDEO_SIZE) {
+                throw new AppException(ErrorCode.FILE_TOO_LARGE);
+            }
+        } else {
             throw new AppException(ErrorCode.FILE_INVALID_FORMAT);
         }
 
+        return doUpload(folder, file, extension);
+    }
+
+    @Override
+    public String uploadMedia(String folder, MultipartFile file, String mediaType) {
+        if (file == null || file.isEmpty()) {
+            throw new AppException(ErrorCode.INVALID_KEY, "File tải lên không được để trống");
+        }
+
+        if (mediaType == null || mediaType.isBlank()) {
+            throw new AppException(ErrorCode.MEDIA_TYPE_NOT_SUPPORTED);
+        }
+
+        String originalFilename = file.getOriginalFilename();
+        String extension = getFileExtension(originalFilename).toLowerCase();
+
+        if ("image".equalsIgnoreCase(mediaType)) {
+            if (!ALLOWED_IMAGE_EXTENSIONS.contains(extension)) {
+                throw new AppException(ErrorCode.FILE_INVALID_FORMAT);
+            }
+            if (file.getSize() > MAX_IMAGE_SIZE) {
+                throw new AppException(ErrorCode.FILE_TOO_LARGE);
+            }
+        } else if ("audio".equalsIgnoreCase(mediaType)) {
+            if (!ALLOWED_AUDIO_EXTENSIONS.contains(extension)) {
+                throw new AppException(ErrorCode.AUDIO_FILE_INVALID_FORMAT);
+            }
+            if (file.getSize() > MAX_AUDIO_SIZE) {
+                throw new AppException(ErrorCode.AUDIO_FILE_TOO_LARGE);
+            }
+        } else {
+            throw new AppException(ErrorCode.MEDIA_TYPE_NOT_SUPPORTED);
+        }
+
+        return doUpload(folder, file, extension);
+    }
+
+    private String doUpload(String folder, MultipartFile file, String extension) {
         String uniqueFileName = UUID.randomUUID() + extension;
         String objectName = folder != null && !folder.isBlank()
                 ? folder.replaceAll("^/|/$", "") + "/" + uniqueFileName

@@ -1,12 +1,19 @@
 package com.phungvanlong.trektoeic.question.controller;
 
 import com.phungvanlong.trektoeic.common.dto.ApiResponse;
+import com.phungvanlong.trektoeic.common.storage.FileStorageService;
 import com.phungvanlong.trektoeic.common.util.SecurityUtils;
+import com.phungvanlong.trektoeic.question.dto.request.CreateGroupedQuestionRequest;
 import com.phungvanlong.trektoeic.question.dto.request.CreatePassageRequest;
 import com.phungvanlong.trektoeic.question.dto.request.CreateQuestionRequest;
 import com.phungvanlong.trektoeic.question.dto.request.CreateToeicTestRequest;
+import com.phungvanlong.trektoeic.question.dto.request.PassageFilterRequest;
 import com.phungvanlong.trektoeic.question.dto.request.QuestionFilterRequest;
 import com.phungvanlong.trektoeic.question.dto.request.ToeicTestFilterRequest;
+import com.phungvanlong.trektoeic.question.dto.request.UpdatePassageRequest;
+import com.phungvanlong.trektoeic.question.dto.request.UpdateQuestionRequest;
+import com.phungvanlong.trektoeic.question.dto.response.MediaUploadResponse;
+import com.phungvanlong.trektoeic.question.dto.response.QuestionPassageDetailResponse;
 import com.phungvanlong.trektoeic.question.dto.response.QuestionPassageResponse;
 import com.phungvanlong.trektoeic.question.dto.response.QuestionResponse;
 import com.phungvanlong.trektoeic.question.dto.response.ToeicTestDetailResponse;
@@ -24,6 +31,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -36,6 +44,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 import java.util.Map;
@@ -50,6 +59,7 @@ public class AdminQuestionController {
     private final QuestionService questionService;
     private final ToeicTestService testService;
     private final QuestionSeedService seedService;
+    private final FileStorageService fileStorageService;
 
     // ==========================================
     // 1. Passage APIs
@@ -65,11 +75,36 @@ public class AdminQuestionController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(res));
     }
 
+    @PutMapping("/passages/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    @Operation(summary = "Cập nhật bài đọc / đoạn hội thoại")
+    public ResponseEntity<ApiResponse<QuestionPassageResponse>> updatePassage(
+            @PathVariable Long id,
+            @Valid @RequestBody UpdatePassageRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(passageService.updatePassage(id, request)));
+    }
+
     @GetMapping("/passages/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     @Operation(summary = "Lấy chi tiết passage theo ID")
     public ResponseEntity<ApiResponse<QuestionPassageResponse>> getPassageById(@PathVariable Long id) {
         return ResponseEntity.ok(ApiResponse.success(passageService.getPassageById(id)));
+    }
+
+    @GetMapping("/passages/{id}/detail")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    @Operation(summary = "Lấy chi tiết passage kèm danh sách câu hỏi trong chùm")
+    public ResponseEntity<ApiResponse<QuestionPassageDetailResponse>> getPassageDetail(@PathVariable Long id) {
+        return ResponseEntity.ok(ApiResponse.success(passageService.getPassageDetail(id)));
+    }
+
+    @GetMapping("/passages")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    @Operation(summary = "Tìm kiếm / lọc danh sách bài đọc passage")
+    public ResponseEntity<ApiResponse<Page<QuestionPassageResponse>>> filterPassages(
+            @ModelAttribute PassageFilterRequest filter,
+            @PageableDefault(size = 20, sort = "id", direction = Sort.Direction.DESC) Pageable pageable) {
+        return ResponseEntity.ok(ApiResponse.success(passageService.filterPassages(filter, pageable)));
     }
 
     @GetMapping("/passages/part/{partNumber}")
@@ -81,7 +116,7 @@ public class AdminQuestionController {
 
     @DeleteMapping("/passages/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
-    @Operation(summary = "Xóa mềm passage")
+    @Operation(summary = "Xóa mềm passage (và toàn bộ câu hỏi thuộc passage)")
     public ResponseEntity<ApiResponse<Void>> deletePassage(@PathVariable Long id) {
         passageService.deletePassage(id);
         return ResponseEntity.ok(ApiResponse.success(null));
@@ -93,11 +128,22 @@ public class AdminQuestionController {
 
     @PostMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
-    @Operation(summary = "Thêm mới câu hỏi trắc nghiệm")
+    @Operation(summary = "Thêm mới câu hỏi đơn lẻ")
     public ResponseEntity<ApiResponse<QuestionResponse>> createQuestion(
             @Valid @RequestBody CreateQuestionRequest request) {
         Long currentUserId = SecurityUtils.getCurrentUserId();
         QuestionResponse res = questionService.createQuestion(request, currentUserId);
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(res));
+    }
+
+    @PostMapping("/passages/{passageId}/questions")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    @Operation(summary = "Thêm câu hỏi trực tiếp vào một bài đọc / đoạn hội thoại")
+    public ResponseEntity<ApiResponse<QuestionResponse>> createGroupedQuestion(
+            @PathVariable Long passageId,
+            @Valid @RequestBody CreateGroupedQuestionRequest request) {
+        Long currentUserId = SecurityUtils.getCurrentUserId();
+        QuestionResponse res = questionService.createGroupedQuestion(passageId, request, currentUserId);
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(res));
     }
 
@@ -113,7 +159,7 @@ public class AdminQuestionController {
     @Operation(summary = "Cập nhật câu hỏi")
     public ResponseEntity<ApiResponse<QuestionResponse>> updateQuestion(
             @PathVariable Long id,
-            @Valid @RequestBody CreateQuestionRequest request) {
+            @Valid @RequestBody UpdateQuestionRequest request) {
         return ResponseEntity.ok(ApiResponse.success(questionService.updateQuestion(id, request)));
     }
 
@@ -142,7 +188,28 @@ public class AdminQuestionController {
     }
 
     // ==========================================
-    // 3. Test APIs
+    // 3. Media Upload (MinIO)
+    // ==========================================
+
+    @PostMapping(value = "/media/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    @Operation(summary = "Tải lên tệp đa phương tiện (hình ảnh cho Part 1/7 hoặc âm thanh cho Part 1-4)")
+    public ResponseEntity<ApiResponse<MediaUploadResponse>> uploadMedia(
+            @RequestParam("file") MultipartFile file,
+            @RequestParam(value = "type", defaultValue = "image") String type) {
+        String subFolder = "image".equalsIgnoreCase(type) ? "questions/images" : "questions/audio";
+        String fileUrl = fileStorageService.uploadMedia(subFolder, file, type);
+        MediaUploadResponse response = MediaUploadResponse.builder()
+                .fileUrl(fileUrl)
+                .originalName(file.getOriginalFilename())
+                .mediaType(type.toLowerCase())
+                .fileSize(file.getSize())
+                .build();
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(response));
+    }
+
+    // ==========================================
+    // 4. Test APIs
     // ==========================================
 
     @PostMapping("/tests")
@@ -187,7 +254,7 @@ public class AdminQuestionController {
     }
 
     // ==========================================
-    // 4. Seeding & Analytics APIs
+    // 5. Seeding & Analytics APIs
     // ==========================================
 
     @PostMapping("/seed-test")

@@ -17,6 +17,10 @@ public interface QuestionRepository extends JpaRepository<Question, Long>, JpaSp
 
     boolean existsByQuestionCode(String questionCode);
 
+    boolean existsByQuestionCodeAndIsDeletedFalse(String questionCode);
+
+    Optional<Question> findByIdAndIsDeletedFalse(Long id);
+
     Page<Question> findByIsDeletedFalse(Pageable pageable);
 
     List<Question> findByPassageIdAndIsDeletedFalseOrderByQuestionNumberInPartAsc(Long passageId);

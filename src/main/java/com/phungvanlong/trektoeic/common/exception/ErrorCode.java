@@ -87,7 +87,17 @@ public enum ErrorCode {
     QUESTION_NOT_FOUND(1101, "Không tìm thấy câu hỏi yêu cầu", HttpStatus.NOT_FOUND),
     PASSAGE_NOT_FOUND(1102, "Không tìm thấy bài đọc hoặc đoạn hội thoại", HttpStatus.NOT_FOUND),
     TEST_CODE_EXISTED(1103, "Mã đề thi đã tồn tại trên hệ thống", HttpStatus.BAD_REQUEST),
-    QUESTION_CODE_EXISTED(1104, "Mã câu hỏi đã tồn tại trên hệ thống", HttpStatus.BAD_REQUEST);
+    QUESTION_CODE_EXISTED(1104, "Mã câu hỏi đã tồn tại trên hệ thống", HttpStatus.BAD_REQUEST),
+    QUESTION_PART2_OPTION_D_NOT_ALLOWED(1105, "Câu hỏi Part 2 chỉ có 3 đáp án (A, B, C), không được chứa đáp án D", HttpStatus.BAD_REQUEST),
+    QUESTION_PART2_INVALID_CORRECT_OPTION(1106, "Đáp án đúng của câu hỏi Part 2 chỉ có thể là A, B hoặc C", HttpStatus.BAD_REQUEST),
+    QUESTION_IMAGE_REQUIRED(1107, "Câu hỏi Part 1 bắt buộc phải có hình ảnh đính kèm", HttpStatus.BAD_REQUEST),
+    QUESTION_AUDIO_REQUIRED(1108, "Các câu hỏi phần Listening (Part 1, 2, 3, 4) bắt buộc phải có tệp âm thanh", HttpStatus.BAD_REQUEST),
+    QUESTION_PASSAGE_REQUIRED(1109, "Câu hỏi Part 3, 4, 6, 7 bắt buộc phải thuộc một bài đọc hoặc đoạn hội thoại (passage)", HttpStatus.BAD_REQUEST),
+    QUESTION_EXPLANATION_TOO_SHORT(1110, "Lời giải thích cho câu hỏi phải có độ dài tối thiểu 20 ký tự", HttpStatus.BAD_REQUEST),
+    MEDIA_TYPE_NOT_SUPPORTED(1111, "Loại tệp phương tiện không được hỗ trợ. Chỉ chấp nhận 'image' hoặc 'audio'", HttpStatus.BAD_REQUEST),
+    AUDIO_FILE_TOO_LARGE(1112, "Dung lượng tệp âm thanh vượt quá giới hạn tối đa cho phép (30MB)", HttpStatus.BAD_REQUEST),
+    AUDIO_FILE_INVALID_FORMAT(1113, "Định dạng tệp âm thanh không được hỗ trợ. Chỉ chấp nhận các định dạng: MP3, WAV, M4A, AAC, OGG", HttpStatus.BAD_REQUEST),
+    PASSAGE_CODE_EXISTED(1114, "Mã bài đọc hoặc đoạn hội thoại đã tồn tại trên hệ thống", HttpStatus.BAD_REQUEST);
 
     private final int code;
     private final String message;

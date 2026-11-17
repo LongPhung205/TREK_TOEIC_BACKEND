@@ -4,8 +4,10 @@ import com.phungvanlong.trektoeic.account.entity.Account;
 import com.phungvanlong.trektoeic.account.repository.AccountRepository;
 import com.phungvanlong.trektoeic.common.exception.AppException;
 import com.phungvanlong.trektoeic.common.exception.ErrorCode;
+import com.phungvanlong.trektoeic.question.dto.request.CreateGroupedQuestionRequest;
 import com.phungvanlong.trektoeic.question.dto.request.CreateQuestionRequest;
 import com.phungvanlong.trektoeic.question.dto.request.QuestionFilterRequest;
+import com.phungvanlong.trektoeic.question.dto.request.UpdateQuestionRequest;
 import com.phungvanlong.trektoeic.question.dto.response.QuestionResponse;
 import com.phungvanlong.trektoeic.question.entity.Question;
 import com.phungvanlong.trektoeic.question.entity.QuestionPassage;
@@ -46,20 +48,36 @@ public class QuestionServiceImpl implements QuestionService {
 
         QuestionPassage passage = null;
         if (req.getPassageId() != null) {
-            passage = passageRepository.findById(req.getPassageId())
+            passage = passageRepository.findByIdAndIsDeletedFalse(req.getPassageId())
                     .orElseThrow(() -> new AppException(ErrorCode.PASSAGE_NOT_FOUND));
         }
 
+        validateQuestionRules(
+                req.getPartNumber(),
+                req.getQuestionText(),
+                req.getAudioUrl(),
+                req.getImageUrl(),
+                req.getOptionA(),
+                req.getOptionB(),
+                req.getOptionC(),
+                req.getOptionD(),
+                req.getCorrectOption(),
+                req.getExplanation(),
+                req.getPassageId(),
+                passage
+        );
+
         String questionCode = req.getQuestionCode();
-        if (questionCode == null || questionCode.trim().isEmpty()) {
+        if (questionCode != null && !questionCode.trim().isEmpty()) {
+            if (questionRepository.existsByQuestionCodeAndIsDeletedFalse(questionCode.trim())) {
+                throw new AppException(ErrorCode.QUESTION_CODE_EXISTED);
+            }
+            questionCode = questionCode.trim();
+        } else {
             questionCode = "Q-" + System.currentTimeMillis();
         }
 
-        // Validate Part 2: Part 2 has no option D
-        String optionD = req.getOptionD();
-        if (req.getPartNumber() == 2) {
-            optionD = null;
-        }
+        String optionD = req.getPartNumber() == 2 ? null : req.getOptionD();
 
         Question question = Question.builder()
                 .questionCode(questionCode)
@@ -73,7 +91,7 @@ public class QuestionServiceImpl implements QuestionService {
                 .optionB(req.getOptionB())
                 .optionC(req.getOptionC())
                 .optionD(optionD)
-                .correctOption(req.getCorrectOption() != null ? req.getCorrectOption().toUpperCase() : "A")
+                .correctOption(req.getCorrectOption().toUpperCase())
                 .difficulty(req.getDifficulty())
                 .questionType(req.getQuestionType())
                 .topicTag(req.getTopicTag())
@@ -89,27 +107,109 @@ public class QuestionServiceImpl implements QuestionService {
     }
 
     @Override
-    @Transactional(readOnly = true)
-    public QuestionResponse getQuestionById(Long id) {
-        Question q = questionRepository.findById(id)
-                .orElseThrow(() -> new AppException(ErrorCode.QUESTION_NOT_FOUND));
-        return questionMapper.toQuestionResponse(q);
+    @Transactional
+    public QuestionResponse createGroupedQuestion(Long passageId, CreateGroupedQuestionRequest req, Long accountId) {
+        Account creator = null;
+        if (accountId != null) {
+            creator = accountRepository.findById(accountId).orElse(null);
+        }
+
+        QuestionPassage passage = passageRepository.findByIdAndIsDeletedFalse(passageId)
+                .orElseThrow(() -> new AppException(ErrorCode.PASSAGE_NOT_FOUND));
+
+        short partNumber = passage.getPartNumber();
+
+        validateQuestionRules(
+                partNumber,
+                req.getQuestionText(),
+                req.getAudioUrl(),
+                req.getImageUrl(),
+                req.getOptionA(),
+                req.getOptionB(),
+                req.getOptionC(),
+                req.getOptionD(),
+                req.getCorrectOption(),
+                req.getExplanation(),
+                passageId,
+                passage
+        );
+
+        String questionCode = req.getQuestionCode();
+        if (questionCode != null && !questionCode.trim().isEmpty()) {
+            if (questionRepository.existsByQuestionCodeAndIsDeletedFalse(questionCode.trim())) {
+                throw new AppException(ErrorCode.QUESTION_CODE_EXISTED);
+            }
+            questionCode = questionCode.trim();
+        } else {
+            questionCode = "Q-GRP-" + System.currentTimeMillis();
+        }
+
+        String optionD = partNumber == 2 ? null : req.getOptionD();
+
+        Question question = Question.builder()
+                .questionCode(questionCode)
+                .passage(passage)
+                .partNumber(partNumber)
+                .questionNumberInPart(req.getQuestionNumberInPart())
+                .questionText(req.getQuestionText())
+                .audioUrl(req.getAudioUrl() != null ? req.getAudioUrl() : passage.getAudioUrl())
+                .imageUrl(req.getImageUrl())
+                .optionA(req.getOptionA())
+                .optionB(req.getOptionB())
+                .optionC(req.getOptionC())
+                .optionD(optionD)
+                .correctOption(req.getCorrectOption().toUpperCase())
+                .difficulty(req.getDifficulty())
+                .questionType(req.getQuestionType())
+                .topicTag(req.getTopicTag())
+                .targetScoreRange(req.getTargetScoreRange())
+                .explanation(req.getExplanation())
+                .transcript(req.getTranscript())
+                .createdBy(creator)
+                .build();
+
+        question = questionRepository.save(question);
+        log.info("Created Grouped Question id={} code={} in passage id={}", question.getId(), question.getQuestionCode(), passageId);
+        return questionMapper.toQuestionResponse(question);
     }
 
     @Override
     @Transactional
-    public QuestionResponse updateQuestion(Long id, CreateQuestionRequest req) {
-        Question question = questionRepository.findById(id)
+    public QuestionResponse updateQuestion(Long id, UpdateQuestionRequest req) {
+        Question question = questionRepository.findByIdAndIsDeletedFalse(id)
                 .orElseThrow(() -> new AppException(ErrorCode.QUESTION_NOT_FOUND));
 
+        QuestionPassage passage = null;
         if (req.getPassageId() != null) {
-            QuestionPassage passage = passageRepository.findById(req.getPassageId())
+            passage = passageRepository.findByIdAndIsDeletedFalse(req.getPassageId())
                     .orElseThrow(() -> new AppException(ErrorCode.PASSAGE_NOT_FOUND));
-            question.setPassage(passage);
-        } else {
-            question.setPassage(null);
         }
 
+        validateQuestionRules(
+                req.getPartNumber(),
+                req.getQuestionText(),
+                req.getAudioUrl(),
+                req.getImageUrl(),
+                req.getOptionA(),
+                req.getOptionB(),
+                req.getOptionC(),
+                req.getOptionD(),
+                req.getCorrectOption(),
+                req.getExplanation(),
+                req.getPassageId(),
+                passage
+        );
+
+        if (req.getQuestionCode() != null && !req.getQuestionCode().trim().isEmpty()) {
+            String newCode = req.getQuestionCode().trim();
+            if (!newCode.equalsIgnoreCase(question.getQuestionCode())
+                    && questionRepository.existsByQuestionCodeAndIsDeletedFalse(newCode)) {
+                throw new AppException(ErrorCode.QUESTION_CODE_EXISTED);
+            }
+            question.setQuestionCode(newCode);
+        }
+
+        question.setPassage(passage);
         question.setPartNumber(req.getPartNumber());
         question.setQuestionNumberInPart(req.getQuestionNumberInPart());
         question.setQuestionText(req.getQuestionText());
@@ -119,12 +219,8 @@ public class QuestionServiceImpl implements QuestionService {
         question.setOptionB(req.getOptionB());
         question.setOptionC(req.getOptionC());
         question.setOptionD(req.getPartNumber() == 2 ? null : req.getOptionD());
-        if (req.getCorrectOption() != null) {
-            question.setCorrectOption(req.getCorrectOption().toUpperCase());
-        }
-        if (req.getDifficulty() != null) {
-            question.setDifficulty(req.getDifficulty());
-        }
+        question.setCorrectOption(req.getCorrectOption().toUpperCase());
+        question.setDifficulty(req.getDifficulty());
         question.setQuestionType(req.getQuestionType());
         question.setTopicTag(req.getTopicTag());
         question.setTargetScoreRange(req.getTargetScoreRange());
@@ -137,9 +233,17 @@ public class QuestionServiceImpl implements QuestionService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public QuestionResponse getQuestionById(Long id) {
+        Question q = questionRepository.findByIdAndIsDeletedFalse(id)
+                .orElseThrow(() -> new AppException(ErrorCode.QUESTION_NOT_FOUND));
+        return questionMapper.toQuestionResponse(q);
+    }
+
+    @Override
     @Transactional
     public void deleteQuestion(Long id) {
-        Question question = questionRepository.findById(id)
+        Question question = questionRepository.findByIdAndIsDeletedFalse(id)
                 .orElseThrow(() -> new AppException(ErrorCode.QUESTION_NOT_FOUND));
         question.setDeleted(true);
         questionRepository.save(question);
@@ -188,5 +292,80 @@ public class QuestionServiceImpl implements QuestionService {
                 .stream()
                 .map(questionMapper::toQuestionResponse)
                 .collect(Collectors.toList());
+    }
+
+    private void validateQuestionRules(
+            short partNumber,
+            String questionText,
+            String audioUrl,
+            String imageUrl,
+            String optionA,
+            String optionB,
+            String optionC,
+            String optionD,
+            String correctOption,
+            String explanation,
+            Long passageId,
+            QuestionPassage passage
+    ) {
+        // Explanation rule: minimum 20 characters
+        if (explanation == null || explanation.trim().length() < 20) {
+            throw new AppException(ErrorCode.QUESTION_EXPLANATION_TOO_SHORT);
+        }
+
+        // Part 1: Photographs
+        if (partNumber == 1) {
+            if (imageUrl == null || imageUrl.isBlank()) {
+                throw new AppException(ErrorCode.QUESTION_IMAGE_REQUIRED);
+            }
+            if (audioUrl == null || audioUrl.isBlank()) {
+                throw new AppException(ErrorCode.QUESTION_AUDIO_REQUIRED);
+            }
+            validateFourOptions(correctOption);
+        }
+        // Part 2: Question - Response
+        else if (partNumber == 2) {
+            if (audioUrl == null || audioUrl.isBlank()) {
+                throw new AppException(ErrorCode.QUESTION_AUDIO_REQUIRED);
+            }
+            if (optionD != null && !optionD.trim().isEmpty()) {
+                throw new AppException(ErrorCode.QUESTION_PART2_OPTION_D_NOT_ALLOWED);
+            }
+            if (correctOption == null || !List.of("A", "B", "C").contains(correctOption.trim().toUpperCase())) {
+                throw new AppException(ErrorCode.QUESTION_PART2_INVALID_CORRECT_OPTION);
+            }
+        }
+        // Part 3 (Conversations) & Part 4 (Talks)
+        else if (partNumber == 3 || partNumber == 4) {
+            if (passageId == null || passage == null) {
+                throw new AppException(ErrorCode.QUESTION_PASSAGE_REQUIRED);
+            }
+            boolean hasAudio = (audioUrl != null && !audioUrl.isBlank())
+                    || (passage.getAudioUrl() != null && !passage.getAudioUrl().isBlank());
+            if (!hasAudio) {
+                throw new AppException(ErrorCode.QUESTION_AUDIO_REQUIRED);
+            }
+            validateFourOptions(correctOption);
+        }
+        // Part 5: Incomplete Sentences
+        else if (partNumber == 5) {
+            validateFourOptions(correctOption);
+        }
+        // Part 6 (Text Completion) & Part 7 (Reading Comprehension)
+        else if (partNumber == 6 || partNumber == 7) {
+            if (passageId == null || passage == null) {
+                throw new AppException(ErrorCode.QUESTION_PASSAGE_REQUIRED);
+            }
+            validateFourOptions(correctOption);
+        }
+        else {
+            validateFourOptions(correctOption);
+        }
+    }
+
+    private void validateFourOptions(String correctOption) {
+        if (correctOption == null || !List.of("A", "B", "C", "D").contains(correctOption.trim().toUpperCase())) {
+            throw new AppException(ErrorCode.VALIDATION_FAILED, "Đáp án đúng phải là một trong các lựa chọn A, B, C, D");
+        }
     }
 }

@@ -1,6 +1,7 @@
 package com.phungvanlong.trektoeic.question.mapper;
 
 import com.phungvanlong.trektoeic.question.dto.response.QuestionImportBatchResponse;
+import com.phungvanlong.trektoeic.question.dto.response.QuestionPassageDetailResponse;
 import com.phungvanlong.trektoeic.question.dto.response.QuestionPassageResponse;
 import com.phungvanlong.trektoeic.question.dto.response.QuestionResponse;
 import com.phungvanlong.trektoeic.question.dto.response.TestQuestionItemResponse;
@@ -54,6 +55,42 @@ public class QuestionMapper {
                 .createdAt(passage.getCreatedAt())
                 .updatedAt(passage.getUpdatedAt())
                 .questionCount(questionCount)
+                .build();
+    }
+
+    public QuestionPassageDetailResponse toPassageDetailResponse(QuestionPassage passage, List<Question> questions) {
+        if (passage == null) {
+            return null;
+        }
+
+        Long createdById = null;
+        String createdByName = null;
+        if (passage.getCreatedBy() != null) {
+            createdById = passage.getCreatedBy().getId();
+            if (passage.getCreatedBy().getUserProfile() != null) {
+                createdByName = passage.getCreatedBy().getUserProfile().getFullName();
+            }
+        }
+
+        List<QuestionResponse> questionResponses = questions != null
+                ? questions.stream().map(this::toQuestionResponse).collect(Collectors.toList())
+                : Collections.emptyList();
+
+        return QuestionPassageDetailResponse.builder()
+                .id(passage.getId())
+                .passageCode(passage.getPassageCode())
+                .partNumber(passage.getPartNumber())
+                .passageTitle(passage.getPassageTitle())
+                .passageText(passage.getPassageText())
+                .audioUrl(passage.getAudioUrl())
+                .imageUrls(passage.getImageUrls() != null ? new ArrayList<>(passage.getImageUrls()) : Collections.emptyList())
+                .passageType(passage.getPassageType())
+                .createdById(createdById)
+                .createdByName(createdByName)
+                .createdAt(passage.getCreatedAt())
+                .updatedAt(passage.getUpdatedAt())
+                .questionCount(questionResponses.size())
+                .questions(questionResponses)
                 .build();
     }
 
