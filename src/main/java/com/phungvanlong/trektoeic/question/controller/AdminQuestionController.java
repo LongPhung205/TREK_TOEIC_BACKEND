@@ -3,21 +3,27 @@ package com.phungvanlong.trektoeic.question.controller;
 import com.phungvanlong.trektoeic.common.dto.ApiResponse;
 import com.phungvanlong.trektoeic.common.storage.FileStorageService;
 import com.phungvanlong.trektoeic.common.util.SecurityUtils;
+import com.phungvanlong.trektoeic.question.dto.request.AddTestQuestionsRequest;
 import com.phungvanlong.trektoeic.question.dto.request.CreateGroupedQuestionRequest;
 import com.phungvanlong.trektoeic.question.dto.request.CreatePassageRequest;
 import com.phungvanlong.trektoeic.question.dto.request.CreateQuestionRequest;
+import com.phungvanlong.trektoeic.question.dto.request.CreateRandomTestRequest;
 import com.phungvanlong.trektoeic.question.dto.request.CreateToeicTestRequest;
 import com.phungvanlong.trektoeic.question.dto.request.PassageFilterRequest;
 import com.phungvanlong.trektoeic.question.dto.request.QuestionFilterRequest;
+import com.phungvanlong.trektoeic.question.dto.request.RandomTestGenerateRequest;
+import com.phungvanlong.trektoeic.question.dto.request.ReorderTestQuestionsRequest;
 import com.phungvanlong.trektoeic.question.dto.request.ToeicTestFilterRequest;
 import com.phungvanlong.trektoeic.question.dto.request.UpdatePassageRequest;
 import com.phungvanlong.trektoeic.question.dto.request.UpdateQuestionRequest;
 import com.phungvanlong.trektoeic.question.dto.response.MediaUploadResponse;
+import com.phungvanlong.trektoeic.question.dto.response.QuestionImportBatchResponse;
 import com.phungvanlong.trektoeic.question.dto.response.QuestionPassageDetailResponse;
 import com.phungvanlong.trektoeic.question.dto.response.QuestionPassageResponse;
 import com.phungvanlong.trektoeic.question.dto.response.QuestionResponse;
 import com.phungvanlong.trektoeic.question.dto.response.ToeicTestDetailResponse;
 import com.phungvanlong.trektoeic.question.dto.response.ToeicTestResponse;
+import com.phungvanlong.trektoeic.question.service.QuestionImportService;
 import com.phungvanlong.trektoeic.question.service.QuestionPassageService;
 import com.phungvanlong.trektoeic.question.service.QuestionSeedService;
 import com.phungvanlong.trektoeic.question.service.QuestionService;
@@ -52,13 +58,14 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/admin/questions")
 @RequiredArgsConstructor
-@Tag(name = "Question & Test Management", description = "Các API Quản lý ngân hàng câu hỏi, bài đọc passage, đề thi TOEIC và seeding (FC_quanlyde)")
+@Tag(name = "Question & Test Management", description = "Các API Quản lý ngân hàng câu hỏi, bài đọc passage, đề thi TOEIC và import hàng loạt (FC_quanlyde)")
 public class AdminQuestionController {
 
     private final QuestionPassageService passageService;
     private final QuestionService questionService;
     private final ToeicTestService testService;
     private final QuestionSeedService seedService;
+    private final QuestionImportService importService;
     private final FileStorageService fileStorageService;
 
     // ==========================================
@@ -209,7 +216,27 @@ public class AdminQuestionController {
     }
 
     // ==========================================
-    // 4. Test APIs
+    // 4. Bulk JSON Import
+    // ==========================================
+
+    @PostMapping(value = "/import/json", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    @Operation(summary = "Import ngân hàng câu hỏi & bộ đề từ tệp questions_and_answers.json")
+    public ResponseEntity<ApiResponse<QuestionImportBatchResponse>> importQuestionsFromJson(
+            @RequestParam("file") MultipartFile file,
+            @RequestParam(value = "series", defaultValue = "ETS") String series,
+            @RequestParam(value = "testNumber", defaultValue = "1") Short testNumber,
+            @RequestParam(value = "title", required = false) String title,
+            @RequestParam(value = "skipExisting", defaultValue = "true") Boolean skipExisting,
+            @RequestParam(value = "createTest", defaultValue = "true") Boolean createTest) {
+        Long currentUserId = SecurityUtils.getCurrentUserId();
+        QuestionImportBatchResponse res = importService.importQuestionsFromJson(
+                file, series, testNumber, title, skipExisting, createTest, currentUserId);
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(res));
+    }
+
+    // ==========================================
+    // 5. Test APIs & Composition
     // ==========================================
 
     @PostMapping("/tests")
@@ -220,6 +247,52 @@ public class AdminQuestionController {
         Long currentUserId = SecurityUtils.getCurrentUserId();
         ToeicTestResponse res = testService.createTest(request, currentUserId);
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(res));
+    }
+
+    @PostMapping("/tests/generate-random")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    @Operation(summary = "Tạo đề thi mới và sinh câu hỏi ngẫu nhiên theo ma trận cấu hình")
+    public ResponseEntity<ApiResponse<ToeicTestDetailResponse>> createAndGenerateRandomTest(
+            @Valid @RequestBody CreateRandomTestRequest request) {
+        Long currentUserId = SecurityUtils.getCurrentUserId();
+        ToeicTestDetailResponse res = testService.createAndGenerateRandomTest(request, currentUserId);
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(res));
+    }
+
+    @PostMapping("/tests/{id}/generate-random")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    @Operation(summary = "Sinh câu hỏi ngẫu nhiên cho đề thi nháp sẵn có theo ma trận")
+    public ResponseEntity<ApiResponse<ToeicTestDetailResponse>> generateRandomTest(
+            @PathVariable Long id,
+            @RequestBody(required = false) RandomTestGenerateRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(testService.generateRandomTest(id, request)));
+    }
+
+    @PostMapping("/tests/{id}/questions")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    @Operation(summary = "Gán danh sách câu hỏi thủ công vào đề thi")
+    public ResponseEntity<ApiResponse<ToeicTestDetailResponse>> addQuestionsToTest(
+            @PathVariable Long id,
+            @Valid @RequestBody AddTestQuestionsRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(testService.addQuestionsToTest(id, request)));
+    }
+
+    @DeleteMapping("/tests/{id}/questions/{questionId}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    @Operation(summary = "Gỡ câu hỏi khỏi đề thi")
+    public ResponseEntity<ApiResponse<ToeicTestDetailResponse>> removeQuestionFromTest(
+            @PathVariable Long id,
+            @PathVariable Long questionId) {
+        return ResponseEntity.ok(ApiResponse.success(testService.removeQuestionFromTest(id, questionId)));
+    }
+
+    @PutMapping("/tests/{id}/questions/reorder")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    @Operation(summary = "Sắp xếp lại thứ tự câu hỏi trong đề thi")
+    public ResponseEntity<ApiResponse<ToeicTestDetailResponse>> reorderTestQuestions(
+            @PathVariable Long id,
+            @Valid @RequestBody ReorderTestQuestionsRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(testService.reorderTestQuestions(id, request)));
     }
 
     @GetMapping("/tests/{id}")
@@ -254,7 +327,7 @@ public class AdminQuestionController {
     }
 
     // ==========================================
-    // 5. Seeding & Analytics APIs
+    // 6. Seeding & Analytics APIs
     // ==========================================
 
     @PostMapping("/seed-test")

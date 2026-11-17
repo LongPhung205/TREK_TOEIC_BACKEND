@@ -13,5 +13,13 @@ public interface TestQuestionRepository extends JpaRepository<TestQuestion, Long
 
     void deleteByTestId(Long testId);
 
+    void deleteByTestIdAndQuestionId(Long testId, Long questionId);
+
+    boolean existsByTestIdAndQuestionId(Long testId, Long questionId);
+
+    java.util.Optional<TestQuestion> findByTestIdAndQuestionId(Long testId, Long questionId);
+
+    java.util.Optional<TestQuestion> findFirstByTestIdOrderByDisplayOrderDesc(Long testId);
+
     long countByTestId(Long testId);
 }
