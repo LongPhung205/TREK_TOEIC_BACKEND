@@ -3,6 +3,7 @@ package com.phungvanlong.trektoeic.exam.controller;
 import com.phungvanlong.trektoeic.common.dto.ApiResponse;
 import com.phungvanlong.trektoeic.exam.dto.request.SaveProgressRequest;
 import com.phungvanlong.trektoeic.exam.dto.request.StartPracticeRequest;
+import com.phungvanlong.trektoeic.exam.dto.request.StartTestRequest;
 import com.phungvanlong.trektoeic.exam.dto.request.SubmitAttemptRequest;
 import com.phungvanlong.trektoeic.exam.dto.response.AttemptProgressResponse;
 import com.phungvanlong.trektoeic.exam.dto.response.AttemptResultResponse;
@@ -11,6 +12,8 @@ import com.phungvanlong.trektoeic.exam.dto.response.AttemptStartResponse;
 import com.phungvanlong.trektoeic.exam.dto.response.MyAttemptItemResponse;
 import com.phungvanlong.trektoeic.exam.dto.response.StudentExamTestItemResponse;
 import com.phungvanlong.trektoeic.exam.service.StudentExamService;
+import com.phungvanlong.trektoeic.question.dto.response.TestSeriesResponse;
+import com.phungvanlong.trektoeic.question.service.TestSeriesService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -39,10 +42,17 @@ import org.springframework.web.bind.annotation.RestController;
 public class StudentExamController {
 
     private final StudentExamService studentExamService;
+    private final TestSeriesService testSeriesService;
 
     // ==========================================
-    // 1. TT01: DANH SÁCH ĐỀ THI
+    // 1. TT01: DANH SÁCH ĐỀ THI VÀ BỘ ĐỀ
     // ==========================================
+
+    @GetMapping("/series")
+    @Operation(summary = "TT01: Lấy danh sách bộ đề thi TOEIC đã xuất bản cho học viên")
+    public ResponseEntity<ApiResponse<java.util.List<TestSeriesResponse>>> getAllSeries() {
+        return ResponseEntity.ok(ApiResponse.success(testSeriesService.getAllSeries()));
+    }
 
     @GetMapping("/tests")
     @Operation(summary = "TT01: Lấy danh sách đề thi đã xuất bản cho học viên")
@@ -70,9 +80,12 @@ public class StudentExamController {
     // ==========================================
 
     @PostMapping("/tests/{testId}/start")
-    @Operation(summary = "TT02 -> TT03: Bắt đầu hoặc tiếp tục một lượt thi chính thức")
-    public ResponseEntity<ApiResponse<AttemptStartResponse>> startExamAttempt(@PathVariable Long testId) {
-        AttemptStartResponse response = studentExamService.startExamAttempt(testId);
+    @Operation(summary = "TT02 -> TT03: Bắt đầu hoặc tiếp tục một lượt thi (Full Test hoặc Luyện theo Part)")
+    public ResponseEntity<ApiResponse<AttemptStartResponse>> startExamAttempt(
+            @PathVariable Long testId,
+            @RequestBody(required = false) StartTestRequest request
+    ) {
+        AttemptStartResponse response = studentExamService.startExamAttempt(testId, request);
         return ResponseEntity.ok(ApiResponse.success("Khởi tạo lượt thi thành công", response));
     }
 

@@ -2,6 +2,7 @@ package com.phungvanlong.trektoeic.exam.service;
 
 import com.phungvanlong.trektoeic.exam.dto.request.SaveProgressRequest;
 import com.phungvanlong.trektoeic.exam.dto.request.StartPracticeRequest;
+import com.phungvanlong.trektoeic.exam.dto.request.StartTestRequest;
 import com.phungvanlong.trektoeic.exam.dto.request.SubmitAttemptRequest;
 import com.phungvanlong.trektoeic.exam.dto.response.AttemptProgressResponse;
 import com.phungvanlong.trektoeic.exam.dto.response.AttemptResultResponse;
@@ -28,6 +29,11 @@ public interface StudentExamService {
      * TT02 -> TT03: Bắt đầu hoặc tiếp tục một lượt thi chính thức (Full Test / Mini Test).
      */
     AttemptStartResponse startExamAttempt(Long testId);
+
+    /**
+     * TT02 -> TT03: Bắt đầu hoặc tiếp tục một lượt thi với tuỳ chọn chế độ (Full Test hoặc Luyện theo Part).
+     */
+    AttemptStartResponse startExamAttempt(Long testId, StartTestRequest request);
 
     /**
      * TT04 -> TT03: Bắt đầu chế độ "Luyện lại câu sai" cho một nhóm câu hỏi cụ thể.

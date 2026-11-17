@@ -9,6 +9,7 @@ import com.phungvanlong.trektoeic.question.dto.request.RandomTestGenerateRequest
 import com.phungvanlong.trektoeic.question.dto.request.RejectTestRequest;
 import com.phungvanlong.trektoeic.question.dto.request.ReorderTestQuestionsRequest;
 import com.phungvanlong.trektoeic.question.dto.request.ToeicTestFilterRequest;
+import com.phungvanlong.trektoeic.question.dto.request.UpdateToeicTestRequest;
 import com.phungvanlong.trektoeic.question.dto.response.ToeicTestDetailResponse;
 import com.phungvanlong.trektoeic.question.dto.response.ToeicTestResponse;
 import org.springframework.data.domain.Page;
@@ -19,6 +20,8 @@ import java.util.List;
 public interface ToeicTestService {
 
     ToeicTestResponse createTest(CreateToeicTestRequest req, Long accountId);
+
+    ToeicTestResponse updateTest(Long id, UpdateToeicTestRequest request);
 
     ToeicTestResponse getTestById(Long id);
 

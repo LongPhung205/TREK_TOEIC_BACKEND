@@ -43,4 +43,6 @@ public interface ClassSessionSchedulerService {
     void updateClassStatus(Long classId, ClassStatus status);
 
     void deleteClass(Long classId);
+
+    int autoTransitionStartedClasses();
 }
