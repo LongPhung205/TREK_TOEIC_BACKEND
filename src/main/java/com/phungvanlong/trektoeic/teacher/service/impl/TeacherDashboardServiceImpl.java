@@ -182,6 +182,13 @@ public class TeacherDashboardServiceImpl implements TeacherDashboardService {
             teacherName = c.getTeacher().getUserProfile() != null
                     ? c.getTeacher().getUserProfile().getFullName()
                     : c.getTeacher().getEmail();
+        } else if (c.getTeacherId() != null) {
+            Account teacherAcc = accountRepository.findById(c.getTeacherId()).orElse(null);
+            if (teacherAcc != null) {
+                teacherName = teacherAcc.getUserProfile() != null
+                        ? teacherAcc.getUserProfile().getFullName()
+                        : teacherAcc.getEmail();
+            }
         }
 
         return TeacherClassSummaryResponse.builder()
