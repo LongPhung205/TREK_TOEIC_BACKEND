@@ -38,9 +38,6 @@ public class RegisterRequest {
     )
     private String password;
 
-    @NotBlank(message = "{validation.not_blank}")
-    private String rePassword;
-
     @Min(value = 10, message = "{validation.min_value}")
     @Max(value = 990, message = "{validation.max_value}")
     private Integer targetScore;

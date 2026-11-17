@@ -1,7 +1,6 @@
 package com.phungvanlong.trektoeic.classroom.repository;
 
 import com.phungvanlong.trektoeic.classroom.entity.Classroom;
-import com.phungvanlong.trektoeic.classroom.enums.Campus;
 import com.phungvanlong.trektoeic.classroom.enums.ClassroomStatus;
 import com.phungvanlong.trektoeic.classroom.enums.RoomType;
 import org.springframework.data.jpa.repository.JpaRepository;

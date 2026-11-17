@@ -7,7 +7,6 @@ import com.phungvanlong.trektoeic.course.dto.response.CourseSummaryResponse;
 import com.phungvanlong.trektoeic.course.entity.Course;
 import com.phungvanlong.trektoeic.course.entity.CourseCategory;
 import com.phungvanlong.trektoeic.course.entity.CourseClass;
-import com.phungvanlong.trektoeic.course.enums.ClassStatus;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;

@@ -1,7 +1,6 @@
 package com.phungvanlong.trektoeic.live.service;
 
 import com.phungvanlong.trektoeic.account.entity.Account;
-import com.phungvanlong.trektoeic.account.entity.UserProfile;
 import com.phungvanlong.trektoeic.account.repository.AccountRepository;
 import com.phungvanlong.trektoeic.account.repository.UserProfileRepository;
 import com.phungvanlong.trektoeic.attendance.entity.ClassAttendance;
@@ -28,7 +27,6 @@ import com.phungvanlong.trektoeic.schedule.entity.ScheduledSession;
 import com.phungvanlong.trektoeic.schedule.enums.SessionStatus;
 import com.phungvanlong.trektoeic.schedule.repository.ScheduledSessionRepository;
 import io.livekit.server.RoomServiceClient;
-import livekit.LivekitModels;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -145,6 +143,7 @@ class LiveRoomServiceTest {
         when(liveRoomRepository.findById(1L)).thenReturn(Optional.of(room));
         when(sessionRepository.findById(100L)).thenReturn(Optional.of(session));
 
+        @SuppressWarnings("unchecked")
         Call<Void> deleteRoomCall = mock(Call.class);
         when(roomServiceClient.deleteRoom("session_100")).thenReturn(deleteRoomCall);
 
@@ -175,6 +174,7 @@ class LiveRoomServiceTest {
     void muteAll_Success() throws Exception {
         when(liveRoomRepository.findById(1L)).thenReturn(Optional.of(room));
 
+        @SuppressWarnings("unchecked")
         Call<Void> sendDataCall = mock(Call.class);
         when(roomServiceClient.sendData(eq("session_100"), any(), any(), any(), any(), eq("system")))
                 .thenReturn(sendDataCall);
@@ -189,6 +189,7 @@ class LiveRoomServiceTest {
     void kickParticipant_Success() throws Exception {
         when(liveRoomRepository.findById(1L)).thenReturn(Optional.of(room));
 
+        @SuppressWarnings("unchecked")
         Call<Void> kickCall = mock(Call.class);
         when(roomServiceClient.removeParticipant("session_100", "201")).thenReturn(kickCall);
 
@@ -409,5 +410,65 @@ class LiveRoomServiceTest {
         when(sessionRepository.findById(100L)).thenReturn(Optional.of(s));
 
         assertThrows(AppException.class, () -> liveRoomService.reopenSession(100L, 999L));
+    }
+
+    @Test
+    @DisplayName("getClassSessions - Returns mapped ScheduledSessionResponse list")
+    void getClassSessions_Success() {
+        ScheduledSession s1 = ScheduledSession.builder()
+                .id(101L)
+                .sessionNumber(1)
+                .sessionDate(LocalDate.now().minusDays(2))
+                .startTime(LocalTime.of(19, 0))
+                .endTime(LocalTime.of(21, 0))
+                .status(SessionStatus.COMPLETED)
+                .courseClass(courseClass)
+                .teacher(teacherAccount)
+                .build();
+        ScheduledSession s2 = ScheduledSession.builder()
+                .id(102L)
+                .sessionNumber(2)
+                .sessionDate(LocalDate.now().plusDays(2))
+                .startTime(LocalTime.of(19, 0))
+                .endTime(LocalTime.of(21, 0))
+                .status(SessionStatus.SCHEDULED)
+                .courseClass(courseClass)
+                .teacher(teacherAccount)
+                .build();
+
+        when(sessionRepository.findByCourseClassIdAndIsDeletedFalseOrderBySessionNumberAsc(1L))
+                .thenReturn(List.of(s1, s2));
+
+        var list = liveRoomService.getClassSessions(1L);
+
+        assertEquals(2, list.size());
+        assertEquals(1, list.get(0).getSessionNumber());
+        assertEquals(SessionStatus.COMPLETED, list.get(0).getStatus());
+        assertEquals(2, list.get(1).getSessionNumber());
+        assertEquals(SessionStatus.SCHEDULED, list.get(1).getStatus());
+    }
+
+    @Test
+    @DisplayName("getSessionByClassAndNumber - Returns target session by number")
+    void getSessionByClassAndNumber_Success() {
+        ScheduledSession s1 = ScheduledSession.builder()
+                .id(101L)
+                .sessionNumber(1)
+                .sessionDate(LocalDate.now())
+                .startTime(LocalTime.of(19, 0))
+                .endTime(LocalTime.of(21, 0))
+                .status(SessionStatus.SCHEDULED)
+                .courseClass(courseClass)
+                .teacher(teacherAccount)
+                .build();
+
+        when(sessionRepository.findByCourseClassIdAndIsDeletedFalseOrderBySessionNumberAsc(1L))
+                .thenReturn(List.of(s1));
+
+        var res = liveRoomService.getSessionByClassAndNumber(1L, 1);
+
+        assertNotNull(res);
+        assertEquals(101L, res.getId());
+        assertEquals(1, res.getSessionNumber());
     }
 }

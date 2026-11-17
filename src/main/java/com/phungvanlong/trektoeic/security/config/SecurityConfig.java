@@ -28,7 +28,7 @@ import java.util.List;
 /**
  * Spring Security 6 stateless authentication configuration.
  */
-@Configuration
+@Configuration(proxyBeanMethods = false)
 @EnableWebSecurity
 @EnableMethodSecurity
 @RequiredArgsConstructor

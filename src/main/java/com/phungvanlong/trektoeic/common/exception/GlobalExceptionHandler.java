@@ -2,17 +2,25 @@ package com.phungvanlong.trektoeic.common.exception;
 
 import com.phungvanlong.trektoeic.common.dto.ApiResponse;
 import io.swagger.v3.oas.annotations.Hidden;
+import jakarta.validation.ConstraintViolation;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.validation.FieldError;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.HashMap;
 import java.util.Locale;
@@ -32,6 +40,7 @@ public class GlobalExceptionHandler {
         this.messageSource = null;
     }
 
+    @Autowired(required = false)
     public GlobalExceptionHandler(MessageSource messageSource) {
         this.messageSource = messageSource;
     }
@@ -75,7 +84,7 @@ public class GlobalExceptionHandler {
             Object[] args = new Object[]{fieldLabel};
             if (error instanceof FieldError fieldError) {
                 try {
-                    var violation = fieldError.unwrap(jakarta.validation.ConstraintViolation.class);
+                    var violation = fieldError.unwrap(ConstraintViolation.class);
                     var attributes = violation.getConstraintDescriptor().getAttributes();
                     if (attributes.containsKey("min") && attributes.containsKey("max")) {
                         args = new Object[]{fieldLabel, attributes.get("min"), attributes.get("max")};
@@ -116,10 +125,11 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
     }
 
-    @ExceptionHandler(org.springframework.http.converter.HttpMessageNotReadableException.class)
-    public ResponseEntity<ApiResponse<Void>> handleNotReadable(org.springframework.http.converter.HttpMessageNotReadableException ex, Locale locale) {
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiResponse<Void>> handleNotReadable(HttpMessageNotReadableException ex, Locale locale) {
         log.warn("Payload not readable: {}", ex.getMessage());
-        String msg = resolveMessage("error.1019", null, "Dữ liệu JSON gửi lên không đúng định dạng hoặc thiếu trường bắt buộc", locale);
+        String msg = resolveMessage("error." + ErrorCode.VALIDATION_FAILED.getCode(), null,
+                "Dữ liệu JSON gửi lên không đúng định dạng hoặc thiếu trường bắt buộc", locale);
         ApiResponse<Void> response = ApiResponse.error(ErrorCode.VALIDATION_FAILED.getCode(), msg);
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
     }
@@ -142,8 +152,8 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(errorCode.getHttpStatus()).body(response);
     }
 
-    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
-    public ResponseEntity<ApiResponse<Void>> handleMaxUploadSizeExceeded(org.springframework.web.multipart.MaxUploadSizeExceededException ex, Locale locale) {
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ApiResponse<Void>> handleMaxUploadSizeExceeded(MaxUploadSizeExceededException ex, Locale locale) {
         log.warn("Max upload size exceeded: {}", ex.getMessage());
         ErrorCode errorCode = ErrorCode.FILE_TOO_LARGE;
         String msg = resolveMessage("error." + errorCode.getCode(), null, errorCode.getMessage(), locale);
@@ -151,11 +161,35 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(errorCode.getHttpStatus()).body(response);
     }
 
-    @ExceptionHandler(org.springframework.web.servlet.resource.NoResourceFoundException.class)
-    public ResponseEntity<ApiResponse<Void>> handleNoResourceFound(org.springframework.web.servlet.resource.NoResourceFoundException ex) {
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ApiResponse<Void>> handleNoResourceFound(NoResourceFoundException ex) {
         log.warn("Static or endpoint resource not found: {}", ex.getMessage());
         ApiResponse<Void> response = ApiResponse.error(404, "Không tìm thấy tài nguyên hoặc endpoint yêu cầu: " + ex.getResourcePath());
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ApiResponse<Void>> handleMethodNotSupported(HttpRequestMethodNotSupportedException ex) {
+        log.warn("HTTP method not supported: {}", ex.getMessage());
+        ApiResponse<Void> response = ApiResponse.error(HttpStatus.METHOD_NOT_ALLOWED.value(), "Phương thức HTTP không được hỗ trợ: " + ex.getMethod());
+        return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED).body(response);
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ApiResponse<Void>> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
+        log.warn("Method argument type mismatch: name={}, value={}", ex.getName(), ex.getValue());
+        String paramName = ex.getName();
+        String message = String.format("Tham số '%s' có giá trị không hợp lệ: '%s'", paramName, ex.getValue());
+        ApiResponse<Void> response = ApiResponse.error(ErrorCode.INVALID_KEY.getCode(), message);
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
+    }
+
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity<ApiResponse<Void>> handleMissingParam(MissingServletRequestParameterException ex) {
+        log.warn("Missing request parameter: {}", ex.getParameterName());
+        String message = String.format("Thiếu tham số bắt buộc trong yêu cầu: '%s'", ex.getParameterName());
+        ApiResponse<Void> response = ApiResponse.error(ErrorCode.INVALID_KEY.getCode(), message);
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
     }
 
     public ResponseEntity<ApiResponse<Void>> handleGeneralException(Exception ex) {

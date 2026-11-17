@@ -1,7 +1,6 @@
 package com.phungvanlong.trektoeic.timetable.service.impl;
 
 import com.phungvanlong.trektoeic.classroom.entity.Classroom;
-import com.phungvanlong.trektoeic.classroom.enums.Campus;
 import com.phungvanlong.trektoeic.classroom.enums.ClassroomStatus;
 import com.phungvanlong.trektoeic.classroom.enums.RoomType;
 import com.phungvanlong.trektoeic.classroom.repository.ClassroomRepository;

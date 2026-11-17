@@ -1,6 +1,5 @@
 package com.phungvanlong.trektoeic.schedule.dto.response;
 
-import com.phungvanlong.trektoeic.classroom.enums.Campus;
 import com.phungvanlong.trektoeic.classroom.enums.RoomType;
 import lombok.AllArgsConstructor;
 import lombok.Builder;

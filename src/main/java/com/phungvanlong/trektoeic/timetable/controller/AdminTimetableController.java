@@ -1,6 +1,5 @@
 package com.phungvanlong.trektoeic.timetable.controller;
 
-import com.phungvanlong.trektoeic.classroom.enums.Campus;
 import com.phungvanlong.trektoeic.common.dto.ApiResponse;
 import com.phungvanlong.trektoeic.timetable.dto.TimetableGridResponse;
 import com.phungvanlong.trektoeic.timetable.service.TimetableService;

@@ -3,6 +3,7 @@ package com.phungvanlong.trektoeic.teacher.service.impl;
 import com.phungvanlong.trektoeic.account.entity.Account;
 import com.phungvanlong.trektoeic.account.entity.TeacherProfile;
 import com.phungvanlong.trektoeic.account.entity.UserProfile;
+import com.phungvanlong.trektoeic.account.enums.RoleType;
 import com.phungvanlong.trektoeic.account.repository.AccountRepository;
 import com.phungvanlong.trektoeic.account.repository.TeacherProfileRepository;
 import com.phungvanlong.trektoeic.common.exception.AppException;
@@ -115,7 +116,14 @@ public class TeacherDashboardServiceImpl implements TeacherDashboardService {
 
     @Override
     public List<TeacherClassSummaryResponse> getTeacherClasses(Long teacherAccountId) {
-        List<CourseClass> classes = courseClassRepository.findByTeacherIdAndIsDeletedFalseOrderByStartDateAsc(teacherAccountId);
+        Account account = accountRepository.findById(teacherAccountId).orElse(null);
+        List<CourseClass> classes;
+        if (account != null && account.getRole() != null &&
+                (account.getRole().getRoleCode() == RoleType.ADMIN || "ADMIN".equalsIgnoreCase(account.getRole().getRoleName()))) {
+            classes = courseClassRepository.findByIsDeletedFalseOrderByStartDateAsc();
+        } else {
+            classes = courseClassRepository.findByTeacherIdAndIsDeletedFalseOrderByStartDateAsc(teacherAccountId);
+        }
         return classes.stream()
                 .map(this::mapClassToTeacherSummary)
                 .collect(Collectors.toList());

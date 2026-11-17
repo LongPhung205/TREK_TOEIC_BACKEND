@@ -12,7 +12,6 @@ import com.phungvanlong.trektoeic.course.dto.request.UpdateClassRequest;
 import com.phungvanlong.trektoeic.course.entity.Course;
 import com.phungvanlong.trektoeic.course.entity.CourseClass;
 import com.phungvanlong.trektoeic.course.enums.ClassStatus;
-import com.phungvanlong.trektoeic.course.repository.CourseCategoryRepository;
 import com.phungvanlong.trektoeic.course.repository.CourseClassRepository;
 import com.phungvanlong.trektoeic.course.repository.CourseClassSpecification;
 import com.phungvanlong.trektoeic.course.repository.CourseRepository;

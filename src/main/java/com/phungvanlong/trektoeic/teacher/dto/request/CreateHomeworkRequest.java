@@ -1,7 +1,6 @@
 package com.phungvanlong.trektoeic.teacher.dto.request;
 
 import com.phungvanlong.trektoeic.teacher.enums.AssignmentType;
-import jakarta.validation.constraints.Future;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;

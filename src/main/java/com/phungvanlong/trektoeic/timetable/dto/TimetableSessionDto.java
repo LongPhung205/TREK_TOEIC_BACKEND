@@ -1,6 +1,5 @@
 package com.phungvanlong.trektoeic.timetable.dto;
 
-import com.phungvanlong.trektoeic.classroom.enums.Campus;
 import com.phungvanlong.trektoeic.schedule.enums.SessionStatus;
 import com.phungvanlong.trektoeic.schedule.enums.SessionType;
 import lombok.AllArgsConstructor;

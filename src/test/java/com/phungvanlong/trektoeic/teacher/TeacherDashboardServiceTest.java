@@ -1,12 +1,13 @@
 package com.phungvanlong.trektoeic.teacher;
 
 import com.phungvanlong.trektoeic.account.entity.Account;
+import com.phungvanlong.trektoeic.account.entity.Role;
+import com.phungvanlong.trektoeic.account.enums.RoleType;
 import com.phungvanlong.trektoeic.account.entity.TeacherProfile;
 import com.phungvanlong.trektoeic.account.entity.UserProfile;
 import com.phungvanlong.trektoeic.account.repository.AccountRepository;
 import com.phungvanlong.trektoeic.account.repository.TeacherProfileRepository;
 import com.phungvanlong.trektoeic.classroom.entity.Classroom;
-import com.phungvanlong.trektoeic.classroom.enums.Campus;
 import com.phungvanlong.trektoeic.common.exception.AppException;
 import com.phungvanlong.trektoeic.course.entity.Course;
 import com.phungvanlong.trektoeic.course.entity.CourseClass;
@@ -204,6 +205,32 @@ class TeacherDashboardServiceTest {
         assertThat(classes).hasSize(1);
         assertThat(classes.get(0).getClassCode()).isEqualTo("TOEIC450_K25_ONLINE");
         assertThat(classes.get(0).getProgressPercent()).isEqualTo(50.0);
+    }
+
+    @Test
+    @DisplayName("Should return all classes when user is ADMIN")
+    void testGetTeacherClasses_AdminRole() {
+        Role adminRole = Role.builder()
+                .id(4)
+                .roleCode(RoleType.ADMIN)
+                .roleName("ADMIN")
+                .build();
+        Account adminAccount = Account.builder()
+                .id(1L)
+                .email("admin@trektoeic.com")
+                .role(adminRole)
+                .build();
+
+        when(accountRepository.findById(1L)).thenReturn(Optional.of(adminAccount));
+        when(courseClassRepository.findByIsDeletedFalseOrderByStartDateAsc())
+                .thenReturn(List.of(courseClass));
+        when(scheduledSessionRepository.countByCourseClassIdAndStatusAndIsDeletedFalse(eq(10L), eq(SessionStatus.COMPLETED)))
+                .thenReturn(12L);
+
+        List<TeacherClassSummaryResponse> classes = teacherDashboardService.getTeacherClasses(1L);
+
+        assertThat(classes).hasSize(1);
+        assertThat(classes.get(0).getClassCode()).isEqualTo("TOEIC450_K25_ONLINE");
     }
 
     @Test

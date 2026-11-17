@@ -35,6 +35,11 @@ public final class CourseClassSpecification {
                     predicates.add(cb.equal(root.get("course").get("id"), filter.getCourseId()));
                 }
 
+                // 3.1. Teacher filter
+                if (filter.getTeacherId() != null) {
+                    predicates.add(cb.equal(root.get("teacherId"), filter.getTeacherId()));
+                }
+
                 // 4. Status filter
                 if (filter.getStatus() != null) {
                     predicates.add(cb.equal(root.get("status"), filter.getStatus()));

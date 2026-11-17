@@ -81,10 +81,6 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public RegisterResponse register(RegisterRequest request, String clientIp) {
-        if (!request.getPassword().equals(request.getRePassword())) {
-            throw new AppException(ErrorCode.PASSWORDS_DO_NOT_MATCH);
-        }
-
         if (accountRepository.existsByEmail(request.getEmail())) {
             throw new AppException(ErrorCode.EMAIL_EXISTED);
         }
