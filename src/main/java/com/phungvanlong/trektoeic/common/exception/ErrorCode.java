@@ -82,7 +82,12 @@ public enum ErrorCode {
     EVALUATION_NOT_FOUND(1083, "Không tìm thấy phiếu đánh giá định kỳ", HttpStatus.NOT_FOUND),
     LIVE_ROOM_NOT_FOUND(1090, "Không tìm thấy phòng học trực tuyến", HttpStatus.NOT_FOUND),
     LIVE_QUIZ_NOT_FOUND(1091, "Không tìm thấy phiên trắc nghiệm TOEIC", HttpStatus.NOT_FOUND),
-    LIVE_QUIZ_NOT_ACTIVE(1092, "Phiên trắc nghiệm đã kết thúc hoặc không còn khả dụng", HttpStatus.BAD_REQUEST);
+    LIVE_QUIZ_NOT_ACTIVE(1092, "Phiên trắc nghiệm đã kết thúc hoặc không còn khả dụng", HttpStatus.BAD_REQUEST),
+    TEST_NOT_FOUND(1100, "Không tìm thấy đề thi yêu cầu", HttpStatus.NOT_FOUND),
+    QUESTION_NOT_FOUND(1101, "Không tìm thấy câu hỏi yêu cầu", HttpStatus.NOT_FOUND),
+    PASSAGE_NOT_FOUND(1102, "Không tìm thấy bài đọc hoặc đoạn hội thoại", HttpStatus.NOT_FOUND),
+    TEST_CODE_EXISTED(1103, "Mã đề thi đã tồn tại trên hệ thống", HttpStatus.BAD_REQUEST),
+    QUESTION_CODE_EXISTED(1104, "Mã câu hỏi đã tồn tại trên hệ thống", HttpStatus.BAD_REQUEST);
 
     private final int code;
     private final String message;
