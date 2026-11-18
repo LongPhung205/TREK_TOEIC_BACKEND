@@ -18,10 +18,14 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import jakarta.persistence.criteria.Predicate;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -29,6 +33,7 @@ import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -52,9 +57,16 @@ public class AdminAttendanceServiceImpl implements AdminAttendanceService {
             LocalDateTime toTime,
             Pageable pageable
     ) {
-        Page<AttendanceRecord> records = attendanceRecordRepository.findByFilters(
-                campusId, teacherId, status, fromTime, toTime, pageable
-        );
+        Pageable effectivePageable = (pageable != null && pageable.getSort().isSorted())
+                ? pageable
+                : PageRequest.of(
+                        pageable != null ? pageable.getPageNumber() : 0,
+                        pageable != null ? pageable.getPageSize() : 20,
+                        Sort.by(Sort.Direction.DESC, "checkInTime")
+                );
+
+        Specification<AttendanceRecord> spec = buildFilterSpecification(campusId, teacherId, status, fromTime, toTime);
+        Page<AttendanceRecord> records = attendanceRecordRepository.findAll(spec, effectivePageable);
         return records.map(this::mapToRecordDetailResponse);
     }
 
@@ -136,10 +148,8 @@ public class AdminAttendanceServiceImpl implements AdminAttendanceService {
             LocalDateTime fromTime,
             LocalDateTime toTime
     ) {
-        Page<AttendanceRecord> recordsPage = attendanceRecordRepository.findByFilters(
-                campusId, teacherId, null, fromTime, toTime, Pageable.unpaged()
-        );
-        List<AttendanceRecord> records = recordsPage.getContent();
+        Specification<AttendanceRecord> spec = buildFilterSpecification(campusId, teacherId, null, fromTime, toTime);
+        List<AttendanceRecord> records = attendanceRecordRepository.findAll(spec, Sort.by(Sort.Direction.DESC, "checkInTime"));
 
         try (Workbook workbook = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             Sheet sheet = workbook.createSheet("Báo cáo Chấm công");
@@ -283,5 +293,33 @@ public class AdminAttendanceServiceImpl implements AdminAttendanceService {
                 .reviewedAt(a.getReviewedAt())
                 .createdAt(a.getCreatedAt())
                 .build();
+    }
+
+    private Specification<AttendanceRecord> buildFilterSpecification(
+            Long campusId,
+            Long teacherId,
+            AttendanceRecordStatus status,
+            LocalDateTime fromTime,
+            LocalDateTime toTime
+    ) {
+        return (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            if (campusId != null) {
+                predicates.add(cb.equal(root.get("campus").get("id"), campusId));
+            }
+            if (teacherId != null) {
+                predicates.add(cb.equal(root.get("teacher").get("id"), teacherId));
+            }
+            if (status != null) {
+                predicates.add(cb.equal(root.get("attendanceStatus"), status));
+            }
+            if (fromTime != null) {
+                predicates.add(cb.greaterThanOrEqualTo(root.get("checkInTime"), fromTime));
+            }
+            if (toTime != null) {
+                predicates.add(cb.lessThanOrEqualTo(root.get("checkInTime"), toTime));
+            }
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
     }
 }
