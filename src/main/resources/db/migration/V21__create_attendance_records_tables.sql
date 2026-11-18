@@ -20,18 +20,18 @@ CREATE TABLE IF NOT EXISTS attendance_records (
 
     -- Check-in fields
     check_in_time                TIMESTAMP NULL,
-    check_in_lat                 DECIMAL(10, 8) NULL,
-    check_in_lng                 DECIMAL(11, 8) NULL,
-    check_in_distance_meters     DECIMAL(8, 2) NULL,
+    check_in_lat                 DOUBLE PRECISION NULL,
+    check_in_lng                 DOUBLE PRECISION NULL,
+    check_in_distance_meters     DOUBLE PRECISION NULL,
     check_in_ip                  VARCHAR(45) NULL,
     check_in_credential_id       BIGINT NULL REFERENCES webauthn_credentials(id) ON DELETE SET NULL,
     check_in_user_verified       BOOLEAN NOT NULL DEFAULT FALSE,
 
     -- Check-out fields
     check_out_time               TIMESTAMP NULL,
-    check_out_lat                DECIMAL(10, 8) NULL,
-    check_out_lng                DECIMAL(11, 8) NULL,
-    check_out_distance_meters    DECIMAL(8, 2) NULL,
+    check_out_lat                DOUBLE PRECISION NULL,
+    check_out_lng                DOUBLE PRECISION NULL,
+    check_out_distance_meters    DOUBLE PRECISION NULL,
     check_out_ip                 VARCHAR(45) NULL,
     check_out_credential_id      BIGINT NULL REFERENCES webauthn_credentials(id) ON DELETE SET NULL,
 
