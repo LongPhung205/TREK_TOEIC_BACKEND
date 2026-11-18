@@ -3,9 +3,10 @@ package com.phungvanlong.trektoeic.classroom.controller;
 import com.phungvanlong.trektoeic.classroom.dto.request.CreateCampusRequest;
 import com.phungvanlong.trektoeic.classroom.dto.request.UpdateCampusRequest;
 import com.phungvanlong.trektoeic.classroom.dto.response.CampusResponse;
+import com.phungvanlong.trektoeic.classroom.dto.response.PublicIpResponse;
 import com.phungvanlong.trektoeic.classroom.service.CampusService;
+import com.phungvanlong.trektoeic.classroom.service.PublicIpService;
 import com.phungvanlong.trektoeic.common.dto.ApiResponse;
-import com.phungvanlong.trektoeic.common.util.IpUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
@@ -17,7 +18,6 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.Map;
 
 @RestController
 @RequestMapping({"/api/v1/admin/campuses", "/admin/campuses"})
@@ -27,6 +27,7 @@ import java.util.Map;
 public class AdminCampusController {
 
     private final CampusService campusService;
+    private final PublicIpService publicIpService;
 
     @GetMapping
     @Operation(summary = "Lấy danh sách tất cả cơ sở đào tạo")
@@ -93,13 +94,13 @@ public class AdminCampusController {
     }
 
     @GetMapping("/my-ip")
-    @Operation(summary = "Lấy địa chỉ IP mạng hiện tại của thiết bị Admin (CC05)")
-    public ResponseEntity<ApiResponse<Map<String, String>>> getCurrentClientIp(HttpServletRequest request) {
-        String ip = IpUtils.getClientIp(request);
-        return ResponseEntity.ok(ApiResponse.<Map<String, String>>builder()
+    @Operation(summary = "Lấy địa chỉ IP mạng công cộng của thiết bị Admin (CC05)")
+    public ResponseEntity<ApiResponse<PublicIpResponse>> getCurrentClientIp(HttpServletRequest request) {
+        PublicIpResponse response = publicIpService.resolvePublicIp(request);
+        return ResponseEntity.ok(ApiResponse.<PublicIpResponse>builder()
                 .code(1000)
-                .message("Lấy IP mạng thành công")
-                .data(Map.of("ip", ip))
+                .message("Lấy IP mạng công cộng thành công")
+                .data(response)
                 .build());
     }
 
