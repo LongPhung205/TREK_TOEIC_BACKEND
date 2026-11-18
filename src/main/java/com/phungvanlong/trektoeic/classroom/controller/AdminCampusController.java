@@ -5,8 +5,10 @@ import com.phungvanlong.trektoeic.classroom.dto.request.UpdateCampusRequest;
 import com.phungvanlong.trektoeic.classroom.dto.response.CampusResponse;
 import com.phungvanlong.trektoeic.classroom.service.CampusService;
 import com.phungvanlong.trektoeic.common.dto.ApiResponse;
+import com.phungvanlong.trektoeic.common.util.IpUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -15,6 +17,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping({"/api/v1/admin/campuses", "/admin/campuses"})
@@ -86,6 +89,17 @@ public class AdminCampusController {
                 .code(1000)
                 .message("Cập nhật cấu hình Geofencing & Network thành công")
                 .data(response)
+                .build());
+    }
+
+    @GetMapping("/my-ip")
+    @Operation(summary = "Lấy địa chỉ IP mạng hiện tại của thiết bị Admin (CC05)")
+    public ResponseEntity<ApiResponse<Map<String, String>>> getCurrentClientIp(HttpServletRequest request) {
+        String ip = IpUtils.getClientIp(request);
+        return ResponseEntity.ok(ApiResponse.<Map<String, String>>builder()
+                .code(1000)
+                .message("Lấy IP mạng thành công")
+                .data(Map.of("ip", ip))
                 .build());
     }
 
