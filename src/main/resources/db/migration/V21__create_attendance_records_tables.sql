@@ -44,6 +44,7 @@ CREATE TABLE IF NOT EXISTS attendance_records (
 
     created_at                   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at                   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    is_deleted                   BOOLEAN NOT NULL DEFAULT FALSE,
 
     -- 1 ca dạy chỉ có 1 bản ghi chấm công
     CONSTRAINT uq_attendance_per_shift UNIQUE (shift_id),
