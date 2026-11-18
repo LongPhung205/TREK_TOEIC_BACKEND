@@ -49,13 +49,13 @@ public class AttendanceRecord extends BaseAuditEntity {
     @Column(name = "check_in_time")
     private LocalDateTime checkInTime;
 
-    @Column(name = "check_in_lat", precision = 10, scale = 8)
+    @Column(name = "check_in_lat")
     private Double checkInLat;
 
-    @Column(name = "check_in_lng", precision = 11, scale = 8)
+    @Column(name = "check_in_lng")
     private Double checkInLng;
 
-    @Column(name = "check_in_distance_meters", precision = 8, scale = 2)
+    @Column(name = "check_in_distance_meters")
     private Double checkInDistanceMeters;
 
     @Column(name = "check_in_ip", length = 45)
@@ -73,13 +73,13 @@ public class AttendanceRecord extends BaseAuditEntity {
     @Column(name = "check_out_time")
     private LocalDateTime checkOutTime;
 
-    @Column(name = "check_out_lat", precision = 10, scale = 8)
+    @Column(name = "check_out_lat")
     private Double checkOutLat;
 
-    @Column(name = "check_out_lng", precision = 11, scale = 8)
+    @Column(name = "check_out_lng")
     private Double checkOutLng;
 
-    @Column(name = "check_out_distance_meters", precision = 8, scale = 2)
+    @Column(name = "check_out_distance_meters")
     private Double checkOutDistanceMeters;
 
     @Column(name = "check_out_ip", length = 45)
