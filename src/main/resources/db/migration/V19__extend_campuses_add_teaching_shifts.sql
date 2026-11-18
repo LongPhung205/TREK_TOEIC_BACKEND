@@ -12,8 +12,8 @@
 --    Thêm cột hỗ trợ GPS Geofencing & Network IP Validation
 -- ============================================================
 ALTER TABLE campuses
-    ADD COLUMN IF NOT EXISTS latitude               DECIMAL(10, 8) NULL,
-    ADD COLUMN IF NOT EXISTS longitude              DECIMAL(11, 8) NULL,
+    ADD COLUMN IF NOT EXISTS latitude               DOUBLE PRECISION NULL,
+    ADD COLUMN IF NOT EXISTS longitude              DOUBLE PRECISION NULL,
     ADD COLUMN IF NOT EXISTS geofence_radius_meters INT NOT NULL DEFAULT 50,
     ADD COLUMN IF NOT EXISTS allowed_ip_ranges      TEXT NULL,
     ADD COLUMN IF NOT EXISTS allowed_wifi_ssid      VARCHAR(100) NULL,
