@@ -7,6 +7,7 @@ import com.phungvanlong.trektoeic.attendance.enums.ApprovalStatus;
 import com.phungvanlong.trektoeic.attendance.enums.AttendanceRecordStatus;
 import com.phungvanlong.trektoeic.attendance.service.AdminAttendanceService;
 import com.phungvanlong.trektoeic.common.dto.ApiResponse;
+import com.phungvanlong.trektoeic.common.dto.PageResponse;
 import com.phungvanlong.trektoeic.common.exception.AppException;
 import com.phungvanlong.trektoeic.common.exception.ErrorCode;
 import com.phungvanlong.trektoeic.common.util.SecurityUtils;
@@ -37,7 +38,7 @@ public class AdminAttendanceController {
 
     @GetMapping
     @Operation(summary = "Giám sát dữ liệu chấm công toàn trung tâm (CC04)")
-    public ResponseEntity<ApiResponse<Page<AttendanceRecordDetailResponse>>> getAttendanceRecords(
+    public ResponseEntity<ApiResponse<PageResponse<AttendanceRecordDetailResponse>>> getAttendanceRecords(
             @RequestParam(required = false) Long campusId,
             @RequestParam(required = false) Long teacherId,
             @RequestParam(required = false) AttendanceRecordStatus status,
@@ -48,17 +49,17 @@ public class AdminAttendanceController {
         Page<AttendanceRecordDetailResponse> records = adminAttendanceService.getAttendanceRecords(
                 campusId, teacherId, status, fromTime, toTime, pageable
         );
-        return ResponseEntity.ok(ApiResponse.success(records));
+        return ResponseEntity.ok(ApiResponse.success(PageResponse.from(records)));
     }
 
     @GetMapping("/adjustments")
     @Operation(summary = "Danh sách đơn giải trình giờ công cần thẩm định (CC04)")
-    public ResponseEntity<ApiResponse<Page<AttendanceAdjustmentResponse>>> getAdjustments(
+    public ResponseEntity<ApiResponse<PageResponse<AttendanceAdjustmentResponse>>> getAdjustments(
             @RequestParam(required = false) ApprovalStatus status,
             @PageableDefault(size = 20) Pageable pageable
     ) {
         Page<AttendanceAdjustmentResponse> adjustments = adminAttendanceService.getAdjustments(status, pageable);
-        return ResponseEntity.ok(ApiResponse.success(adjustments));
+        return ResponseEntity.ok(ApiResponse.success(PageResponse.from(adjustments)));
     }
 
     @PutMapping("/adjustments/{id}/approve")

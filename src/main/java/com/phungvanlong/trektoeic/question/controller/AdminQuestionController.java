@@ -1,6 +1,7 @@
 package com.phungvanlong.trektoeic.question.controller;
 
 import com.phungvanlong.trektoeic.common.dto.ApiResponse;
+import com.phungvanlong.trektoeic.common.dto.PageResponse;
 import com.phungvanlong.trektoeic.common.storage.FileStorageService;
 import com.phungvanlong.trektoeic.common.util.SecurityUtils;
 import com.phungvanlong.trektoeic.question.dto.request.AddTestQuestionsRequest;
@@ -117,10 +118,10 @@ public class AdminQuestionController {
     @GetMapping("/passages")
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     @Operation(summary = "Tìm kiếm / lọc danh sách bài đọc passage")
-    public ResponseEntity<ApiResponse<Page<QuestionPassageResponse>>> filterPassages(
+    public ResponseEntity<ApiResponse<PageResponse<QuestionPassageResponse>>> filterPassages(
             @ModelAttribute PassageFilterRequest filter,
             @PageableDefault(size = 20, sort = "id", direction = Sort.Direction.DESC) Pageable pageable) {
-        return ResponseEntity.ok(ApiResponse.success(passageService.filterPassages(filter, pageable)));
+        return ResponseEntity.ok(ApiResponse.success(PageResponse.from(passageService.filterPassages(filter, pageable))));
     }
 
     @GetMapping("/passages/part/{partNumber}")
@@ -190,10 +191,10 @@ public class AdminQuestionController {
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     @Operation(summary = "Tìm kiếm / lọc danh sách câu hỏi trong ngân hàng")
-    public ResponseEntity<ApiResponse<Page<QuestionResponse>>> filterQuestions(
+    public ResponseEntity<ApiResponse<PageResponse<QuestionResponse>>> filterQuestions(
             @ModelAttribute QuestionFilterRequest filter,
             @PageableDefault(size = 20, sort = "id", direction = Sort.Direction.DESC) Pageable pageable) {
-        return ResponseEntity.ok(ApiResponse.success(questionService.filterQuestions(filter, pageable)));
+        return ResponseEntity.ok(ApiResponse.success(PageResponse.from(questionService.filterQuestions(filter, pageable))));
     }
 
     @GetMapping("/passage/{passageId}")
@@ -331,10 +332,10 @@ public class AdminQuestionController {
     @GetMapping("/tests")
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     @Operation(summary = "Tìm kiếm / lọc danh sách đề thi")
-    public ResponseEntity<ApiResponse<Page<ToeicTestResponse>>> filterTests(
+    public ResponseEntity<ApiResponse<PageResponse<ToeicTestResponse>>> filterTests(
             @ModelAttribute ToeicTestFilterRequest filter,
             @PageableDefault(size = 20, sort = "id", direction = Sort.Direction.DESC) Pageable pageable) {
-        return ResponseEntity.ok(ApiResponse.success(testService.filterTests(filter, pageable)));
+        return ResponseEntity.ok(ApiResponse.success(PageResponse.from(testService.filterTests(filter, pageable))));
     }
 
     @DeleteMapping("/tests/{id}")

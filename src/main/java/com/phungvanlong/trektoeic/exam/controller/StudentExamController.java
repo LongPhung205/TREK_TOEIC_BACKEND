@@ -1,6 +1,7 @@
 package com.phungvanlong.trektoeic.exam.controller;
 
 import com.phungvanlong.trektoeic.common.dto.ApiResponse;
+import com.phungvanlong.trektoeic.common.dto.PageResponse;
 import com.phungvanlong.trektoeic.exam.dto.request.SaveProgressRequest;
 import com.phungvanlong.trektoeic.exam.dto.request.StartPracticeRequest;
 import com.phungvanlong.trektoeic.exam.dto.request.StartTestRequest;
@@ -56,7 +57,7 @@ public class StudentExamController {
 
     @GetMapping("/tests")
     @Operation(summary = "TT01: Lấy danh sách đề thi đã xuất bản cho học viên")
-    public ResponseEntity<ApiResponse<Page<StudentExamTestItemResponse>>> getAvailableTests(
+    public ResponseEntity<ApiResponse<PageResponse<StudentExamTestItemResponse>>> getAvailableTests(
             @RequestParam(required = false) String series,
             @RequestParam(defaultValue = "ALL") String statusFilter,
             @RequestParam(required = false) String keyword,
@@ -65,7 +66,7 @@ public class StudentExamController {
     ) {
         Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
         Page<StudentExamTestItemResponse> response = studentExamService.getAvailableTests(series, statusFilter, keyword, pageable);
-        return ResponseEntity.ok(ApiResponse.success(response));
+        return ResponseEntity.ok(ApiResponse.success(PageResponse.from(response)));
     }
 
     @GetMapping("/tests/{testId}")
@@ -153,12 +154,12 @@ public class StudentExamController {
 
     @GetMapping("/my-attempts")
     @Operation(summary = "Lấy lịch sử các lượt thi đã nộp của học viên hiện tại")
-    public ResponseEntity<ApiResponse<Page<MyAttemptItemResponse>>> getMyAttempts(
+    public ResponseEntity<ApiResponse<PageResponse<MyAttemptItemResponse>>> getMyAttempts(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size
     ) {
         Pageable pageable = PageRequest.of(page, size);
         Page<MyAttemptItemResponse> response = studentExamService.getMyAttempts(pageable);
-        return ResponseEntity.ok(ApiResponse.success(response));
+        return ResponseEntity.ok(ApiResponse.success(PageResponse.from(response)));
     }
 }
