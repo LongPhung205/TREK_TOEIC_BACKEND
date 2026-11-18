@@ -1,0 +1,44 @@
+package com.phungvanlong.trektoeic.attendance.repository;
+
+import com.phungvanlong.trektoeic.attendance.entity.TeachingShift;
+import com.phungvanlong.trektoeic.attendance.enums.ShiftStatus;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+
+@Repository
+public interface TeachingShiftRepository extends JpaRepository<TeachingShift, Long> {
+
+    List<TeachingShift> findByTeacherIdAndScheduledStartTimeBetweenAndIsDeletedFalseOrderByScheduledStartTimeAsc(
+            Long teacherId,
+            LocalDateTime start,
+            LocalDateTime end
+    );
+
+    List<TeachingShift> findByTeacherIdAndIsDeletedFalseOrderByScheduledStartTimeDesc(Long teacherId);
+
+    Optional<TeachingShift> findByIdAndTeacherIdAndIsDeletedFalse(Long id, Long teacherId);
+
+    @Query("SELECT s FROM TeachingShift s " +
+            "WHERE s.teacher.id = :teacherId " +
+            "AND s.isDeleted = false " +
+            "AND s.scheduledStartTime <= :toTime " +
+            "AND s.scheduledEndTime >= :fromTime " +
+            "ORDER BY s.scheduledStartTime ASC")
+    List<TeachingShift> findActiveShiftsForTeacher(
+            @Param("teacherId") Long teacherId,
+            @Param("fromTime") LocalDateTime fromTime,
+            @Param("toTime") LocalDateTime toTime
+    );
+
+    List<TeachingShift> findByCampusIdAndScheduledStartTimeBetweenAndIsDeletedFalse(
+            Long campusId,
+            LocalDateTime start,
+            LocalDateTime end
+    );
+}

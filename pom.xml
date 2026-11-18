@@ -120,6 +120,19 @@
             <version>${poi.version}</version>
         </dependency>
 
+        <!-- Yubico WebAuthn Server for Java (FIDO2 Passkey - Attendance Authentication) -->
+        <dependency>
+            <groupId>com.yubico</groupId>
+            <artifactId>webauthn-server-core</artifactId>
+            <version>2.5.3</version>
+        </dependency>
+
+        <!-- Jackson CBOR — Required for COSE key parsing by Yubico WebAuthn Server -->
+        <dependency>
+            <groupId>com.fasterxml.jackson.dataformat</groupId>
+            <artifactId>jackson-dataformat-cbor</artifactId>
+        </dependency>
+
         <!-- LiveKit Server SDK (Token generation + Room control + Webhook verify) -->
         <dependency>
             <groupId>io.livekit</groupId>

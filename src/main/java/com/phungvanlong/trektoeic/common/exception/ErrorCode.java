@@ -113,7 +113,22 @@ public enum ErrorCode {
     ATTEMPT_NOT_IN_PROGRESS(1131, "Lượt thi này đã kết thúc hoặc không còn hiệu lực", HttpStatus.BAD_REQUEST),
     ATTEMPT_NOT_COMPLETED(1132, "Lượt thi chưa hoàn thành, không thể xem lời giải chi tiết", HttpStatus.BAD_REQUEST),
     TEST_NOT_PUBLISHED(1133, "Đề thi chưa được xuất bản hoặc đang bị tạm khóa", HttpStatus.BAD_REQUEST),
-    ATTEMPT_ACCESS_DENIED(1134, "Bạn không có quyền truy cập vào lượt thi của học viên khác", HttpStatus.FORBIDDEN);
+    ATTEMPT_ACCESS_DENIED(1134, "Bạn không có quyền truy cập vào lượt thi của học viên khác", HttpStatus.FORBIDDEN),
+
+    // WebAuthn & Attendance Authentication (FC_chamcong)
+    WEBAUTHN_CHALLENGE_NOT_FOUND(1140, "Yêu cầu xác thực WebAuthn đã hết hạn hoặc không tồn tại. Vui lòng thử lại.", HttpStatus.BAD_REQUEST),
+    WEBAUTHN_REGISTRATION_FAILED(1141, "Đăng ký thiết bị Passkey thất bại. Vui lòng kiểm tra lại thiết bị phần cứng.", HttpStatus.BAD_REQUEST),
+    WEBAUTHN_ASSERTION_FAILED(1142, "Xác thực Passkey (PIN/Sinh trắc học) thất bại hoặc không hợp lệ.", HttpStatus.UNAUTHORIZED),
+    WEBAUTHN_MAX_CREDENTIALS_REACHED(1143, "Mỗi giảng viên chỉ được liên kết tối đa 3 thiết bị Passkey.", HttpStatus.BAD_REQUEST),
+    WEBAUTHN_CREDENTIAL_NOT_FOUND(1144, "Không tìm thấy thiết bị Passkey yêu cầu.", HttpStatus.NOT_FOUND),
+    ATTENDANCE_SHIFT_NOT_FOUND(1145, "Không tìm thấy ca dạy yêu cầu.", HttpStatus.NOT_FOUND),
+    ATTENDANCE_ALREADY_CHECKED_IN(1146, "Ca dạy này đã được Check-in trước đó.", HttpStatus.BAD_REQUEST),
+    ATTENDANCE_NOT_CHECKED_IN(1147, "Ca dạy chưa được Check-in, không thể thực hiện Check-out.", HttpStatus.BAD_REQUEST),
+    ATTENDANCE_ALREADY_CHECKED_OUT(1148, "Ca dạy này đã hoàn tất Check-out.", HttpStatus.BAD_REQUEST),
+    ATTENDANCE_OUT_OF_GEOFENCE(1149, "Vị trí của bạn nằm ngoài bán kính cho phép của cơ sở đào tạo.", HttpStatus.BAD_REQUEST),
+    ATTENDANCE_NETWORK_INVALID(1150, "Thiết bị không kết nối đúng mạng Wi-Fi trung tâm của cơ sở.", HttpStatus.BAD_REQUEST),
+    ATTENDANCE_TIME_NOT_ALLOWED(1151, "Chưa đến khung giờ cho phép chấm công hoặc ca dạy đã kết thúc.", HttpStatus.BAD_REQUEST),
+    ATTENDANCE_ADJUSTMENT_NOT_FOUND(1152, "Không tìm thấy đơn giải trình chấm công yêu cầu.", HttpStatus.NOT_FOUND);
 
     private final int code;
     private final String message;

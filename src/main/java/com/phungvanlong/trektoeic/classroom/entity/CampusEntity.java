@@ -35,5 +35,25 @@ public class CampusEntity extends BaseAuditEntity {
     @Column(name = "status", nullable = false, length = 20)
     @Builder.Default
     private String status = "ACTIVE";
+
+    @Column(name = "latitude", precision = 10, scale = 8)
+    private Double latitude;
+
+    @Column(name = "longitude", precision = 11, scale = 8)
+    private Double longitude;
+
+    @Column(name = "geofence_radius_meters", nullable = false)
+    @Builder.Default
+    private Integer geofenceRadiusMeters = 50;
+
+    @Column(name = "allowed_ip_ranges", columnDefinition = "TEXT")
+    private String allowedIpRanges;
+
+    @Column(name = "allowed_wifi_ssid", length = 100)
+    private String allowedWifiSsid;
+
+    @Column(name = "is_network_enforced", nullable = false)
+    @Builder.Default
+    private Boolean isNetworkEnforced = false;
 }
 
