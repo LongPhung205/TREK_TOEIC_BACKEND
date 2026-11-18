@@ -36,10 +36,10 @@ public class CampusEntity extends BaseAuditEntity {
     @Builder.Default
     private String status = "ACTIVE";
 
-    @Column(name = "latitude", precision = 10, scale = 8)
+    @Column(name = "latitude")
     private Double latitude;
 
-    @Column(name = "longitude", precision = 11, scale = 8)
+    @Column(name = "longitude")
     private Double longitude;
 
     @Column(name = "geofence_radius_meters", nullable = false)
