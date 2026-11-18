@@ -1,10 +1,12 @@
 package com.phungvanlong.trektoeic.webauthn.controller;
 
 import com.phungvanlong.trektoeic.common.dto.ApiResponse;
+import com.phungvanlong.trektoeic.webauthn.dto.request.UpdateWebAuthnCredentialRequest;
 import com.phungvanlong.trektoeic.webauthn.dto.response.WebAuthnCredentialResponse;
 import com.phungvanlong.trektoeic.webauthn.service.WebAuthnService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -15,7 +17,7 @@ import java.util.List;
 @RestController
 @RequestMapping({"/api/v1/admin/webauthn", "/admin/webauthn"})
 @RequiredArgsConstructor
-@PreAuthorize("hasRole('ADMIN')")
+@PreAuthorize("hasAnyRole('ADMIN', 'ACADEMIC')")
 @Tag(name = "Admin WebAuthn Passkey Management", description = "Quản lý và giám sát khóa bảo mật Passkey FIDO2 toàn trung tâm (CC06)")
 public class AdminWebAuthnController {
 
@@ -26,6 +28,16 @@ public class AdminWebAuthnController {
     public ResponseEntity<ApiResponse<List<WebAuthnCredentialResponse>>> getAllCredentials() {
         List<WebAuthnCredentialResponse> credentials = webAuthnService.getAllCredentialsForAdmin();
         return ResponseEntity.ok(ApiResponse.success(credentials));
+    }
+
+    @PutMapping("/credentials/{id}")
+    @Operation(summary = "Chỉnh sửa thông tin và trạng thái khóa Passkey (CC06)", description = "Cập nhật tên thiết bị và trạng thái kích hoạt của Passkey")
+    public ResponseEntity<ApiResponse<WebAuthnCredentialResponse>> updateCredential(
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateWebAuthnCredentialRequest request
+    ) {
+        WebAuthnCredentialResponse response = webAuthnService.updateCredentialByAdmin(id, request);
+        return ResponseEntity.ok(ApiResponse.success("Cập nhật thông tin thiết bị Passkey thành công", response));
     }
 
     @PutMapping("/credentials/{id}/lock")

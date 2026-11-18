@@ -1,5 +1,6 @@
 package com.phungvanlong.trektoeic.webauthn.dto.response;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -17,7 +18,15 @@ public class WebAuthnCredentialResponse {
     private String credentialNickname;
     private String credentialId;
     private String transports;
+
+    @JsonProperty("isActive")
     private boolean isActive;
+
+    @JsonProperty("active")
+    public boolean getActive() {
+        return isActive;
+    }
+
     private LocalDateTime createdAt;
     private LocalDateTime lastUsedAt;
     private long signatureCount;
@@ -25,3 +34,4 @@ public class WebAuthnCredentialResponse {
     private String teacherName;
     private String teacherEmail;
 }
+

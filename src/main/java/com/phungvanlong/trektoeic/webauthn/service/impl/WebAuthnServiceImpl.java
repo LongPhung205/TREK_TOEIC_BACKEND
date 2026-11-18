@@ -5,6 +5,7 @@ import com.phungvanlong.trektoeic.account.entity.Account;
 import com.phungvanlong.trektoeic.account.repository.AccountRepository;
 import com.phungvanlong.trektoeic.common.exception.AppException;
 import com.phungvanlong.trektoeic.common.exception.ErrorCode;
+import com.phungvanlong.trektoeic.webauthn.dto.request.UpdateWebAuthnCredentialRequest;
 import com.phungvanlong.trektoeic.webauthn.dto.response.WebAuthnAssertionResult;
 import com.phungvanlong.trektoeic.webauthn.dto.response.WebAuthnCredentialResponse;
 import com.phungvanlong.trektoeic.webauthn.entity.WebAuthnChallenge;
@@ -290,6 +291,27 @@ public class WebAuthnServiceImpl implements WebAuthnService {
         credential.setActive(!credential.isActive()); // Toggle lock/unlock
         credentialRepository.save(credential);
         log.info("Admin updated active status to {} for credential ID {}", credential.isActive(), credentialId);
+    }
+
+    @Override
+    @Transactional
+    public WebAuthnCredentialResponse updateCredentialByAdmin(Long credentialId, UpdateWebAuthnCredentialRequest request) {
+        WebAuthnCredential credential = credentialRepository.findById(credentialId)
+                .orElseThrow(() -> new AppException(ErrorCode.WEBAUTHN_CREDENTIAL_NOT_FOUND));
+
+        if (request.getCredentialNickname() != null && !request.getCredentialNickname().isBlank()) {
+            credential.setCredentialNickname(request.getCredentialNickname().trim());
+        }
+
+        if (request.getIsActive() != null) {
+            credential.setActive(request.getIsActive());
+        }
+
+        WebAuthnCredential saved = credentialRepository.save(credential);
+        log.info("Admin updated credential ID {}: nickname='{}', isActive={}",
+                credentialId, saved.getCredentialNickname(), saved.isActive());
+
+        return mapToResponse(saved);
     }
 
     @Override

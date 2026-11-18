@@ -51,6 +51,11 @@ public interface WebAuthnService {
     void lockCredentialByAdmin(Long credentialId);
 
     /**
+     * Admin chỉnh sửa thông tin hoặc trạng thái kích hoạt của Passkey (CC06).
+     */
+    WebAuthnCredentialResponse updateCredentialByAdmin(Long credentialId, com.phungvanlong.trektoeic.webauthn.dto.request.UpdateWebAuthnCredentialRequest request);
+
+    /**
      * Admin thu hồi vĩnh viễn Passkey khi giáo viên mất thiết bị (CC06).
      */
     void revokeCredentialByAdmin(Long credentialId);
