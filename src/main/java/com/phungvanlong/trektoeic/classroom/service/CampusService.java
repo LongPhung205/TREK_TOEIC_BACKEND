@@ -16,6 +16,8 @@ public interface CampusService {
 
     CampusResponse updateCampus(Long id, UpdateCampusRequest request);
 
+    CampusResponse updateCampusGeofence(Long id, com.phungvanlong.trektoeic.classroom.dto.request.UpdateCampusGeofenceRequest request);
+
     void deleteCampus(Long id);
 }
 

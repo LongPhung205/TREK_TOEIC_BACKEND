@@ -126,6 +126,29 @@ public class CampusServiceImpl implements CampusService {
         log.info("Đã xóa mềm cơ sở: id={}, code={}", id, campus.getCode());
     }
 
+    @Override
+    @Transactional
+    public CampusResponse updateCampusGeofence(Long id, com.phungvanlong.trektoeic.classroom.dto.request.UpdateCampusGeofenceRequest request) {
+        CampusEntity campus = campusRepository.findById(id)
+                .filter(c -> !c.isDeleted())
+                .orElseThrow(() -> new AppException(ErrorCode.CAMPUS_NOT_FOUND));
+
+        campus.setLatitude(request.getLatitude());
+        campus.setLongitude(request.getLongitude());
+        campus.setGeofenceRadiusMeters(request.getGeofenceRadiusMeters());
+        campus.setAllowedIpRanges(request.getAllowedIpRanges() != null ? request.getAllowedIpRanges().trim() : null);
+        campus.setAllowedWifiSsid(request.getAllowedWifiSsid() != null ? request.getAllowedWifiSsid().trim() : null);
+        if (request.getIsNetworkEnforced() != null) {
+            campus.setIsNetworkEnforced(request.getIsNetworkEnforced());
+        }
+
+        CampusEntity updated = campusRepository.save(campus);
+        log.info("Cập nhật Geofence & Network cơ sở thành công: id={}, code={}, lat={}, lng={}, radius={}",
+                updated.getId(), updated.getCode(), updated.getLatitude(), updated.getLongitude(), updated.getGeofenceRadiusMeters());
+
+        return mapToResponse(updated);
+    }
+
     private CampusResponse mapToResponse(CampusEntity campus) {
         long roomCount = classroomRepository.countByCampusAndIsDeletedFalse(campus.getCode());
         return CampusResponse.builder()
@@ -136,6 +159,12 @@ public class CampusServiceImpl implements CampusService {
                 .phone(campus.getPhone())
                 .status(campus.getStatus())
                 .classroomCount(roomCount)
+                .latitude(campus.getLatitude())
+                .longitude(campus.getLongitude())
+                .geofenceRadiusMeters(campus.getGeofenceRadiusMeters())
+                .allowedIpRanges(campus.getAllowedIpRanges())
+                .allowedWifiSsid(campus.getAllowedWifiSsid())
+                .isNetworkEnforced(campus.getIsNetworkEnforced())
                 .createdAt(campus.getCreatedAt())
                 .updatedAt(campus.getUpdatedAt())
                 .build();

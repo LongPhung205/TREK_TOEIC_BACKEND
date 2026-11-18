@@ -75,6 +75,20 @@ public class AdminCampusController {
                 .build());
     }
 
+    @PutMapping("/{id}/geofence")
+    @Operation(summary = "Cấu hình địa giới GPS Geofencing & Network IP cho cơ sở (CC05)")
+    public ResponseEntity<ApiResponse<CampusResponse>> updateCampusGeofence(
+            @PathVariable Long id,
+            @Valid @RequestBody com.phungvanlong.trektoeic.classroom.dto.request.UpdateCampusGeofenceRequest request
+    ) {
+        CampusResponse response = campusService.updateCampusGeofence(id, request);
+        return ResponseEntity.ok(ApiResponse.<CampusResponse>builder()
+                .code(1000)
+                .message("Cập nhật cấu hình Geofencing & Network thành công")
+                .data(response)
+                .build());
+    }
+
     @DeleteMapping("/{id}")
     @Operation(summary = "Xóa mềm cơ sở đào tạo")
     public ResponseEntity<ApiResponse<Void>> deleteCampus(@PathVariable Long id) {
