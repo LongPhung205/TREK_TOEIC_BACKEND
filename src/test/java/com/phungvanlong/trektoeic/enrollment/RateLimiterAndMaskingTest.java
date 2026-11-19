@@ -76,6 +76,23 @@ class RateLimiterAndMaskingTest {
     }
 
     @Test
+    @DisplayName("RateLimiter: Redis-backed tryAcquire increments and checks limit")
+    void testRateLimiter_RedisBacked() {
+        org.springframework.data.redis.core.StringRedisTemplate redisTemplate = org.mockito.Mockito.mock(org.springframework.data.redis.core.StringRedisTemplate.class);
+        @SuppressWarnings("unchecked")
+        org.springframework.data.redis.core.ValueOperations<String, String> valueOps = org.mockito.Mockito.mock(org.springframework.data.redis.core.ValueOperations.class);
+        when(redisTemplate.opsForValue()).thenReturn(valueOps);
+
+        RateLimiterService redisRateLimiter = new RateLimiterService(redisTemplate);
+
+        when(valueOps.increment("ratelimit:apply-voucher:1.2.3.4")).thenReturn(1L);
+        assertTrue(redisRateLimiter.tryAcquire("1.2.3.4", "apply-voucher", 5, 60));
+
+        when(valueOps.increment("ratelimit:apply-voucher:1.2.3.4")).thenReturn(6L);
+        assertFalse(redisRateLimiter.tryAcquire("1.2.3.4", "apply-voucher", 5, 60));
+    }
+
+    @Test
     @DisplayName("IDOR Protection: Khách vãng lai xem đơn bị che mờ số điện thoại và email")
     void testGetEnrollmentByCode_GuestCaller_MasksPII() {
         String code = "DK202611050001";

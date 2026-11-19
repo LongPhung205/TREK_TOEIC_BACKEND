@@ -133,22 +133,34 @@ public class StudentExamServiceImpl implements StudentExamService {
                 ));
             }
 
+            // Filter by student attempted / not attempted at SQL level
+            if (currentUserId != null && statusFilter != null) {
+                if ("ATTEMPTED".equalsIgnoreCase(statusFilter)) {
+                    jakarta.persistence.criteria.Subquery<Long> subquery = query.subquery(Long.class);
+                    jakarta.persistence.criteria.Root<ExamAttempt> attemptRoot = subquery.from(ExamAttempt.class);
+                    subquery.select(attemptRoot.get("test").get("id"))
+                            .where(
+                                    cb.equal(attemptRoot.get("account").get("id"), currentUserId),
+                                    cb.equal(attemptRoot.get("status"), AttemptStatus.COMPLETED)
+                            );
+                    predicates.add(root.get("id").in(subquery));
+                } else if ("NOT_ATTEMPTED".equalsIgnoreCase(statusFilter)) {
+                    jakarta.persistence.criteria.Subquery<Long> subquery = query.subquery(Long.class);
+                    jakarta.persistence.criteria.Root<ExamAttempt> attemptRoot = subquery.from(ExamAttempt.class);
+                    subquery.select(attemptRoot.get("test").get("id"))
+                            .where(
+                                    cb.equal(attemptRoot.get("account").get("id"), currentUserId),
+                                    cb.equal(attemptRoot.get("status"), AttemptStatus.COMPLETED)
+                            );
+                    predicates.add(cb.not(root.get("id").in(subquery)));
+                }
+            }
+
             return cb.and(predicates.toArray(new Predicate[0]));
         };
 
         Page<ToeicTest> testPage = testRepository.findAll(spec, pageable);
-
-        List<StudentExamTestItemResponse> items = testPage.getContent().stream()
-                .map(test -> mapToStudentTestItem(test, currentUserId))
-                .filter(item -> {
-                    if ("ATTEMPTED".equalsIgnoreCase(statusFilter)) {
-                        return Boolean.TRUE.equals(item.getHasCompletedByMe());
-                    } else if ("NOT_ATTEMPTED".equalsIgnoreCase(statusFilter)) {
-                        return !Boolean.TRUE.equals(item.getHasCompletedByMe());
-                    }
-                    return true;
-                })
-                .collect(Collectors.toList());
+        List<StudentExamTestItemResponse> items = mapToStudentTestItemsBatch(testPage.getContent(), currentUserId);
 
         return new PageImpl<>(items, pageable, testPage.getTotalElements());
     }
@@ -710,6 +722,73 @@ public class StudentExamServiceImpl implements StudentExamService {
             throw new AppException(ErrorCode.ATTEMPT_ACCESS_DENIED);
         }
         return attempt;
+    }
+
+    private List<StudentExamTestItemResponse> mapToStudentTestItemsBatch(List<ToeicTest> tests, Long currentUserId) {
+        if (tests == null || tests.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        List<Long> testIds = tests.stream().map(ToeicTest::getId).collect(Collectors.toList());
+
+        // Batch query total completed counts
+        Map<Long, Long> completedCountsMap = new HashMap<>();
+        List<Object[]> countRows = attemptRepository.countCompletedAttemptsByTestIdsIn(testIds);
+        if (countRows != null) {
+            for (Object[] row : countRows) {
+                if (row != null && row.length >= 2) {
+                    Long testId = (Long) row[0];
+                    Long count = (Long) row[1];
+                    completedCountsMap.put(testId, count != null ? count : 0L);
+                }
+            }
+        }
+
+        // Batch query user's completed tests and in-progress attempts
+        Set<Long> userCompletedTestIds = Collections.emptySet();
+        Map<Long, Long> userInProgressMap = new HashMap<>();
+
+        if (currentUserId != null) {
+            userCompletedTestIds = attemptRepository.findCompletedTestIdsByAccountIdAndTestIdsIn(currentUserId, testIds);
+            List<ExamAttempt> inProgressList = attemptRepository.findInProgressAttemptsByAccountIdAndTestIdsIn(currentUserId, testIds);
+            if (inProgressList != null) {
+                for (ExamAttempt a : inProgressList) {
+                    if (a.getTest() != null && a.getTest().getId() != null) {
+                        userInProgressMap.putIfAbsent(a.getTest().getId(), a.getId());
+                    }
+                }
+            }
+        }
+
+        final Set<Long> finalUserCompleted = userCompletedTestIds != null ? userCompletedTestIds : Collections.emptySet();
+
+        return tests.stream().map(test -> {
+            boolean hasCompleted = finalUserCompleted.contains(test.getId());
+            Long inProgressId = userInProgressMap.get(test.getId());
+            boolean hasInProgress = inProgressId != null;
+            long completedCount = completedCountsMap.getOrDefault(test.getId(), 0L);
+
+            return StudentExamTestItemResponse.builder()
+                    .id(test.getId())
+                    .testCode(test.getTestCode())
+                    .title(test.getTitle())
+                    .titleVi(test.getTitleVi())
+                    .testType(test.getTestType())
+                    .targetPart(test.getTargetPart())
+                    .totalQuestions(test.getTotalQuestions())
+                    .durationMinutes(test.getDurationMinutes())
+                    .targetScore(test.getTargetScore())
+                    .series(test.getSeries())
+                    .seriesId(test.getTestSeries() != null ? test.getTestSeries().getId() : null)
+                    .imageUrl(test.getImageUrl())
+                    .testNumber(test.getTestNumber())
+                    .totalCompletedAttempts(completedCount)
+                    .hasCompletedByMe(hasCompleted)
+                    .hasInProgressByMe(hasInProgress)
+                    .inProgressAttemptId(inProgressId)
+                    .createdAt(test.getCreatedAt())
+                    .build();
+        }).collect(Collectors.toList());
     }
 
     private StudentExamTestItemResponse mapToStudentTestItem(ToeicTest test, Long currentUserId) {

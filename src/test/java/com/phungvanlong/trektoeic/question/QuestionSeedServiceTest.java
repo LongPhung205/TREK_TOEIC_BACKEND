@@ -51,6 +51,9 @@ class QuestionSeedServiceTest {
     @Mock
     private QuestionImportBatchRepository batchRepository;
 
+    @Mock
+    private com.phungvanlong.trektoeic.question.repository.TestSeriesRepository seriesRepository;
+
     @Spy
     private ObjectMapper objectMapper = new ObjectMapper();
 
