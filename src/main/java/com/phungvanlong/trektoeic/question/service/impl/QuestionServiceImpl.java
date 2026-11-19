@@ -12,8 +12,10 @@ import com.phungvanlong.trektoeic.question.dto.response.QuestionResponse;
 import com.phungvanlong.trektoeic.question.entity.Question;
 import com.phungvanlong.trektoeic.question.entity.QuestionPassage;
 import com.phungvanlong.trektoeic.question.mapper.QuestionMapper;
+import com.phungvanlong.trektoeic.question.repository.QuestionImportBatchRepository;
 import com.phungvanlong.trektoeic.question.repository.QuestionPassageRepository;
 import com.phungvanlong.trektoeic.question.repository.QuestionRepository;
+import com.phungvanlong.trektoeic.question.repository.ToeicTestRepository;
 import com.phungvanlong.trektoeic.question.service.QuestionService;
 import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
@@ -25,7 +27,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -35,6 +39,8 @@ public class QuestionServiceImpl implements QuestionService {
 
     private final QuestionRepository questionRepository;
     private final QuestionPassageRepository passageRepository;
+    private final ToeicTestRepository testRepository;
+    private final QuestionImportBatchRepository batchRepository;
     private final AccountRepository accountRepository;
     private final QuestionMapper questionMapper;
 
@@ -367,5 +373,16 @@ public class QuestionServiceImpl implements QuestionService {
         if (correctOption == null || !List.of("A", "B", "C", "D").contains(correctOption.trim().toUpperCase())) {
             throw new AppException(ErrorCode.VALIDATION_FAILED, "Đáp án đúng phải là một trong các lựa chọn A, B, C, D");
         }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<String, Object> getStats() {
+        Map<String, Object> stats = new HashMap<>();
+        stats.put("totalTests", testRepository.count());
+        stats.put("totalQuestions", questionRepository.countByIsDeletedFalse());
+        stats.put("totalPassages", passageRepository.count());
+        stats.put("totalBatches", batchRepository.count());
+        return stats;
     }
 }

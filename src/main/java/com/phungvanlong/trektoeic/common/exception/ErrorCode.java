@@ -128,7 +128,12 @@ public enum ErrorCode {
     ATTENDANCE_OUT_OF_GEOFENCE(1149, "Vị trí của bạn nằm ngoài bán kính cho phép của cơ sở đào tạo.", HttpStatus.BAD_REQUEST),
     ATTENDANCE_NETWORK_INVALID(1150, "Thiết bị không kết nối đúng mạng Wi-Fi trung tâm của cơ sở.", HttpStatus.BAD_REQUEST),
     ATTENDANCE_TIME_NOT_ALLOWED(1151, "Chưa đến khung giờ cho phép chấm công hoặc ca dạy đã kết thúc.", HttpStatus.BAD_REQUEST),
-    ATTENDANCE_ADJUSTMENT_NOT_FOUND(1152, "Không tìm thấy đơn giải trình chấm công yêu cầu.", HttpStatus.NOT_FOUND);
+    ATTENDANCE_ADJUSTMENT_NOT_FOUND(1152, "Không tìm thấy đơn giải trình chấm công yêu cầu.", HttpStatus.NOT_FOUND),
+
+    // Payment Management (FC_thanhtoan)
+    ENROLLMENT_ALREADY_CONFIRMED(1043, "Đơn đăng ký đã được xác nhận thanh toán trước đó.", HttpStatus.BAD_REQUEST),
+    TRANSACTION_NOT_FOUND(1160, "Không tìm thấy thông tin giao dịch thanh toán.", HttpStatus.NOT_FOUND),
+    RECEIPT_NOT_FOUND(1161, "Không tìm thấy biên lai thanh toán yêu cầu.", HttpStatus.NOT_FOUND);
 
     private final int code;
     private final String message;

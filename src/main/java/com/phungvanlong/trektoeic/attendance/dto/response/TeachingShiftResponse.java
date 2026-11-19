@@ -31,5 +31,11 @@ public class TeachingShiftResponse {
     private Integer geofenceRadiusMeters;
     private String allowedWifiSsid;
     private Boolean isNetworkEnforced;
+    private Long classSessionId;
+    private Long classId;
+    private String classCode;
+    private String className;
+    private Integer sessionNumber;
+    private String livekitRoomName;
     private AttendanceRecordDetailResponse attendanceRecord;
 }

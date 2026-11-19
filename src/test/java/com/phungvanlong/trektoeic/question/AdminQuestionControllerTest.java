@@ -26,7 +26,6 @@ import com.phungvanlong.trektoeic.question.enums.TestStatus;
 import com.phungvanlong.trektoeic.question.enums.TestType;
 import com.phungvanlong.trektoeic.question.service.QuestionImportService;
 import com.phungvanlong.trektoeic.question.service.QuestionPassageService;
-import com.phungvanlong.trektoeic.question.service.QuestionSeedService;
 import com.phungvanlong.trektoeic.question.service.QuestionService;
 import com.phungvanlong.trektoeic.question.service.ToeicTestService;
 import org.junit.jupiter.api.BeforeEach;
@@ -71,9 +70,6 @@ class AdminQuestionControllerTest {
 
     @Mock
     private ToeicTestService testService;
-
-    @Mock
-    private QuestionSeedService seedService;
 
     @Mock
     private QuestionImportService importService;
@@ -500,5 +496,23 @@ class AdminQuestionControllerTest {
                 .andExpect(jsonPath("$.code").value(1000))
                 .andExpect(jsonPath("$.data.test.id").value(1))
                 .andExpect(jsonPath("$.data.test.testCode").value("TEST-PREVIEW-1"));
+    }
+
+    @Test
+    @DisplayName("Should get question stats successfully")
+    void testGetStats_Success() throws Exception {
+        java.util.Map<String, Object> stats = java.util.Map.of(
+                "totalTests", 10L,
+                "totalQuestions", 2000L,
+                "totalPassages", 350L,
+                "totalBatches", 10L
+        );
+        when(questionService.getStats()).thenReturn(stats);
+
+        mockMvc.perform(get("/api/admin/questions/stats"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(1000))
+                .andExpect(jsonPath("$.data.totalTests").value(10))
+                .andExpect(jsonPath("$.data.totalQuestions").value(2000));
     }
 }

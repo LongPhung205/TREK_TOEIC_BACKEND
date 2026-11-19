@@ -60,6 +60,9 @@ class CourseServiceTest {
         @Mock
         private CourseMapper courseMapper;
 
+        @Mock
+        private com.phungvanlong.trektoeic.schedule.service.ClassSessionSchedulerService schedulerService;
+
         @InjectMocks
         private CourseServiceImpl courseService;
 

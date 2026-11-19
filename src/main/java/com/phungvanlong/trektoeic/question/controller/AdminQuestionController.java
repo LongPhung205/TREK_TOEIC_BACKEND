@@ -32,7 +32,6 @@ import com.phungvanlong.trektoeic.question.dto.response.ToeicTestDetailResponse;
 import com.phungvanlong.trektoeic.question.dto.response.ToeicTestResponse;
 import com.phungvanlong.trektoeic.question.service.QuestionImportService;
 import com.phungvanlong.trektoeic.question.service.QuestionPassageService;
-import com.phungvanlong.trektoeic.question.service.QuestionSeedService;
 import com.phungvanlong.trektoeic.question.service.QuestionService;
 import com.phungvanlong.trektoeic.question.service.TestSeriesService;
 import com.phungvanlong.trektoeic.question.service.ToeicTestService;
@@ -73,7 +72,6 @@ public class AdminQuestionController {
     private final QuestionPassageService passageService;
     private final QuestionService questionService;
     private final ToeicTestService testService;
-    private final QuestionSeedService seedService;
     private final QuestionImportService importService;
     private final FileStorageService fileStorageService;
     private final TestSeriesService seriesService;
@@ -511,31 +509,13 @@ public class AdminQuestionController {
     }
 
     // ==========================================
-    // 7. Seeding & Analytics APIs
+    // 7. Analytics APIs
     // ==========================================
-
-    @PostMapping("/seed-test")
-    @PreAuthorize("hasRole('ADMIN')")
-    @Operation(summary = "Seed 1 đề thi cụ thể từ file JSON (ví dụ: series='ets 2018', testNumber=1)")
-    public ResponseEntity<ApiResponse<Map<String, Object>>> seedSingleTest(
-            @RequestParam String series,
-            @RequestParam short testNumber) {
-        Map<String, Object> res = seedService.seedSingleTest(series, testNumber);
-        return ResponseEntity.ok(ApiResponse.success(res));
-    }
-
-    @PostMapping("/seed-all")
-    @PreAuthorize("hasRole('ADMIN')")
-    @Operation(summary = "Quét và seed toàn bộ 76 bộ đề thi JSON vào database")
-    public ResponseEntity<ApiResponse<Map<String, Object>>> seedAllTests() {
-        Map<String, Object> res = seedService.seedAllTests();
-        return ResponseEntity.ok(ApiResponse.success(res));
-    }
 
     @GetMapping("/stats")
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     @Operation(summary = "Lấy thống kê số lượng đề thi, câu hỏi và passage trong hệ thống")
     public ResponseEntity<ApiResponse<Map<String, Object>>> getStats() {
-        return ResponseEntity.ok(ApiResponse.success(seedService.getStats()));
+        return ResponseEntity.ok(ApiResponse.success(questionService.getStats()));
     }
 }

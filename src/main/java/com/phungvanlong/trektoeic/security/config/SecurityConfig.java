@@ -93,6 +93,8 @@ public class SecurityConfig {
                                 "/api/v1/auth/**",
                                 "/live/webhook",
                                 "/api/v1/live/webhook",
+                                "/payment/sepay/webhook",
+                                "/api/v1/payment/sepay/webhook",
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**",
                                 "/swagger-ui.html",
@@ -103,6 +105,12 @@ public class SecurityConfig {
                                 "/api/v1/enrollments/apply-voucher"
                         ).permitAll()
                         .requestMatchers(HttpMethod.GET,
+                                "/payment/transactions/*/status",
+                                "/api/v1/payment/transactions/*/status",
+                                "/payment/enrollments/*/status",
+                                "/api/v1/payment/enrollments/*/status",
+                                "/payment/receipts/*",
+                                "/api/v1/payment/receipts/*",
                                 "/courses/**",
                                 "/api/v1/courses/**",
                                 "/enrollments/*",

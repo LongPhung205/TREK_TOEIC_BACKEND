@@ -41,4 +41,8 @@ public interface TeachingShiftRepository extends JpaRepository<TeachingShift, Lo
             LocalDateTime start,
             LocalDateTime end
     );
+
+    Optional<TeachingShift> findByClassSessionIdAndIsDeletedFalse(Long classSessionId);
+
+    boolean existsByClassSessionIdAndIsDeletedFalse(Long classSessionId);
 }

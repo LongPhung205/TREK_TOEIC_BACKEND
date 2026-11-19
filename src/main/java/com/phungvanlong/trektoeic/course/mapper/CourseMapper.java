@@ -65,6 +65,7 @@ public class CourseMapper {
                 .scheduleText(courseClass.getScheduleText())
                 .roomOrLink(courseClass.getRoomOrLink())
                 .startDate(courseClass.getStartDate())
+                .firstSessionDate(courseClass.getStartDate())
                 .endDate(courseClass.getEndDate())
                 .maxStudents(max)
                 .currentStudents(current)

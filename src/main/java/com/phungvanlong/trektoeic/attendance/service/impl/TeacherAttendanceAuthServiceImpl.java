@@ -17,8 +17,12 @@ import com.phungvanlong.trektoeic.attendance.repository.AttendanceRecordReposito
 import com.phungvanlong.trektoeic.attendance.repository.TeachingShiftRepository;
 import com.phungvanlong.trektoeic.attendance.service.TeacherAttendanceAuthService;
 import com.phungvanlong.trektoeic.classroom.entity.CampusEntity;
+import com.phungvanlong.trektoeic.classroom.repository.CampusRepository;
 import com.phungvanlong.trektoeic.common.exception.AppException;
 import com.phungvanlong.trektoeic.common.exception.ErrorCode;
+import com.phungvanlong.trektoeic.schedule.entity.ScheduledSession;
+import com.phungvanlong.trektoeic.schedule.enums.SessionStatus;
+import com.phungvanlong.trektoeic.schedule.repository.ScheduledSessionRepository;
 import com.phungvanlong.trektoeic.webauthn.dto.response.WebAuthnAssertionResult;
 import com.phungvanlong.trektoeic.webauthn.entity.WebAuthnCredential;
 import com.phungvanlong.trektoeic.webauthn.repository.WebAuthnCredentialRepository;
@@ -34,6 +38,7 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -49,10 +54,14 @@ public class TeacherAttendanceAuthServiceImpl implements TeacherAttendanceAuthSe
     private final WebAuthnCredentialRepository credentialRepository;
     private final AccountRepository accountRepository;
     private final WebAuthnService webAuthnService;
+    private final ScheduledSessionRepository scheduledSessionRepository;
+    private final CampusRepository campusRepository;
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional
     public List<TeachingShiftResponse> getTodayShifts(Long teacherId) {
+        syncShiftsFromScheduledSessions(teacherId, LocalDate.now());
+
         LocalDateTime startOfDay = LocalDate.now().atStartOfDay();
         LocalDateTime endOfDay = LocalDate.now().atTime(LocalTime.MAX);
 
@@ -64,6 +73,62 @@ public class TeacherAttendanceAuthServiceImpl implements TeacherAttendanceAuthSe
         return shifts.stream()
                 .map(this::mapToShiftResponse)
                 .collect(Collectors.toList());
+    }
+
+    @Transactional
+    public void syncShiftsFromScheduledSessions(Long teacherId, LocalDate date) {
+        List<ScheduledSession> sessions = scheduledSessionRepository.findTeacherSessionsBetween(teacherId, date, date);
+        if (sessions == null || sessions.isEmpty()) {
+            return;
+        }
+
+        for (ScheduledSession session : sessions) {
+            if (session.isDeleted() || session.getStatus() == SessionStatus.CANCELLED) {
+                continue;
+            }
+            if (shiftRepository.existsByClassSessionIdAndIsDeletedFalse(session.getId())) {
+                continue;
+            }
+
+            CampusEntity campus = null;
+            if (session.getClassroom() != null && session.getClassroom().getCampus() != null) {
+                campus = campusRepository.findByCodeAndIsDeletedFalse(session.getClassroom().getCampus()).orElse(null);
+            }
+            if (campus == null) {
+                campus = campusRepository.findByIsDeletedFalseOrderByNameAsc().stream().findFirst().orElse(null);
+            }
+            if (campus == null) {
+                log.warn("Cannot auto-sync TeachingShift for session id={}: No active campus found", session.getId());
+                continue;
+            }
+
+            String roomName = (session.getClassroom() != null && session.getClassroom().getCode() != null)
+                    ? session.getClassroom().getCode()
+                    : "Phòng học";
+
+            LocalDateTime startTime = LocalDateTime.of(session.getSessionDate(), session.getStartTime());
+            LocalDateTime endTime = LocalDateTime.of(session.getSessionDate(), session.getEndTime());
+            String shiftCode = String.format("SFT-%s-%d-%d",
+                    session.getSessionDate().format(DateTimeFormatter.BASIC_ISO_DATE),
+                    teacherId,
+                    session.getId());
+
+            TeachingShift shift = TeachingShift.builder()
+                    .shiftCode(shiftCode)
+                    .classSession(session)
+                    .teacher(session.getTeacher())
+                    .campus(campus)
+                    .roomName(roomName)
+                    .scheduledStartTime(startTime)
+                    .scheduledEndTime(endTime)
+                    .shiftType(ShiftType.OFFLINE)
+                    .shiftStatus(ShiftStatus.SCHEDULED)
+                    .isDeleted(false)
+                    .build();
+
+            shiftRepository.save(shift);
+            log.info("Auto-synced TeachingShift code={} for session id={}", shiftCode, session.getId());
+        }
     }
 
     @Override
@@ -124,7 +189,7 @@ public class TeacherAttendanceAuthServiceImpl implements TeacherAttendanceAuthSe
             if (campus.getAllowedIpRanges() != null && !campus.getAllowedIpRanges().isBlank()) {
                 boolean ipMatched = checkIpInAllowedRanges(clientIp, campus.getAllowedIpRanges());
                 if (!ipMatched) {
-                    log.warn("Teacher {} network validation failed: clientIp={}, allowed={}", clientIp, campus.getAllowedIpRanges());
+                    log.warn("Teacher {} network validation failed: clientIp={}, allowed={}", teacherId, clientIp, campus.getAllowedIpRanges());
                     throw new AppException(ErrorCode.ATTENDANCE_NETWORK_INVALID);
                 }
                 networkStatus = NetworkStatus.MATCHED;
@@ -290,6 +355,10 @@ public class TeacherAttendanceAuthServiceImpl implements TeacherAttendanceAuthSe
         if (clientIp == null || allowedRanges == null) {
             return false;
         }
+        // Cho phep loopback / localhost khi test tren moi truong dev
+        if ("127.0.0.1".equals(clientIp) || "0:0:0:0:0:0:0:1".equals(clientIp) || "::1".equals(clientIp) || "localhost".equalsIgnoreCase(clientIp)) {
+            return true;
+        }
         String[] ranges = allowedRanges.split(",");
         for (String r : ranges) {
             if (r.trim().equalsIgnoreCase(clientIp.trim()) || clientIp.trim().startsWith(r.trim().replace("/24", ""))) {
@@ -309,6 +378,25 @@ public class TeacherAttendanceAuthServiceImpl implements TeacherAttendanceAuthSe
                 .map(this::mapToRecordDetailResponse)
                 .orElse(null);
 
+        ScheduledSession session = s.getClassSession();
+        Long classSessionId = null;
+        Long classId = null;
+        String classCode = null;
+        String className = null;
+        Integer sessionNumber = null;
+        String livekitRoomName = null;
+
+        if (session != null) {
+            classSessionId = session.getId();
+            sessionNumber = session.getSessionNumber();
+            livekitRoomName = session.getLivekitRoomName();
+            if (session.getCourseClass() != null) {
+                classId = session.getCourseClass().getId();
+                classCode = session.getCourseClass().getClassCode();
+                className = session.getCourseClass().getClassName();
+            }
+        }
+
         return TeachingShiftResponse.builder()
                 .id(s.getId())
                 .shiftCode(s.getShiftCode())
@@ -326,6 +414,12 @@ public class TeacherAttendanceAuthServiceImpl implements TeacherAttendanceAuthSe
                 .geofenceRadiusMeters(campus != null ? campus.getGeofenceRadiusMeters() : 50)
                 .allowedWifiSsid(campus != null ? campus.getAllowedWifiSsid() : null)
                 .isNetworkEnforced(campus != null ? campus.getIsNetworkEnforced() : false)
+                .classSessionId(classSessionId)
+                .classId(classId)
+                .classCode(classCode)
+                .className(className)
+                .sessionNumber(sessionNumber)
+                .livekitRoomName(livekitRoomName)
                 .attendanceRecord(recordResp)
                 .build();
     }

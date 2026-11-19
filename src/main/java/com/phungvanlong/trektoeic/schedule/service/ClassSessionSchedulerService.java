@@ -38,6 +38,12 @@ public interface ClassSessionSchedulerService {
 
     ClassSummaryResponse createClassWithSchedule(CreateClassRequest request);
 
+    Long resolveDefaultClassroomId(String roomOrLink);
+
+    List<com.phungvanlong.trektoeic.schedule.dto.request.ClassScheduleItemRequest> parseScheduleTextToItems(String text, Long defaultClassroomId);
+
+    List<ScheduledSession> generateSessionsForClass(Long classId, List<com.phungvanlong.trektoeic.schedule.dto.request.ClassScheduleItemRequest> scheduleItems);
+
     ClassSummaryResponse updateClassWithSchedule(Long classId, UpdateClassRequest request);
 
     void updateClassStatus(Long classId, ClassStatus status);

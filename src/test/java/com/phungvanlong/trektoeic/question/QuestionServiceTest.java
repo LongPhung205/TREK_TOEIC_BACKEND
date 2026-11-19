@@ -13,8 +13,10 @@ import com.phungvanlong.trektoeic.question.entity.QuestionPassage;
 import com.phungvanlong.trektoeic.question.enums.DifficultyLevel;
 import com.phungvanlong.trektoeic.question.enums.PassageType;
 import com.phungvanlong.trektoeic.question.mapper.QuestionMapper;
+import com.phungvanlong.trektoeic.question.repository.QuestionImportBatchRepository;
 import com.phungvanlong.trektoeic.question.repository.QuestionPassageRepository;
 import com.phungvanlong.trektoeic.question.repository.QuestionRepository;
+import com.phungvanlong.trektoeic.question.repository.ToeicTestRepository;
 import com.phungvanlong.trektoeic.question.service.impl.QuestionServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -47,6 +49,12 @@ class QuestionServiceTest {
 
     @Mock
     private QuestionPassageRepository passageRepository;
+
+    @Mock
+    private ToeicTestRepository testRepository;
+
+    @Mock
+    private QuestionImportBatchRepository batchRepository;
 
     @Mock
     private AccountRepository accountRepository;
@@ -323,5 +331,21 @@ class QuestionServiceTest {
 
         assertThat(question5.isDeleted()).isTrue();
         verify(questionRepository).save(question5);
+    }
+
+    @Test
+    @DisplayName("Should return stats summary from repositories")
+    void testGetStats() {
+        when(testRepository.count()).thenReturn(10L);
+        when(questionRepository.countByIsDeletedFalse()).thenReturn(2000L);
+        when(passageRepository.count()).thenReturn(350L);
+        when(batchRepository.count()).thenReturn(10L);
+
+        java.util.Map<String, Object> stats = questionService.getStats();
+
+        assertThat(stats.get("totalTests")).isEqualTo(10L);
+        assertThat(stats.get("totalQuestions")).isEqualTo(2000L);
+        assertThat(stats.get("totalPassages")).isEqualTo(350L);
+        assertThat(stats.get("totalBatches")).isEqualTo(10L);
     }
 }

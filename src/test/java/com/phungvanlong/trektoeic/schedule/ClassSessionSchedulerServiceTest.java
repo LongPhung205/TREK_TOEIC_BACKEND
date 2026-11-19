@@ -311,4 +311,27 @@ class ClassSessionSchedulerServiceTest {
         assertEquals(3, transitioned);
         verify(courseClassRepository).autoTransitionClassesToStatus(any(LocalDate.class), any(), eq(ClassStatus.IN_PROGRESS));
     }
+
+    @Test
+    @DisplayName("parseScheduleTextToItems: Trích xuất lịch 2-4-6 và khung giờ chính xác từ chuỗi văn bản")
+    void testParseScheduleTextToItems() {
+        var items = schedulerService.parseScheduleTextToItems("T2-4-6 (19:30 - 21:00)", 100L);
+        assertEquals(3, items.size());
+        assertEquals(2, items.get(0).getDayOfWeek());
+        assertEquals(LocalTime.of(19, 30), items.get(0).getStartTime());
+        assertEquals(LocalTime.of(21, 0), items.get(0).getEndTime());
+        assertEquals(100L, items.get(0).getDefaultClassroomId());
+
+        assertEquals(4, items.get(1).getDayOfWeek());
+        assertEquals(6, items.get(2).getDayOfWeek());
+    }
+
+    @Test
+    @DisplayName("resolveDefaultClassroomId: Trả về phòng học khớp mã phòng hoặc phòng khả dụng đầu tiên")
+    void testResolveDefaultClassroomId() {
+        when(classroomRepository.findByCodeAndIsDeletedFalse("CG-P201")).thenReturn(Optional.of(classroom));
+
+        Long roomId = schedulerService.resolveDefaultClassroomId("CG-P201");
+        assertEquals(100L, roomId);
+    }
 }

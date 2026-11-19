@@ -31,10 +31,93 @@
         <mapstruct.version>1.6.2</mapstruct.version>
         <lombok-mapstruct-binding.version>0.2.0</lombok-mapstruct-binding.version>
         <springdoc.version>2.6.0</springdoc.version>
-        <minio.version>8.5.17</minio.version>
+        <minio.version>9.0.4</minio.version>
         <icu4j.version>75.1</icu4j.version>
-        <poi.version>5.2.5</poi.version>
+        <poi.version>5.4.0</poi.version>
+        <webauthn.version>2.8.2</webauthn.version>
+        <guava.version>33.7.2-jre</guava.version>
+        <bouncycastle.version>1.86</bouncycastle.version>
+        <snappy-java.version>1.1.10.10</snappy-java.version>
+        <commons-compress.version>1.27.1</commons-compress.version>
+        <auth0-jwt.version>4.6.2</auth0-jwt.version>
+        <logback.version>1.6.5</logback.version>
     </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <!-- Jackson 2.21.8 BOM - fixes High/Critical CVEs in jackson-databind and jackson-dataformat-cbor -->
+            <dependency>
+                <groupId>com.fasterxml.jackson</groupId>
+                <artifactId>jackson-bom</artifactId>
+                <version>2.21.8</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <!-- Jackson 3.x databind - fixes Critical CVE in spring-boot-docker-compose -->
+            <dependency>
+                <groupId>tools.jackson.core</groupId>
+                <artifactId>jackson-databind</artifactId>
+                <version>3.1.8</version>
+            </dependency>
+            <dependency>
+                <groupId>tools.jackson.core</groupId>
+                <artifactId>jackson-core</artifactId>
+                <version>3.1.8</version>
+            </dependency>
+            <!-- Guava - fixes High CVE in com.google.guava:guava -->
+            <dependency>
+                <groupId>com.google.guava</groupId>
+                <artifactId>guava</artifactId>
+                <version>${guava.version}</version>
+            </dependency>
+            <!-- BouncyCastle - fixes Critical/High CVEs in bcprov-jdk18on -->
+            <dependency>
+                <groupId>org.bouncycastle</groupId>
+                <artifactId>bcprov-jdk18on</artifactId>
+                <version>${bouncycastle.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.bouncycastle</groupId>
+                <artifactId>bcutil-jdk18on</artifactId>
+                <version>${bouncycastle.version}</version>
+            </dependency>
+            <!-- Snappy-Java - fixes High/Medium CVEs in snappy-java -->
+            <dependency>
+                <groupId>org.xerial.snappy</groupId>
+                <artifactId>snappy-java</artifactId>
+                <version>${snappy-java.version}</version>
+            </dependency>
+            <!-- Commons Compress - fixes High/Medium CVEs in commons-compress -->
+            <dependency>
+                <groupId>org.apache.commons</groupId>
+                <artifactId>commons-compress</artifactId>
+                <version>${commons-compress.version}</version>
+            </dependency>
+            <!-- Auth0 Java JWT - fixes Medium CVE in livekit-server dependency -->
+            <dependency>
+                <groupId>com.auth0</groupId>
+                <artifactId>java-jwt</artifactId>
+                <version>${auth0-jwt.version}</version>
+            </dependency>
+            <!-- OkHttp - keep at stable 4.12.0 to ensure binary compatibility with Retrofit 2.9 and LiveKit SDK -->
+            <dependency>
+                <groupId>com.squareup.okhttp3</groupId>
+                <artifactId>okhttp</artifactId>
+                <version>4.12.0</version>
+            </dependency>
+            <!-- Logback - fixes Medium Directory Traversal CVEs -->
+            <dependency>
+                <groupId>ch.qos.logback</groupId>
+                <artifactId>logback-classic</artifactId>
+                <version>${logback.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>ch.qos.logback</groupId>
+                <artifactId>logback-core</artifactId>
+                <version>${logback.version}</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
     <dependencies>
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -124,7 +207,7 @@
         <dependency>
             <groupId>com.yubico</groupId>
             <artifactId>webauthn-server-core</artifactId>
-            <version>2.5.3</version>
+            <version>${webauthn.version}</version>
         </dependency>
 
         <!-- Jackson CBOR — Required for COSE key parsing by Yubico WebAuthn Server -->
@@ -159,6 +242,12 @@
             <groupId>io.minio</groupId>
             <artifactId>minio</artifactId>
             <version>${minio.version}</version>
+        </dependency>
+
+        <!-- OkHttp Client - required by MinIO 9.x and LiveKit SDK -->
+        <dependency>
+            <groupId>com.squareup.okhttp3</groupId>
+            <artifactId>okhttp</artifactId>
         </dependency>
 
         <dependency>

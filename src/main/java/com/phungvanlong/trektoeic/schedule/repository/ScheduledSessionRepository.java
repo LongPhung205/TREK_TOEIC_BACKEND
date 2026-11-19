@@ -17,6 +17,8 @@ public interface ScheduledSessionRepository extends JpaRepository<ScheduledSessi
 
     List<ScheduledSession> findByCourseClassIdAndIsDeletedFalseOrderBySessionNumberAsc(Long classId);
 
+    java.util.Optional<ScheduledSession> findFirstByCourseClassIdAndIsDeletedFalseOrderBySessionNumberAsc(Long classId);
+
     List<ScheduledSession> findByCourseClassIdAndSessionDateBetweenAndIsDeletedFalseOrderBySessionDateAscStartTimeAsc(
             Long classId, LocalDate startDate, LocalDate endDate);
 
@@ -27,7 +29,7 @@ public interface ScheduledSessionRepository extends JpaRepository<ScheduledSessi
         SELECT s FROM ScheduledSession s
         JOIN FETCH s.courseClass c
         JOIN FETCH c.course co
-        JOIN FETCH s.teacher t
+        LEFT JOIN FETCH s.teacher t
         LEFT JOIN FETCH t.userProfile up
         LEFT JOIN FETCH s.classroom r
         WHERE s.sessionDate BETWEEN :startDate AND :endDate
@@ -89,7 +91,7 @@ public interface ScheduledSessionRepository extends JpaRepository<ScheduledSessi
         SELECT s FROM ScheduledSession s
         JOIN FETCH s.courseClass c
         JOIN FETCH c.course co
-        JOIN FETCH s.teacher t
+        LEFT JOIN FETCH s.teacher t
         LEFT JOIN FETCH t.userProfile up
         LEFT JOIN FETCH s.classroom r
         WHERE s.teacher.id = :teacherId

@@ -28,6 +28,9 @@ import com.phungvanlong.trektoeic.course.repository.CourseClassRepository;
 import com.phungvanlong.trektoeic.course.repository.CourseRepository;
 import com.phungvanlong.trektoeic.course.repository.CourseSpecification;
 import com.phungvanlong.trektoeic.course.service.CourseService;
+import com.phungvanlong.trektoeic.schedule.dto.request.ClassScheduleItemRequest;
+import com.phungvanlong.trektoeic.schedule.entity.ScheduledSession;
+import com.phungvanlong.trektoeic.schedule.service.ClassSessionSchedulerService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -62,6 +65,7 @@ public class CourseServiceImpl implements CourseService {
     private final CourseMapper courseMapper;
     private final AccountRepository accountRepository;
     private final TeacherProfileRepository teacherProfileRepository;
+    private final ClassSessionSchedulerService schedulerService;
 
     @Override
     public List<CourseCategoryResponse> getAllCategories() {
@@ -215,8 +219,15 @@ public class CourseServiceImpl implements CourseService {
 
         String scheduleText = request.getScheduleText() != null ? request.getScheduleText().trim() : "";
 
+        Account teacher = null;
+        if (request.getTeacherId() != null) {
+            teacher = accountRepository.findById(request.getTeacherId()).orElse(null);
+        }
+
         CourseClass courseClass = CourseClass.builder()
                 .course(course)
+                .teacher(teacher)
+                .teacherId(teacher != null ? teacher.getId() : null)
                 .classCode(classCode)
                 .className(request.getClassName().trim())
                 .classNameEn(classNameEn)
@@ -227,14 +238,32 @@ public class CourseServiceImpl implements CourseService {
                 .endDate(endDate)
                 .maxStudents(request.getMaxStudents())
                 .currentStudents(0)
-                .teacherId(request.getTeacherId())
                 .status(request.getStartDate() != null && !request.getStartDate().isAfter(java.time.LocalDate.now()) ? ClassStatus.IN_PROGRESS : ClassStatus.OPEN)
                 .bannerUrl(request.getBannerUrl() != null && !request.getBannerUrl().isBlank() ? request.getBannerUrl().trim() : null)
                 .build();
 
         CourseClass savedClass = courseClassRepository.save(courseClass);
+        courseClassRepository.flush();
         log.info("Scheduled new class: {} for course: {}", savedClass.getClassCode(), course.getCourseCode());
-        return courseMapper.toClassResponse(savedClass);
+
+        // Tu dong sinh class_schedules va scheduled_sessions de cap nhat vao Timetable
+        List<ClassScheduleItemRequest> schedules = request.getSchedules();
+        if ((schedules == null || schedules.isEmpty()) && request.getScheduleText() != null && !request.getScheduleText().isBlank()) {
+            Long defaultClassroomId = schedulerService.resolveDefaultClassroomId(request.getRoomOrLink());
+            schedules = schedulerService.parseScheduleTextToItems(request.getScheduleText(), defaultClassroomId);
+        }
+
+        LocalDate firstSessionDate = savedClass.getStartDate();
+        if (schedules != null && !schedules.isEmpty()) {
+            List<ScheduledSession> sessions = schedulerService.generateSessionsForClass(savedClass.getId(), schedules);
+            if (!sessions.isEmpty()) {
+                firstSessionDate = sessions.get(0).getSessionDate();
+            }
+        }
+
+        CourseClassResponse response = courseMapper.toClassResponse(savedClass);
+        response.setFirstSessionDate(firstSessionDate);
+        return response;
     }
 
     @Override

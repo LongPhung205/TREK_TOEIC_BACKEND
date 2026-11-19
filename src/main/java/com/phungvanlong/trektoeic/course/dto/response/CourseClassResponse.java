@@ -36,6 +36,7 @@ public class CourseClassResponse {
     private String scheduleText;
     private String roomOrLink;
     private LocalDate startDate;
+    private LocalDate firstSessionDate;
     private LocalDate endDate;
     private Integer maxStudents;
     private Integer currentStudents;
