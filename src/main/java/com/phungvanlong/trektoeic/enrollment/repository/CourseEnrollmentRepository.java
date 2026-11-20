@@ -2,6 +2,7 @@ package com.phungvanlong.trektoeic.enrollment.repository;
 
 import com.phungvanlong.trektoeic.enrollment.entity.CourseEnrollment;
 import com.phungvanlong.trektoeic.enrollment.enums.EnrollmentStatus;
+import com.phungvanlong.trektoeic.enrollment.enums.RiskWarningLevel;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.QueryHint;
 import org.springframework.data.domain.Page;
@@ -89,6 +90,6 @@ public interface CourseEnrollmentRepository extends JpaRepository<CourseEnrollme
 
     List<CourseEnrollment> findByCourseClassIdAndRiskWarningLevelNotAndIsDeletedFalse(
             Long classId,
-            com.phungvanlong.trektoeic.enrollment.enums.RiskWarningLevel riskWarningLevel
+            RiskWarningLevel riskWarningLevel
     );
 }

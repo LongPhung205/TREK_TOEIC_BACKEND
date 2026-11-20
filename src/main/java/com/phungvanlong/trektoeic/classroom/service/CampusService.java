@@ -1,6 +1,7 @@
 package com.phungvanlong.trektoeic.classroom.service;
 
 import com.phungvanlong.trektoeic.classroom.dto.request.CreateCampusRequest;
+import com.phungvanlong.trektoeic.classroom.dto.request.UpdateCampusGeofenceRequest;
 import com.phungvanlong.trektoeic.classroom.dto.request.UpdateCampusRequest;
 import com.phungvanlong.trektoeic.classroom.dto.response.CampusResponse;
 
@@ -16,7 +17,7 @@ public interface CampusService {
 
     CampusResponse updateCampus(Long id, UpdateCampusRequest request);
 
-    CampusResponse updateCampusGeofence(Long id, com.phungvanlong.trektoeic.classroom.dto.request.UpdateCampusGeofenceRequest request);
+    CampusResponse updateCampusGeofence(Long id, UpdateCampusGeofenceRequest request);
 
     void deleteCampus(Long id);
 }

@@ -19,6 +19,7 @@ import com.phungvanlong.trektoeic.course.repository.CourseCategoryRepository;
 import com.phungvanlong.trektoeic.course.repository.CourseClassRepository;
 import com.phungvanlong.trektoeic.course.repository.CourseRepository;
 import com.phungvanlong.trektoeic.course.service.impl.CourseServiceImpl;
+import com.phungvanlong.trektoeic.schedule.service.ClassSessionSchedulerService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -61,7 +62,7 @@ class CourseServiceTest {
         private CourseMapper courseMapper;
 
         @Mock
-        private com.phungvanlong.trektoeic.schedule.service.ClassSessionSchedulerService schedulerService;
+        private ClassSessionSchedulerService schedulerService;
 
         @InjectMocks
         private CourseServiceImpl courseService;

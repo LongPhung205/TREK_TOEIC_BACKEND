@@ -280,8 +280,8 @@ class AuthServiceTest {
 
     @Test
     void forgotPassword_WhenValidEmail_ShouldInvalidateOldTokensAndSendEmail() {
-        com.phungvanlong.trektoeic.auth.dto.request.ForgotPasswordRequest request = 
-                com.phungvanlong.trektoeic.auth.dto.request.ForgotPasswordRequest.builder()
+        ForgotPasswordRequest request = 
+                ForgotPasswordRequest.builder()
                 .email("student@test.com")
                 .build();
 

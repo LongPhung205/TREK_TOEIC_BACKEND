@@ -1,6 +1,7 @@
 package com.phungvanlong.trektoeic.classroom.controller;
 
 import com.phungvanlong.trektoeic.classroom.dto.request.CreateCampusRequest;
+import com.phungvanlong.trektoeic.classroom.dto.request.UpdateCampusGeofenceRequest;
 import com.phungvanlong.trektoeic.classroom.dto.request.UpdateCampusRequest;
 import com.phungvanlong.trektoeic.classroom.dto.response.CampusResponse;
 import com.phungvanlong.trektoeic.classroom.dto.response.PublicIpResponse;
@@ -83,7 +84,7 @@ public class AdminCampusController {
     @Operation(summary = "Cấu hình địa giới GPS Geofencing & Network IP cho cơ sở (CC05)")
     public ResponseEntity<ApiResponse<CampusResponse>> updateCampusGeofence(
             @PathVariable Long id,
-            @Valid @RequestBody com.phungvanlong.trektoeic.classroom.dto.request.UpdateCampusGeofenceRequest request
+            @Valid @RequestBody UpdateCampusGeofenceRequest request
     ) {
         CampusResponse response = campusService.updateCampusGeofence(id, request);
         return ResponseEntity.ok(ApiResponse.<CampusResponse>builder()

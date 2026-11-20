@@ -1,6 +1,7 @@
 package com.phungvanlong.trektoeic.classroom.service.impl;
 
 import com.phungvanlong.trektoeic.classroom.dto.request.CreateCampusRequest;
+import com.phungvanlong.trektoeic.classroom.dto.request.UpdateCampusGeofenceRequest;
 import com.phungvanlong.trektoeic.classroom.dto.request.UpdateCampusRequest;
 import com.phungvanlong.trektoeic.classroom.dto.response.CampusResponse;
 import com.phungvanlong.trektoeic.classroom.entity.CampusEntity;
@@ -128,7 +129,7 @@ public class CampusServiceImpl implements CampusService {
 
     @Override
     @Transactional
-    public CampusResponse updateCampusGeofence(Long id, com.phungvanlong.trektoeic.classroom.dto.request.UpdateCampusGeofenceRequest request) {
+    public CampusResponse updateCampusGeofence(Long id, UpdateCampusGeofenceRequest request) {
         CampusEntity campus = campusRepository.findById(id)
                 .filter(c -> !c.isDeleted())
                 .orElseThrow(() -> new AppException(ErrorCode.CAMPUS_NOT_FOUND));
