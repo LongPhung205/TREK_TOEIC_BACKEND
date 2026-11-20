@@ -110,8 +110,8 @@ public class GlobalExceptionHandler {
     private Object[] extractValidationArgs(ObjectError error, String fieldLabel) {
         if (error instanceof FieldError fieldError) {
             try {
-                var violation = fieldError.unwrap(ConstraintViolation.class);
-                Map<String, ?> attributes = violation.getConstraintDescriptor().getAttributes();
+                ConstraintViolation<?> violation = fieldError.unwrap(ConstraintViolation.class);
+                Map<String, Object> attributes = violation.getConstraintDescriptor().getAttributes();
                 if (attributes.containsKey("min") && attributes.containsKey("max")) {
                     return extractMinMaxArgs(fieldLabel, attributes);
                 } else if (attributes.containsKey("value")) {
@@ -124,7 +124,7 @@ public class GlobalExceptionHandler {
         return new Object[]{fieldLabel};
     }
 
-    private Object[] extractMinMaxArgs(String fieldLabel, Map<String, ?> attributes) {
+    private Object[] extractMinMaxArgs(String fieldLabel, Map<String, Object> attributes) {
         int min = ((Number) attributes.get("min")).intValue();
         long max = ((Number) attributes.get("max")).longValue();
         if (min > 0 && max < Integer.MAX_VALUE) {

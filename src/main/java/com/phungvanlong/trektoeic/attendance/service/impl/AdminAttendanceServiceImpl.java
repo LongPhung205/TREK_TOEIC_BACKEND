@@ -16,7 +16,16 @@ import com.phungvanlong.trektoeic.common.exception.AppException;
 import com.phungvanlong.trektoeic.common.exception.ErrorCode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.poi.ss.usermodel.*;
+import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.CellStyle;
+import org.apache.poi.ss.usermodel.FillPatternType;
+import org.apache.poi.ss.usermodel.Font;
+import org.apache.poi.ss.usermodel.HorizontalAlignment;
+import org.apache.poi.ss.usermodel.IndexedColors;
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.usermodel.VerticalAlignment;
+import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -57,17 +66,16 @@ public class AdminAttendanceServiceImpl implements AdminAttendanceService {
             AttendanceRecordStatus status,
             LocalDateTime fromTime,
             LocalDateTime toTime,
-            Pageable pageable
-    ) {
+            Pageable pageable) {
         Pageable effectivePageable = (pageable != null && pageable.getSort().isSorted())
                 ? pageable
                 : PageRequest.of(
                         pageable != null ? pageable.getPageNumber() : 0,
                         pageable != null ? pageable.getPageSize() : 20,
-                        Sort.by(Sort.Direction.DESC, CHECK_IN_TIME)
-                );
+                        Sort.by(Sort.Direction.DESC, CHECK_IN_TIME));
 
-        Specification<AttendanceRecord> spec = AttendanceRecordSpecification.filter(campusId, teacherId, status, fromTime, toTime);
+        Specification<AttendanceRecord> spec = AttendanceRecordSpecification.filter(campusId, teacherId, status,
+                fromTime, toTime);
         Page<AttendanceRecord> records = attendanceRecordRepository.findAll(spec, effectivePageable);
         return records.map(this::mapToRecordDetailResponse);
     }
@@ -122,7 +130,8 @@ public class AdminAttendanceServiceImpl implements AdminAttendanceService {
         attendanceRecordRepository.save(record);
 
         AttendanceAdjustment saved = adjustmentRepository.save(adjustment);
-        log.info("Admin {} approved adjustment ID: {} for teacher: {}", adminId, adjustmentId, adjustment.getTeacher().getId());
+        log.info("Admin {} approved adjustment ID: {} for teacher: {}", adminId, adjustmentId,
+                adjustment.getTeacher().getId());
         return mapToAdjustmentResponse(saved);
     }
 
@@ -144,7 +153,8 @@ public class AdminAttendanceServiceImpl implements AdminAttendanceService {
         adjustment.setReviewedAt(LocalDateTime.now());
 
         AttendanceAdjustment saved = adjustmentRepository.save(adjustment);
-        log.info("Admin {} rejected adjustment ID: {} for teacher: {}", adminId, adjustmentId, adjustment.getTeacher().getId());
+        log.info("Admin {} rejected adjustment ID: {} for teacher: {}", adminId, adjustmentId,
+                adjustment.getTeacher().getId());
         return mapToAdjustmentResponse(saved);
     }
 
@@ -154,31 +164,36 @@ public class AdminAttendanceServiceImpl implements AdminAttendanceService {
             Long campusId,
             Long teacherId,
             LocalDateTime fromTime,
-            LocalDateTime toTime
-    ) {
-        Specification<AttendanceRecord> spec = AttendanceRecordSpecification.filter(campusId, teacherId, null, fromTime, toTime);
-        List<AttendanceRecord> records = attendanceRecordRepository.findAll(spec, Sort.by(Sort.Direction.DESC, CHECK_IN_TIME));
+            LocalDateTime toTime) {
+        Specification<AttendanceRecord> spec = AttendanceRecordSpecification.filter(campusId, teacherId, null, fromTime,
+                toTime);
+        List<AttendanceRecord> records = attendanceRecordRepository.findAll(spec,
+                Sort.by(Sort.Direction.DESC, CHECK_IN_TIME));
+        
 
-        try (Workbook workbook = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-            Sheet sheet = workbook.createSheet("Báo cáo Chấm công");
+        Sheet sheet = workbook.createSheet("Báo cáo Chấm côn
 
-            CellStyle headerStyle = createHeaderStyle(workbook);
-            CellStyle dataStyle = createDataStyle(workbook);
+        
 
-            String[] columns = {
-                    "STT", "Mã ca dạy", "Giảng viên", "Email", "Cơ sở",
-                    "Check-in", "Khoảng cách GPS (m)", "IP Check-in",
-                    "Check-out", "Tổng giờ dạy", "Trạng thái", "Ghi chú"
-            };
+        CellStyle dataStyle 
+                
+                 columns = {
+                "STT", "Mã ca dạy", "Giảng viên", "Email", "Cơ sở",
+          
 
-            fillHeaderRow(sheet, headerStyle, columns);
-            fillDataRows(sheet, records, dataStyle, columns.length);
-            autoSizeColumns(sheet, columns.length);
+        };
+        
+        fillHeaderRow(sheet, headerStyle, colum
 
-            workbook.write(out);
-            return out.toByteArray();
-        } catch (IOException e) {
-            log.error("Failed to generate Excel attendance report", e);
+        autoSizeColumns(shee
+        
+       worb
+
+    ook.write(out)
+    
+        return out.toByteArray();
+        tch (IOException e) {
+        log.error("Failed to generate Excel attendance report", e);
             throw new AppException(ErrorCode.EXPORT_FAILED);
         }
     }
@@ -222,19 +237,24 @@ public class AdminAttendanceServiceImpl implements AdminAttendanceService {
         for (AttendanceRecord r : records) {
             Row row = sheet.createRow(rowIdx++);
             row.setHeightInPoints(20);
-
-            String teacherName = (r.getTeacher().getUserProfile() != null && r.getTeacher().getUserProfile().getFullName() != null)
+                    
+                            
+                            eacherName = (r.getTeacher().getUserProfile() != null && r.getTeacher().getUserProfile().getFullName() != null)
                     ? r.getTeacher().getUserProfile().getFullName()
                     : r.getTeacher().getEmail();
 
             row.createCell(0).setCellValue(rowIdx - 1);
             row.createCell(1).setCellValue(r.getShift().getShiftCode());
             row.createCell(2).setCellValue(teacherName);
-            row.createCell(3).setCellValue(r.getTeacher().getEmail());
-            row.createCell(4).setCellValue(r.getCampus().getName());
+            row.createCell(3)
+                    .setCellValue(r.getTeacher().getEmail());
+            row.createCell(4)
+                    .setCellValue(r.getCampus().getName());
             row.createCell(5).setCellValue(r.getCheckInTime() != null ? r.getCheckInTime().format(DATE_TIME_FORMATTER) : "-");
-            row.createCell(6).setCellValue(r.getCheckInDistanceMeters() != null ? r.getCheckInDistanceMeters() + "m" : "-");
-            row.createCell(7).setCellValue(r.getCheckInIp() != null ? r.getCheckInIp() : "-");
+            row.createCell(6)
+                    .setCellValue(r.getCheckInDistanceMeters() != null ? r.getCheckInDistanceMeters() + "m" : "-");
+            row.createCell(7)
+                    .setCellValue(r.getCheckInIp() != null ? r.getCheckInIp() : "-");
             row.createCell(8).setCellValue(r.getCheckOutTime() != null ? r.getCheckOutTime().format(DATE_TIME_FORMATTER) : "-");
             row.createCell(9).setCellValue(r.getActualTeachingHours() != null ? r.getActualTeachingHours().doubleValue() : 0.0);
             row.createCell(10).setCellValue(r.getAttendanceStatus() != null ? r.getAttendanceStatus().name() : "-");

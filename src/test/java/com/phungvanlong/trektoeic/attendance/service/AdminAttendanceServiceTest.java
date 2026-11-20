@@ -20,6 +20,7 @@ import com.phungvanlong.trektoeic.common.exception.ErrorCode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentMatchers;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
@@ -163,7 +164,7 @@ class AdminAttendanceServiceTest {
     @Test
     void testGetAttendanceRecords_Success() {
         Pageable pageable = PageRequest.of(0, 10);
-        when(attendanceRecordRepository.findAll(any(Specification.class), any(Pageable.class)))
+        when(attendanceRecordRepository.findAll(ArgumentMatchers.<Specification<AttendanceRecord>>any(), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(record)));
 
         Page<AttendanceRecordDetailResponse> result = service.getAttendanceRecords(
@@ -177,7 +178,7 @@ class AdminAttendanceServiceTest {
 
     @Test
     void testExportAttendanceReportExcel_Success() {
-        when(attendanceRecordRepository.findAll(any(Specification.class), any(Sort.class)))
+        when(attendanceRecordRepository.findAll(ArgumentMatchers.<Specification<AttendanceRecord>>any(), any(Sort.class)))
                 .thenReturn(List.of(record));
 
         byte[] excelBytes = service.exportAttendanceReportExcel(null, null, null, null);
