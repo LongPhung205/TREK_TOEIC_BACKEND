@@ -16,9 +16,9 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class CreateLiveQuizRequest {
 
-    @NotNull(message = "TOEIC Part number is required (1-4)")
-    @Min(value = 1, message = "Part number must be between 1 and 4")
-    @Max(value = 4, message = "Part number must be between 1 and 4")
+    @NotNull(message = "{validation.not_null}")
+    @Min(value = 1, message = "{validation.min_value}")
+    @Max(value = 4, message = "{validation.max_value}")
     @Builder.Default
     private Short partNumber = 1;
 
@@ -34,7 +34,7 @@ public class CreateLiveQuizRequest {
 
     private String optionD;
 
-    @NotBlank(message = "Correct option is required")
-    @Pattern(regexp = "^[A-Da-d]$", message = "Correct option must be A, B, C, or D")
+    @NotBlank(message = "{validation.not_blank}")
+    @Pattern(regexp = "^[A-Da-d]$", message = "{validation.quiz_option_format}")
     private String correctOption;
 }

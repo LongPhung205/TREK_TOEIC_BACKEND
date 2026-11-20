@@ -11,7 +11,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class ResumeStudyRequest {
-    @NotNull(message = "ID lớp học mới tiếp nhận không được để trống")
+    @NotNull(message = "{validation.not_null}")
     private Long resumedClassId;
 
     private String note;

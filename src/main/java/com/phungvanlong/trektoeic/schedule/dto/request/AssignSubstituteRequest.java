@@ -11,7 +11,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class AssignSubstituteRequest {
-    @NotNull(message = "ID giảng viên dạy thay không được để trống")
+    @NotNull(message = "{validation.not_null}")
     private Long substituteTeacherId;
     private String reason;
 }

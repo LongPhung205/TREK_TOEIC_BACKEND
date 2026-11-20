@@ -16,9 +16,9 @@ import lombok.Setter;
 @Builder
 public class GradeSubmissionRequest {
 
-    @NotNull(message = "Điểm số không được để trống")
-    @Min(value = 0, message = "Điểm số tối thiểu là 0")
-    @Max(value = 990, message = "Điểm số không vượt quá 990")
+    @NotNull(message = "{validation.not_null}")
+    @Min(value = 0, message = "{validation.min_value}")
+    @Max(value = 990, message = "{validation.max_value}")
     private Double score;
 
     private String teacherFeedback;

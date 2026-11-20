@@ -13,10 +13,10 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class UpdateLiveAttendanceRequest {
 
-    @NotNull(message = "Participant ID is required")
+    @NotNull(message = "{validation.not_null}")
     private Long participantId;
 
-    @NotBlank(message = "Attendance status is required")
+    @NotBlank(message = "{validation.not_blank}")
     private String status;
 
     private String note;

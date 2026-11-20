@@ -14,13 +14,13 @@ import java.time.LocalTime;
 @NoArgsConstructor
 @AllArgsConstructor
 public class RescheduleSessionRequest {
-    @NotNull(message = "Ngày học mới không được để trống")
+    @NotNull(message = "{validation.not_null}")
     private LocalDate newDate;
 
-    @NotNull(message = "Giờ bắt đầu mới không được để trống")
+    @NotNull(message = "{validation.not_null}")
     private LocalTime newStartTime;
 
-    @NotNull(message = "Giờ kết thúc mới không được để trống")
+    @NotNull(message = "{validation.not_null}")
     private LocalTime newEndTime;
 
     private Long newClassroomId;

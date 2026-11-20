@@ -16,12 +16,12 @@ import java.util.List;
 @AllArgsConstructor
 public class PreviewScheduleRequest {
 
-    @NotNull(message = "Khóa học không được để trống")
+    @NotNull(message = "{validation.not_null}")
     private Long courseId;
 
-    @NotNull(message = "Ngày khai giảng không được để trống")
+    @NotNull(message = "{validation.not_null}")
     private LocalDate startDate;
 
-    @NotEmpty(message = "Lịch học tuần không được để trống")
+    @NotEmpty(message = "{validation.not_null}")
     private List<ClassScheduleItemRequest> schedules;
 }

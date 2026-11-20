@@ -12,19 +12,19 @@ import lombok.*;
 @Builder
 public class CreateCampusRequest {
 
-    @NotBlank(message = "Mã cơ sở không được để trống")
-    @Size(max = 50, message = "Mã cơ sở tối đa 50 ký tự")
-    @Pattern(regexp = "^[A-Za-z0-9_-]+$", message = "Mã cơ sở chỉ chứa chữ cái, số, dấu gạch dưới và gạch nối")
+    @NotBlank(message = "{validation.not_blank}")
+    @Size(max = 50, message = "{validation.size_max}")
+    @Pattern(regexp = "^[A-Za-z0-9_-]+$", message = "{validation.campus_code_format}")
     private String code;
 
-    @NotBlank(message = "Tên cơ sở không được để trống")
-    @Size(max = 100, message = "Tên cơ sở tối đa 100 ký tự")
+    @NotBlank(message = "{validation.not_blank}")
+    @Size(max = 100, message = "{validation.size_max}")
     private String name;
 
-    @Size(max = 255, message = "Địa chỉ tối đa 255 ký tự")
+    @Size(max = 255, message = "{validation.size_max}")
     private String address;
 
-    @Size(max = 20, message = "Số điện thoại tối đa 20 ký tự")
+    @Size(max = 20, message = "{validation.size_max}")
     private String phone;
 
     @Builder.Default

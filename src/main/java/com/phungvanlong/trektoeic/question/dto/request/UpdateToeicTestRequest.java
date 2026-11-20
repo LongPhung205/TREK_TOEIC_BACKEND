@@ -14,7 +14,7 @@ import lombok.Setter;
 @Builder
 public class UpdateToeicTestRequest {
 
-    @NotBlank(message = "Tiêu đề đề thi không được để trống")
+    @NotBlank(message = "{validation.not_blank}")
     private String title;
 
     private String titleVi;

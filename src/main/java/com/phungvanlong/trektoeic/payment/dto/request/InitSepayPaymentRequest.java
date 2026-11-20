@@ -12,7 +12,7 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class InitSepayPaymentRequest {
 
-    @NotBlank(message = "Mã đơn ghi danh không được để trống")
+    @NotBlank(message = "{validation.not_blank}")
     private String enrollmentCode;
 
     private String paymentMethod;

@@ -13,7 +13,7 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class SubmitQuizAnswerRequest {
 
-    @NotBlank(message = "Chosen option is required")
-    @Pattern(regexp = "^[A-Da-d]$", message = "Chosen option must be A, B, C, or D")
+    @NotBlank(message = "{validation.not_blank}")
+    @Pattern(regexp = "^[A-Da-d]$", message = "{validation.quiz_option_format}")
     private String chosenOption;
 }

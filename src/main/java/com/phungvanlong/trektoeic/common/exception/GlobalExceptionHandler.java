@@ -87,7 +87,17 @@ public class GlobalExceptionHandler {
                     var violation = fieldError.unwrap(ConstraintViolation.class);
                     var attributes = violation.getConstraintDescriptor().getAttributes();
                     if (attributes.containsKey("min") && attributes.containsKey("max")) {
-                        args = new Object[]{fieldLabel, attributes.get("min"), attributes.get("max")};
+                        int min = ((Number) attributes.get("min")).intValue();
+                        long max = ((Number) attributes.get("max")).longValue();
+                        if (min > 0 && max < Integer.MAX_VALUE) {
+                            args = new Object[]{fieldLabel, min, max};
+                        } else if (max < Integer.MAX_VALUE) {
+                            args = new Object[]{fieldLabel, max};
+                        } else if (min > 0) {
+                            args = new Object[]{fieldLabel, min};
+                        } else {
+                            args = new Object[]{fieldLabel, min, max};
+                        }
                     } else if (attributes.containsKey("value")) {
                         args = new Object[]{fieldLabel, attributes.get("value")};
                     }

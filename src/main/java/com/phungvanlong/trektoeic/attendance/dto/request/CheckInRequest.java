@@ -13,17 +13,17 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class CheckInRequest {
 
-    @NotNull(message = "Mã ca dạy không được để trống")
+    @NotNull(message = "{validation.not_null}")
     private Long shiftId;
 
-    @NotNull(message = "Tọa độ vĩ độ (Latitude) không được để trống")
+    @NotNull(message = "{validation.not_null}")
     private Double latitude;
 
-    @NotNull(message = "Tọa độ kinh độ (Longitude) không được để trống")
+    @NotNull(message = "{validation.not_null}")
     private Double longitude;
 
     private Double accuracy;
 
-    @NotBlank(message = "Dữ liệu xác thực Passkey không được để trống")
+    @NotBlank(message = "{validation.not_blank}")
     private String credentialJson;
 }

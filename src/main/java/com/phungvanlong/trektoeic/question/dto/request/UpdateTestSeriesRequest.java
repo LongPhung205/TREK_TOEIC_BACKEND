@@ -13,7 +13,7 @@ import lombok.Setter;
 @AllArgsConstructor
 @Builder
 public class UpdateTestSeriesRequest {
-    @NotBlank(message = "Tên bộ đề không được để trống")
+    @NotBlank(message = "{validation.not_blank}")
     private String seriesName;
     private String category;
     private String imageUrl;

@@ -20,15 +20,15 @@ import java.time.LocalTime;
 @AllArgsConstructor
 public class ClassScheduleItemRequest {
 
-    @NotNull(message = "Thứ trong tuần không được để trống")
-    @Min(value = 2, message = "Thứ trong tuần tối thiểu là 2 (Thứ Hai)")
-    @Max(value = 8, message = "Thứ trong tuần tối đa là 8 (Chủ Nhật)")
+    @NotNull(message = "{validation.not_null}")
+    @Min(value = 2, message = "{validation.day_of_week_min}")
+    @Max(value = 8, message = "{validation.day_of_week_max}")
     private Integer dayOfWeek;
 
-    @NotNull(message = "Giờ bắt đầu không được để trống")
+    @NotNull(message = "{validation.not_null}")
     private LocalTime startTime;
 
-    @NotNull(message = "Giờ kết thúc không được để trống")
+    @NotNull(message = "{validation.not_null}")
     private LocalTime endTime;
 
     private Long defaultClassroomId;

@@ -13,7 +13,7 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class StartRegistrationRequest {
 
-    @NotBlank(message = "Tên thiết bị không được để trống")
-    @Size(min = 3, max = 100, message = "Tên thiết bị phải từ 3 đến 100 ký tự")
+    @NotBlank(message = "{validation.not_blank}")
+    @Size(min = 3, max = 100, message = "{validation.size_between}")
     private String credentialNickname;
 }

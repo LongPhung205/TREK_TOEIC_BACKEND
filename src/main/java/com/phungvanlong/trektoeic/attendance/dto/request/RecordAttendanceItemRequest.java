@@ -12,10 +12,10 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class RecordAttendanceItemRequest {
 
-    @NotNull(message = "ID học viên không được để trống")
+    @NotNull(message = "{validation.not_null}")
     private Long studentId;
 
-    @NotNull(message = "Trạng thái điểm danh không được để trống")
+    @NotNull(message = "{validation.not_null}")
     private String status; // 'PRESENT', 'ABSENT', 'EXCUSED', 'LATE'
 
     private String note;

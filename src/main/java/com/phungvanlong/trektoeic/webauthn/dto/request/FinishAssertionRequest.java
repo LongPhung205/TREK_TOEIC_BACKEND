@@ -12,6 +12,6 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class FinishAssertionRequest {
 
-    @NotBlank(message = "Dữ liệu assertion credentialJson không được để trống")
+    @NotBlank(message = "{validation.not_blank}")
     private String credentialJson;
 }

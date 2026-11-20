@@ -16,19 +16,19 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class UpdateCampusGeofenceRequest {
 
-    @NotNull(message = "Tọa độ vĩ độ (Latitude) không được để trống")
-    @DecimalMin(value = "-90.0", message = "Tọa độ vĩ độ (Latitude) phải từ -90 đến 90")
-    @DecimalMax(value = "90.0", message = "Tọa độ vĩ độ (Latitude) phải từ -90 đến 90")
+    @NotNull(message = "{validation.not_null}")
+    @DecimalMin(value = "-90.0", message = "{validation.decimal_min}")
+    @DecimalMax(value = "90.0", message = "{validation.decimal_max}")
     private Double latitude;
 
-    @NotNull(message = "Tọa độ kinh độ (Longitude) không được để trống")
-    @DecimalMin(value = "-180.0", message = "Tọa độ kinh độ (Longitude) phải từ -180 đến 180")
-    @DecimalMax(value = "180.0", message = "Tọa độ kinh độ (Longitude) phải từ -180 đến 180")
+    @NotNull(message = "{validation.not_null}")
+    @DecimalMin(value = "-180.0", message = "{validation.decimal_min}")
+    @DecimalMax(value = "180.0", message = "{validation.decimal_max}")
     private Double longitude;
 
-    @NotNull(message = "Bán kính Geofence không được để trống")
-    @Min(value = 30, message = "Bán kính Geofence tối thiểu là 30 mét")
-    @Max(value = 500, message = "Bán kính Geofence tối đa là 500 mét")
+    @NotNull(message = "{validation.not_null}")
+    @Min(value = 30, message = "{validation.min_value}")
+    @Max(value = 500, message = "{validation.max_value}")
     private Integer geofenceRadiusMeters;
 
     private String allowedIpRanges;

@@ -12,9 +12,9 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class FinishRegistrationRequest {
 
-    @NotBlank(message = "Tên thiết bị không được để trống")
+    @NotBlank(message = "{validation.not_blank}")
     private String credentialNickname;
 
-    @NotBlank(message = "Dữ liệu xác thực credentialJson không được để trống")
+    @NotBlank(message = "{validation.not_blank}")
     private String credentialJson;
 }

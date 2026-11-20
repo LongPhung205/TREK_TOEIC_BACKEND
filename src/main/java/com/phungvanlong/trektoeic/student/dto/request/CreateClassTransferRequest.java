@@ -11,15 +11,15 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class CreateClassTransferRequest {
-    @NotNull(message = "ID học viên không được để trống")
+    @NotNull(message = "{validation.not_null}")
     private Long studentAccountId;
 
-    @NotNull(message = "ID lớp học hiện tại không được để trống")
+    @NotNull(message = "{validation.not_null}")
     private Long fromClassId;
 
-    @NotNull(message = "ID lớp muốn chuyển đến không được để trống")
+    @NotNull(message = "{validation.not_null}")
     private Long toClassId;
 
-    @NotNull(message = "Lý do chuyển lớp không được để trống")
+    @NotNull(message = "{validation.not_null}")
     private String requestReason;
 }

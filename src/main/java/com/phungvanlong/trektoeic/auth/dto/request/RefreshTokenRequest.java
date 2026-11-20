@@ -12,7 +12,7 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class RefreshTokenRequest {
 
-    @NotBlank(message = "Refresh token không được để trống")
+    @NotBlank(message = "{validation.not_blank}")
     private String refreshToken;
 }
 

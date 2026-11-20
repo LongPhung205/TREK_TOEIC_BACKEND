@@ -21,13 +21,13 @@ public class RecordAttendanceRequest {
 
     private Long sessionId;
 
-    @NotNull(message = "Số thứ tự buổi học không được để trống")
+    @NotNull(message = "{validation.not_null}")
     private Integer sessionOrder;
 
-    @NotNull(message = "Ngày điểm danh không được để trống")
+    @NotNull(message = "{validation.not_null}")
     private LocalDate attendanceDate;
 
-    @NotEmpty(message = "Danh sách học viên điểm danh không được để trống")
+    @NotEmpty(message = "{validation.not_null}")
     @Valid
     private List<StudentAttendanceItemRequest> records;
 }

@@ -11,6 +11,6 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class RejectTransferRequest {
-    @NotBlank(message = "Rejection note is required")
+    @NotBlank(message = "{validation.not_blank}")
     private String rejectionNote;
 }
