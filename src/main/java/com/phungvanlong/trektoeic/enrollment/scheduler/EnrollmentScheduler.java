@@ -46,22 +46,34 @@ public class EnrollmentScheduler {
 
         log.info("Found {} expired enrollments to revoke.", expiredList.size());
 
-        for (CourseEnrollment enrollment : expiredList) {
+        for (CourseEnrollment candidate : expiredList) {
+            // Acquire pessimistic write lock before evaluating expiration
+            CourseEnrollment enrollment = enrollmentRepository.findByIdWithLock(candidate.getId())
+                    .orElse(candidate);
+
+            // If already marked PAID concurrently by a webhook, do not revoke!
+            if (enrollment.getStatus() == EnrollmentStatus.PAID) {
+                log.info("Enrollment {} was already paid concurrently. Skipping expiration sweep.", enrollment.getEnrollmentCode());
+                continue;
+            }
+
             enrollment.setStatus(EnrollmentStatus.EXPIRED);
 
-            // Reclaim seat in CourseClass
+            // Reclaim seat in CourseClass with lock
             CourseClass courseClass = enrollment.getCourseClass();
             if (courseClass != null) {
-                int currentStudents = courseClass.getCurrentStudents();
+                CourseClass lockedClass = courseClassRepository.findByIdWithLock(courseClass.getId())
+                        .orElse(courseClass);
+                int currentStudents = lockedClass.getCurrentStudents();
                 if (currentStudents > 0) {
-                    courseClass.setCurrentStudents(currentStudents - 1);
+                    lockedClass.setCurrentStudents(currentStudents - 1);
                 }
-                if (courseClass.getStatus() == ClassStatus.FULL) {
-                    courseClass.setStatus(ClassStatus.OPEN);
+                if (lockedClass.getStatus() == ClassStatus.FULL) {
+                    lockedClass.setStatus(ClassStatus.OPEN);
                 }
-                courseClassRepository.save(courseClass);
+                courseClassRepository.save(lockedClass);
                 log.info("Revoked seat in class {} (new current: {}/{}) for expired enrollment {}",
-                        courseClass.getClassCode(), courseClass.getCurrentStudents(), courseClass.getMaxStudents(),
+                        lockedClass.getClassCode(), lockedClass.getCurrentStudents(), lockedClass.getMaxStudents(),
                         enrollment.getEnrollmentCode());
             }
 
