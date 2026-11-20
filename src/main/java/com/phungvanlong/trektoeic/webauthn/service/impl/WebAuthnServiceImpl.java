@@ -11,6 +11,7 @@ import com.phungvanlong.trektoeic.webauthn.dto.response.WebAuthnCredentialRespon
 import com.phungvanlong.trektoeic.webauthn.entity.WebAuthnChallenge;
 import com.phungvanlong.trektoeic.webauthn.entity.WebAuthnCredential;
 import com.phungvanlong.trektoeic.webauthn.enums.ChallengeOperationType;
+import com.phungvanlong.trektoeic.webauthn.mapper.WebAuthnMapper;
 import com.phungvanlong.trektoeic.webauthn.repository.WebAuthnChallengeRepository;
 import com.phungvanlong.trektoeic.webauthn.repository.WebAuthnCredentialRepository;
 import com.phungvanlong.trektoeic.webauthn.service.WebAuthnService;
@@ -46,6 +47,7 @@ public class WebAuthnServiceImpl implements WebAuthnService {
     private final AccountRepository accountRepository;
     private final WebAuthnCredentialRepository credentialRepository;
     private final WebAuthnChallengeRepository challengeRepository;
+    private final WebAuthnMapper webAuthnMapper;
     private final RedisTemplate<String, Object> redisTemplate;
 
     @Override
@@ -340,22 +342,6 @@ public class WebAuthnServiceImpl implements WebAuthnService {
     }
 
     private WebAuthnCredentialResponse mapToResponse(WebAuthnCredential c) {
-        String base64Id = Base64.getUrlEncoder().withoutPadding().encodeToString(c.getCredentialId());
-        String teacherName = (c.getUser().getUserProfile() != null && c.getUser().getUserProfile().getFullName() != null)
-                ? c.getUser().getUserProfile().getFullName()
-                : c.getUser().getEmail();
-        return WebAuthnCredentialResponse.builder()
-                .id(c.getId())
-                .credentialNickname(c.getCredentialNickname())
-                .credentialId(base64Id)
-                .transports(c.getTransports())
-                .isActive(c.isActive())
-                .createdAt(c.getCreatedAt())
-                .lastUsedAt(c.getLastUsedAt())
-                .signatureCount(c.getSignatureCount())
-                .teacherId(c.getUser().getId())
-                .teacherName(teacherName)
-                .teacherEmail(c.getUser().getEmail())
-                .build();
+        return webAuthnMapper.toCredentialResponse(c);
     }
 }

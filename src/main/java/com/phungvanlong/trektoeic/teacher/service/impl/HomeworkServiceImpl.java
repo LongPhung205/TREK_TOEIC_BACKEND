@@ -22,6 +22,7 @@ import com.phungvanlong.trektoeic.teacher.entity.HomeworkAssignment;
 import com.phungvanlong.trektoeic.teacher.entity.StudentHomeworkSubmission;
 import com.phungvanlong.trektoeic.teacher.enums.AssignmentStatus;
 import com.phungvanlong.trektoeic.teacher.enums.SubmissionStatus;
+import com.phungvanlong.trektoeic.teacher.mapper.TeacherMapper;
 import com.phungvanlong.trektoeic.teacher.repository.HomeworkAssignmentRepository;
 import com.phungvanlong.trektoeic.teacher.repository.StudentHomeworkSubmissionRepository;
 import com.phungvanlong.trektoeic.teacher.service.HomeworkService;
@@ -47,6 +48,7 @@ public class HomeworkServiceImpl implements HomeworkService {
     private final CourseEnrollmentRepository courseEnrollmentRepository;
     private final AccountRepository accountRepository;
     private final CurriculumLessonRepository curriculumLessonRepository;
+    private final TeacherMapper teacherMapper;
 
     @Override
     @Transactional(readOnly = true)
@@ -288,57 +290,12 @@ public class HomeworkServiceImpl implements HomeworkService {
     }
 
     private HomeworkAssignmentResponse mapToAssignmentResponse(HomeworkAssignment entity) {
-        String teacherName = entity.getTeacher() != null ? entity.getTeacher().getEmail() : "Giáo viên";
-        String classCode = entity.getCourseClass() != null ? entity.getCourseClass().getClassCode() : "";
-
         long totalSubmissions = studentHomeworkSubmissionRepository.countByAssignmentIdAndIsDeletedFalse(entity.getId());
-
-        return HomeworkAssignmentResponse.builder()
-                .id(entity.getId())
-                .classId(entity.getCourseClass().getId())
-                .classCode(classCode)
-                .teacherId(entity.getTeacher().getId())
-                .teacherName(teacherName)
-                .curriculumId(entity.getCurriculumLesson() != null ? entity.getCurriculumLesson().getId() : null)
-                .sessionOrder(entity.getSessionOrder())
-                .title(entity.getTitle())
-                .assignmentType(entity.getAssignmentType())
-                .assignmentTypeDescription(entity.getAssignmentType().getDescription())
-                .testId(entity.getTestId())
-                .dueDate(entity.getDueDate())
-                .allowLateSubmission(entity.getAllowLateSubmission())
-                .maxScore(entity.getMaxScore())
-                .instructions(entity.getInstructions())
-                .status(entity.getStatus())
-                .statusDescription(entity.getStatus().getDescription())
-                .totalSubmissions(totalSubmissions)
-                .createdAt(entity.getCreatedAt())
-                .build();
+        return teacherMapper.toAssignmentResponse(entity, totalSubmissions);
     }
 
     private HomeworkSubmissionResponse mapToSubmissionResponse(StudentHomeworkSubmission entity) {
-        String studentName = entity.getStudent() != null ? entity.getStudent().getEmail() : "";
-        String studentEmail = entity.getStudent() != null ? entity.getStudent().getEmail() : "";
-        String gradedByName = entity.getGradedBy() != null ? entity.getGradedBy().getEmail() : null;
-
-        return HomeworkSubmissionResponse.builder()
-                .id(entity.getId())
-                .assignmentId(entity.getAssignment().getId())
-                .assignmentTitle(entity.getAssignment().getTitle())
-                .studentId(entity.getStudent().getId())
-                .studentName(studentName)
-                .studentEmail(studentEmail)
-                .submissionTime(entity.getSubmissionTime())
-                .score(entity.getScore())
-                .isLate(entity.getIsLate())
-                .submissionData(entity.getSubmissionData())
-                .teacherFeedback(entity.getTeacherFeedback())
-                .gradedById(entity.getGradedBy() != null ? entity.getGradedBy().getId() : null)
-                .gradedByName(gradedByName)
-                .gradedAt(entity.getGradedAt())
-                .status(entity.getStatus())
-                .statusDescription(entity.getStatus().getDescription())
-                .build();
+        return teacherMapper.toSubmissionResponse(entity);
     }
 }
 

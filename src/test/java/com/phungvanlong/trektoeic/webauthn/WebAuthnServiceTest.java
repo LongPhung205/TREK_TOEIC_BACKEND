@@ -17,12 +17,14 @@ import com.yubico.webauthn.RelyingParty;
 import com.yubico.webauthn.data.ByteArray;
 import com.yubico.webauthn.data.PublicKeyCredentialCreationOptions;
 import com.yubico.webauthn.data.PublicKeyCredentialRequestOptions;
+import com.phungvanlong.trektoeic.webauthn.mapper.WebAuthnMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
@@ -58,6 +60,9 @@ class WebAuthnServiceTest {
 
     @Mock
     private ValueOperations<String, Object> valueOperations;
+
+    @Spy
+    private WebAuthnMapper webAuthnMapper = new WebAuthnMapper();
 
     @InjectMocks
     private WebAuthnServiceImpl webAuthnService;

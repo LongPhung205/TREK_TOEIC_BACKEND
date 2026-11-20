@@ -16,6 +16,7 @@ import com.phungvanlong.trektoeic.teacher.dto.response.StudentAnalyticsResponse;
 import com.phungvanlong.trektoeic.teacher.dto.response.StudentEvaluationResponse;
 import com.phungvanlong.trektoeic.teacher.entity.StudentEvaluation;
 import com.phungvanlong.trektoeic.teacher.entity.StudentHomeworkSubmission;
+import com.phungvanlong.trektoeic.teacher.mapper.TeacherMapper;
 import com.phungvanlong.trektoeic.teacher.repository.StudentEvaluationRepository;
 import com.phungvanlong.trektoeic.teacher.repository.StudentHomeworkSubmissionRepository;
 import com.phungvanlong.trektoeic.teacher.service.StudentAnalyticsService;
@@ -40,6 +41,7 @@ public class StudentAnalyticsServiceImpl implements StudentAnalyticsService {
     private final AccountRepository accountRepository;
     private final StudentEvaluationRepository studentEvaluationRepository;
     private final StudentHomeworkSubmissionRepository studentHomeworkSubmissionRepository;
+    private final TeacherMapper teacherMapper;
 
     @Override
     @Transactional(readOnly = true)
@@ -156,41 +158,11 @@ public class StudentAnalyticsServiceImpl implements StudentAnalyticsService {
     }
 
     private StudentEvaluationResponse mapToEvaluationResponse(StudentEvaluation entity) {
-        String studentName = entity.getStudent() != null ? entity.getStudent().getEmail() : "";
-        String teacherName = entity.getTeacher() != null ? entity.getTeacher().getEmail() : "";
-
-        return StudentEvaluationResponse.builder()
-                .id(entity.getId())
-                .classId(entity.getCourseClass().getId())
-                .studentId(entity.getStudent().getId())
-                .studentName(studentName)
-                .teacherId(entity.getTeacher().getId())
-                .teacherName(teacherName)
-                .evaluationPeriod(entity.getEvaluationPeriod())
-                .evaluationPeriodDescription(entity.getEvaluationPeriod().getDescription())
-                .listeningAssessment(entity.getListeningAssessment())
-                .readingAssessment(entity.getReadingAssessment())
-                .attitudeAssessment(entity.getAttitudeAssessment())
-                .recommendedAction(entity.getRecommendedAction())
-                .evaluatedAt(entity.getEvaluatedAt())
-                .build();
+        return teacherMapper.toEvaluationResponse(entity);
     }
 
     private HomeworkSubmissionResponse mapToSubmissionResponse(StudentHomeworkSubmission entity) {
-        return HomeworkSubmissionResponse.builder()
-                .id(entity.getId())
-                .assignmentId(entity.getAssignment().getId())
-                .assignmentTitle(entity.getAssignment().getTitle())
-                .studentId(entity.getStudent().getId())
-                .studentName(entity.getStudent().getEmail())
-                .studentEmail(entity.getStudent().getEmail())
-                .submissionTime(entity.getSubmissionTime())
-                .score(entity.getScore())
-                .isLate(entity.getIsLate())
-                .teacherFeedback(entity.getTeacherFeedback())
-                .status(entity.getStatus())
-                .statusDescription(entity.getStatus().getDescription())
-                .build();
+        return teacherMapper.toSubmissionResponse(entity);
     }
 }
 

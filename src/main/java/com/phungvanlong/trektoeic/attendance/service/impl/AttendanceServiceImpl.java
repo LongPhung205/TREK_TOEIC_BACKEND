@@ -15,6 +15,7 @@ import com.phungvanlong.trektoeic.attendance.dto.response.ClassRosterResponse;
 import com.phungvanlong.trektoeic.attendance.dto.response.StudentRosterItemResponse;
 import com.phungvanlong.trektoeic.attendance.entity.ClassAttendance;
 import com.phungvanlong.trektoeic.attendance.enums.AttendanceStatus;
+import com.phungvanlong.trektoeic.attendance.mapper.AttendanceMapper;
 import com.phungvanlong.trektoeic.attendance.repository.ClassAttendanceRepository;
 import com.phungvanlong.trektoeic.attendance.service.AttendanceService;
 import com.phungvanlong.trektoeic.common.exception.AppException;
@@ -54,6 +55,7 @@ public class AttendanceServiceImpl implements AttendanceService {
     private final CourseEnrollmentRepository courseEnrollmentRepository;
     private final AccountRepository accountRepository;
     private final ScheduledSessionRepository scheduledSessionRepository;
+    private final AttendanceMapper attendanceMapper;
 
     @Override
     @Transactional(readOnly = true)
@@ -278,33 +280,7 @@ public class AttendanceServiceImpl implements AttendanceService {
     }
 
     private AttendanceRecordResponse mapToAttendanceResponse(ClassAttendance entity) {
-        String studentName = "";
-        String studentEmail = "";
-        Long studentId = null;
-        if (entity.getStudent() != null) {
-            studentId = entity.getStudent().getId();
-            studentEmail = entity.getStudent().getEmail();
-            studentName = entity.getStudent().getEmail(); // fallback
-        }
-
-        Long classId = entity.getCourseClass() != null ? entity.getCourseClass().getId() : null;
-        String recordedByName = entity.getRecordedBy() != null ? entity.getRecordedBy().getEmail() : "Hệ thống";
-
-        return AttendanceRecordResponse.builder()
-                .id(entity.getId())
-                .classId(classId)
-                .studentId(studentId)
-                .studentName(studentName)
-                .studentEmail(studentEmail)
-                .sessionOrder(entity.getSessionOrder())
-                .attendanceDate(entity.getAttendanceDate())
-                .status(entity.getStatus())
-                .statusDescription(entity.getStatus() != null ? entity.getStatus().getDescription() : "")
-                .notes(entity.getNotes())
-                .recordedById(entity.getRecordedBy() != null ? entity.getRecordedBy().getId() : null)
-                .recordedByName(recordedByName)
-                .createdAt(entity.getCreatedAt())
-                .build();
+        return attendanceMapper.toAttendanceResponse(entity);
     }
 
     @Override

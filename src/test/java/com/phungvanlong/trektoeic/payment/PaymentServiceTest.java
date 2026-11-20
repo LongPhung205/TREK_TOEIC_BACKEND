@@ -21,6 +21,7 @@ import com.phungvanlong.trektoeic.payment.entity.PaymentReceipt;
 import com.phungvanlong.trektoeic.payment.entity.PaymentTransaction;
 import com.phungvanlong.trektoeic.payment.entity.PaymentWebhookLog;
 import com.phungvanlong.trektoeic.payment.enums.PaymentStatus;
+import com.phungvanlong.trektoeic.payment.mapper.PaymentMapper;
 import com.phungvanlong.trektoeic.payment.repository.PaymentMethodRepository;
 import com.phungvanlong.trektoeic.payment.repository.PaymentReceiptRepository;
 import com.phungvanlong.trektoeic.payment.repository.PaymentTransactionRepository;
@@ -73,6 +74,9 @@ class PaymentServiceTest {
 
     @Spy
     private ObjectMapper objectMapper = new ObjectMapper();
+
+    @Spy
+    private PaymentMapper paymentMapper = new PaymentMapper();
 
     @InjectMocks
     private PaymentServiceImpl paymentService;

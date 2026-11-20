@@ -24,6 +24,7 @@ import com.phungvanlong.trektoeic.student.entity.StudentClassTransfer;
 import com.phungvanlong.trektoeic.student.entity.StudentSuspension;
 import com.phungvanlong.trektoeic.student.enums.SuspensionStatus;
 import com.phungvanlong.trektoeic.student.enums.TransferStatus;
+import com.phungvanlong.trektoeic.student.mapper.StudentMapper;
 import com.phungvanlong.trektoeic.student.repository.StudentClassTransferRepository;
 import com.phungvanlong.trektoeic.student.repository.StudentSuspensionRepository;
 import com.phungvanlong.trektoeic.student.service.AcademicRequestService;
@@ -47,6 +48,7 @@ public class AcademicRequestServiceImpl implements AcademicRequestService {
     private final AccountRepository accountRepository;
     private final CourseEnrollmentRepository enrollmentRepository;
     private final ScheduledSessionRepository scheduledSessionRepository;
+    private final StudentMapper studentMapper;
 
     @Override
     @Transactional(readOnly = true)
@@ -309,59 +311,10 @@ public class AcademicRequestServiceImpl implements AcademicRequestService {
     }
 
     private ClassTransferResponse mapTransferToResponse(StudentClassTransfer transfer) {
-        String studentName = transfer.getStudent().getUserProfile() != null
-                ? transfer.getStudent().getUserProfile().getFullName()
-                : transfer.getStudent().getEmail();
-
-        String approvedByName = transfer.getApprovedBy() != null && transfer.getApprovedBy().getUserProfile() != null
-                ? transfer.getApprovedBy().getUserProfile().getFullName()
-                : (transfer.getApprovedBy() != null ? transfer.getApprovedBy().getEmail() : null);
-
-        return ClassTransferResponse.builder()
-                .id(transfer.getId())
-                .studentAccountId(transfer.getStudent().getId())
-                .studentName(studentName)
-                .studentEmail(transfer.getStudent().getEmail())
-                .fromClassId(transfer.getFromClass().getId())
-                .fromClassCode(transfer.getFromClass().getClassCode())
-                .fromClassName(transfer.getFromClass().getClassName())
-                .toClassId(transfer.getToClass().getId())
-                .toClassCode(transfer.getToClass().getClassCode())
-                .toClassName(transfer.getToClass().getClassName())
-                .requestReason(transfer.getRequestReason())
-                .status(transfer.getStatus())
-                .approvedById(transfer.getApprovedBy() != null ? transfer.getApprovedBy().getId() : null)
-                .approvedByName(approvedByName)
-                .approvalNote(transfer.getApprovalNote())
-                .createdAt(transfer.getCreatedAt())
-                .build();
+        return studentMapper.toTransferResponse(transfer);
     }
 
     private StudentSuspensionResponse mapSuspensionToResponse(StudentSuspension suspension) {
-        String studentName = suspension.getStudent().getUserProfile() != null
-                ? suspension.getStudent().getUserProfile().getFullName()
-                : suspension.getStudent().getEmail();
-
-        return StudentSuspensionResponse.builder()
-                .id(suspension.getId())
-                .studentAccountId(suspension.getStudent().getId())
-                .studentName(studentName)
-                .studentEmail(suspension.getStudent().getEmail())
-                .classId(suspension.getCourseClass().getId())
-                .classCode(suspension.getCourseClass().getClassCode())
-                .className(suspension.getCourseClass().getClassName())
-                .courseName(suspension.getCourseClass().getCourse().getCourseName())
-                .completedSessionsCount(suspension.getCompletedSessionsCount())
-                .totalSessions(suspension.getCourseClass().getCourse() != null && suspension.getCourseClass().getCourse().getTotalSessions() != null
-                        ? suspension.getCourseClass().getCourse().getTotalSessions()
-                        : 24)
-                .suspendedAt(suspension.getSuspendedAt())
-                .expiredDate(suspension.getExpiredDate())
-                .status(suspension.getStatus())
-                .reason(suspension.getReason())
-                .resumedClassId(suspension.getResumedClass() != null ? suspension.getResumedClass().getId() : null)
-                .resumedClassCode(suspension.getResumedClass() != null ? suspension.getResumedClass().getClassCode() : null)
-                .resumedClassName(suspension.getResumedClass() != null ? suspension.getResumedClass().getClassName() : null)
-                .build();
+        return studentMapper.toSuspensionResponse(suspension);
     }
 }

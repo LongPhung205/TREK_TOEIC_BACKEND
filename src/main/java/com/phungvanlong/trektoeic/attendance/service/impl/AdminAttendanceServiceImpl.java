@@ -8,6 +8,7 @@ import com.phungvanlong.trektoeic.attendance.entity.AttendanceAdjustment;
 import com.phungvanlong.trektoeic.attendance.entity.AttendanceRecord;
 import com.phungvanlong.trektoeic.attendance.enums.ApprovalStatus;
 import com.phungvanlong.trektoeic.attendance.enums.AttendanceRecordStatus;
+import com.phungvanlong.trektoeic.attendance.mapper.AttendanceMapper;
 import com.phungvanlong.trektoeic.attendance.repository.AttendanceAdjustmentRepository;
 import com.phungvanlong.trektoeic.attendance.repository.AttendanceRecordRepository;
 import com.phungvanlong.trektoeic.attendance.service.AdminAttendanceService;
@@ -46,6 +47,7 @@ public class AdminAttendanceServiceImpl implements AdminAttendanceService {
     private final AttendanceRecordRepository attendanceRecordRepository;
     private final AttendanceAdjustmentRepository adjustmentRepository;
     private final AccountRepository accountRepository;
+    private final AttendanceMapper attendanceMapper;
 
     private static final DateTimeFormatter DATE_TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
@@ -235,66 +237,11 @@ public class AdminAttendanceServiceImpl implements AdminAttendanceService {
     }
 
     private AttendanceRecordDetailResponse mapToRecordDetailResponse(AttendanceRecord r) {
-        String teacherName = (r.getTeacher().getUserProfile() != null && r.getTeacher().getUserProfile().getFullName() != null)
-                ? r.getTeacher().getUserProfile().getFullName()
-                : r.getTeacher().getEmail();
-
-        return AttendanceRecordDetailResponse.builder()
-                .id(r.getId())
-                .shiftId(r.getShift().getId())
-                .shiftCode(r.getShift().getShiftCode())
-                .teacherId(r.getTeacher().getId())
-                .teacherName(teacherName)
-                .campusId(r.getCampus().getId())
-                .campusName(r.getCampus().getName())
-                .checkInTime(r.getCheckInTime())
-                .checkInLat(r.getCheckInLat())
-                .checkInLng(r.getCheckInLng())
-                .checkInDistanceMeters(r.getCheckInDistanceMeters())
-                .checkInIp(r.getCheckInIp())
-                .checkInPasskeyNickname(r.getCheckInCredential() != null ? r.getCheckInCredential().getCredentialNickname() : null)
-                .checkInUserVerified(r.isCheckInUserVerified())
-                .checkOutTime(r.getCheckOutTime())
-                .checkOutLat(r.getCheckOutLat())
-                .checkOutLng(r.getCheckOutLng())
-                .checkOutDistanceMeters(r.getCheckOutDistanceMeters())
-                .checkOutIp(r.getCheckOutIp())
-                .checkOutPasskeyNickname(r.getCheckOutCredential() != null ? r.getCheckOutCredential().getCredentialNickname() : null)
-                .gpsStatus(r.getGpsStatus())
-                .networkStatus(r.getNetworkStatus())
-                .attendanceStatus(r.getAttendanceStatus())
-                .actualTeachingHours(r.getActualTeachingHours())
-                .note(r.getNote())
-                .build();
+        return attendanceMapper.toRecordDetailResponse(r);
     }
 
     private AttendanceAdjustmentResponse mapToAdjustmentResponse(AttendanceAdjustment a) {
-        String teacherName = (a.getTeacher().getUserProfile() != null && a.getTeacher().getUserProfile().getFullName() != null)
-                ? a.getTeacher().getUserProfile().getFullName()
-                : a.getTeacher().getEmail();
-
-        String reviewerName = (a.getReviewedBy() != null && a.getReviewedBy().getUserProfile() != null)
-                ? a.getReviewedBy().getUserProfile().getFullName()
-                : (a.getReviewedBy() != null ? a.getReviewedBy().getEmail() : null);
-
-        return AttendanceAdjustmentResponse.builder()
-                .id(a.getId())
-                .attendanceId(a.getAttendance().getId())
-                .shiftId(a.getShift().getId())
-                .shiftCode(a.getShift().getShiftCode())
-                .teacherId(a.getTeacher().getId())
-                .teacherName(teacherName)
-                .adjustmentType(a.getAdjustmentType())
-                .requestedCheckIn(a.getRequestedCheckIn())
-                .requestedCheckOut(a.getRequestedCheckOut())
-                .reason(a.getReason())
-                .proofImageUrl(a.getProofImageUrl())
-                .approvalStatus(a.getApprovalStatus())
-                .adminResponseNote(a.getAdminResponseNote())
-                .reviewedByName(reviewerName)
-                .reviewedAt(a.getReviewedAt())
-                .createdAt(a.getCreatedAt())
-                .build();
+        return attendanceMapper.toAdjustmentResponse(a);
     }
 
     private Specification<AttendanceRecord> buildFilterSpecification(

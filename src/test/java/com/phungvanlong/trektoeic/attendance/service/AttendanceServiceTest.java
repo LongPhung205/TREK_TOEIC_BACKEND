@@ -13,6 +13,7 @@ import com.phungvanlong.trektoeic.attendance.dto.response.AttendanceSessionDataR
 import com.phungvanlong.trektoeic.attendance.dto.response.ClassRosterResponse;
 import com.phungvanlong.trektoeic.attendance.entity.ClassAttendance;
 import com.phungvanlong.trektoeic.attendance.enums.AttendanceStatus;
+import com.phungvanlong.trektoeic.attendance.mapper.AttendanceMapper;
 import com.phungvanlong.trektoeic.attendance.repository.ClassAttendanceRepository;
 import com.phungvanlong.trektoeic.attendance.service.impl.AttendanceServiceImpl;
 import com.phungvanlong.trektoeic.course.entity.Course;
@@ -29,6 +30,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDate;
@@ -59,6 +61,9 @@ class AttendanceServiceTest {
 
     @Mock
     private ScheduledSessionRepository scheduledSessionRepository;
+
+    @Spy
+    private AttendanceMapper attendanceMapper = new AttendanceMapper();
 
     @InjectMocks
     private AttendanceServiceImpl attendanceService;

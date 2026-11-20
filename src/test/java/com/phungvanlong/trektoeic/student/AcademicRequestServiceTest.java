@@ -24,6 +24,7 @@ import com.phungvanlong.trektoeic.student.entity.StudentClassTransfer;
 import com.phungvanlong.trektoeic.student.entity.StudentSuspension;
 import com.phungvanlong.trektoeic.student.enums.SuspensionStatus;
 import com.phungvanlong.trektoeic.student.enums.TransferStatus;
+import com.phungvanlong.trektoeic.student.mapper.StudentMapper;
 import com.phungvanlong.trektoeic.student.repository.StudentClassTransferRepository;
 import com.phungvanlong.trektoeic.student.repository.StudentSuspensionRepository;
 import com.phungvanlong.trektoeic.student.service.impl.AcademicRequestServiceImpl;
@@ -33,6 +34,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDate;
@@ -65,6 +67,9 @@ class AcademicRequestServiceTest {
 
     @Mock
     private ScheduledSessionRepository scheduledSessionRepository;
+
+    @Spy
+    private StudentMapper studentMapper = new StudentMapper();
 
     @InjectMocks
     private AcademicRequestServiceImpl service;

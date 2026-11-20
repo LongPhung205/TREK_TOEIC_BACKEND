@@ -20,6 +20,7 @@ import com.phungvanlong.trektoeic.schedule.dto.response.ClassKpiStatsResponse;
 import com.phungvanlong.trektoeic.schedule.dto.response.PreviewScheduleResponse;
 import com.phungvanlong.trektoeic.schedule.entity.ClassSchedule;
 import com.phungvanlong.trektoeic.schedule.entity.ScheduledSession;
+import com.phungvanlong.trektoeic.schedule.mapper.ScheduleMapper;
 import com.phungvanlong.trektoeic.schedule.repository.ClassScheduleRepository;
 import com.phungvanlong.trektoeic.schedule.repository.ScheduledSessionRepository;
 import com.phungvanlong.trektoeic.schedule.service.ScheduleConflictValidator;
@@ -69,6 +70,9 @@ class ClassSessionSchedulerServiceTest {
 
     @Mock
     private ScheduleConflictValidator conflictValidator;
+
+    @Spy
+    private ScheduleMapper scheduleMapper = new ScheduleMapper();
 
     @InjectMocks
     private ClassSessionSchedulerServiceImpl schedulerService;

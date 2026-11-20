@@ -25,6 +25,7 @@ import com.phungvanlong.trektoeic.payment.entity.PaymentTransaction;
 import com.phungvanlong.trektoeic.payment.entity.PaymentWebhookLog;
 import com.phungvanlong.trektoeic.payment.enums.PaymentStatus;
 import com.phungvanlong.trektoeic.payment.enums.WebhookProcessStatus;
+import com.phungvanlong.trektoeic.payment.mapper.PaymentMapper;
 import com.phungvanlong.trektoeic.payment.repository.PaymentMethodRepository;
 import com.phungvanlong.trektoeic.payment.repository.PaymentReceiptRepository;
 import com.phungvanlong.trektoeic.payment.repository.PaymentTransactionRepository;
@@ -69,6 +70,7 @@ public class PaymentServiceImpl implements PaymentService {
     private final CourseEnrollmentRepository enrollmentRepository;
     private final CourseClassRepository courseClassRepository;
     private final AccountRepository accountRepository;
+    private final PaymentMapper paymentMapper;
     private final ObjectMapper objectMapper;
 
     @Override
@@ -528,49 +530,12 @@ public class PaymentServiceImpl implements PaymentService {
     }
 
     private PaymentTransactionResponse mapToTransactionResponse(PaymentTransaction t) {
-        CourseEnrollment enr = t.getEnrollment();
-        CourseClass cc = enr != null ? enr.getCourseClass() : null;
-        Course course = cc != null ? cc.getCourse() : null;
-
         Optional<PaymentReceipt> receiptOpt = receiptRepository.findByTransactionId(t.getId());
-
-        return PaymentTransactionResponse.builder()
-                .id(t.getId())
-                .transactionCode(t.getTransactionCode())
-                .enrollmentCode(enr != null ? enr.getEnrollmentCode() : null)
-                .studentName(enr != null ? enr.getStudentName() : null)
-                .studentEmail(enr != null ? enr.getStudentEmail() : null)
-                .studentPhone(enr != null ? enr.getStudentPhone() : null)
-                .courseName(course != null ? course.getCourseName() : null)
-                .className(cc != null ? cc.getClassName() : null)
-                .amount(t.getAmount())
-                .referenceCode(t.getReferenceCode())
-                .gatewayTransactionId(t.getGatewayTransactionId())
-                .status(t.getStatus())
-                .checkoutUrl(t.getCheckoutUrl())
-                .receiptCode(receiptOpt.map(PaymentReceipt::getReceiptCode).orElse(null))
-                .expiresAt(t.getExpiresAt())
-                .paidAt(t.getPaidAt())
-                .createdAt(t.getCreatedAt())
-                .note(t.getNote())
-                .build();
+        return paymentMapper.toTransactionResponse(t, receiptOpt.map(PaymentReceipt::getReceiptCode).orElse(null));
     }
 
     private PaymentReceiptResponse mapToReceiptResponse(PaymentReceipt r) {
-        PaymentTransaction t = r.getTransaction();
-        CourseEnrollment enr = t != null ? t.getEnrollment() : null;
-
-        return PaymentReceiptResponse.builder()
-                .receiptCode(r.getReceiptCode())
-                .transactionCode(t != null ? t.getTransactionCode() : null)
-                .enrollmentCode(enr != null ? enr.getEnrollmentCode() : null)
-                .studentName(r.getStudentName())
-                .courseName(r.getCourseName())
-                .className(r.getClassName())
-                .amountPaid(r.getAmountPaid())
-                .pdfUrl(r.getPdfUrl())
-                .issuedAt(r.getIssuedAt())
-                .build();
+        return paymentMapper.toReceiptResponse(r);
     }
 
     private String generateSepaySignature(Map<String, String> params, String secretKey) {

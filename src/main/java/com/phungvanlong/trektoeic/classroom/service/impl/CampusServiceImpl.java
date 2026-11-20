@@ -5,6 +5,7 @@ import com.phungvanlong.trektoeic.classroom.dto.request.UpdateCampusGeofenceRequ
 import com.phungvanlong.trektoeic.classroom.dto.request.UpdateCampusRequest;
 import com.phungvanlong.trektoeic.classroom.dto.response.CampusResponse;
 import com.phungvanlong.trektoeic.classroom.entity.CampusEntity;
+import com.phungvanlong.trektoeic.classroom.mapper.CampusMapper;
 import com.phungvanlong.trektoeic.classroom.repository.CampusRepository;
 import com.phungvanlong.trektoeic.classroom.repository.ClassroomRepository;
 import com.phungvanlong.trektoeic.classroom.service.CampusService;
@@ -25,6 +26,7 @@ public class CampusServiceImpl implements CampusService {
 
     private final CampusRepository campusRepository;
     private final ClassroomRepository classroomRepository;
+    private final CampusMapper campusMapper;
 
     @Override
     @Transactional(readOnly = true)
@@ -152,23 +154,7 @@ public class CampusServiceImpl implements CampusService {
 
     private CampusResponse mapToResponse(CampusEntity campus) {
         long roomCount = classroomRepository.countByCampusAndIsDeletedFalse(campus.getCode());
-        return CampusResponse.builder()
-                .id(campus.getId())
-                .code(campus.getCode())
-                .name(campus.getName())
-                .address(campus.getAddress())
-                .phone(campus.getPhone())
-                .status(campus.getStatus())
-                .classroomCount(roomCount)
-                .latitude(campus.getLatitude())
-                .longitude(campus.getLongitude())
-                .geofenceRadiusMeters(campus.getGeofenceRadiusMeters())
-                .allowedIpRanges(campus.getAllowedIpRanges())
-                .allowedWifiSsid(campus.getAllowedWifiSsid())
-                .isNetworkEnforced(campus.getIsNetworkEnforced())
-                .createdAt(campus.getCreatedAt())
-                .updatedAt(campus.getUpdatedAt())
-                .build();
+        return campusMapper.toCampusResponse(campus, roomCount);
     }
 }
 

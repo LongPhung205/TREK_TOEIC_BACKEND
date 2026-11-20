@@ -14,11 +14,13 @@ import com.phungvanlong.trektoeic.teacher.enums.EvaluationPeriod;
 import com.phungvanlong.trektoeic.teacher.repository.StudentEvaluationRepository;
 import com.phungvanlong.trektoeic.teacher.repository.StudentHomeworkSubmissionRepository;
 import com.phungvanlong.trektoeic.teacher.service.impl.StudentAnalyticsServiceImpl;
+import com.phungvanlong.trektoeic.teacher.mapper.TeacherMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDateTime;
@@ -47,6 +49,9 @@ class StudentAnalyticsServiceTest {
 
     @Mock
     private StudentHomeworkSubmissionRepository studentHomeworkSubmissionRepository;
+
+    @Spy
+    private TeacherMapper teacherMapper = new TeacherMapper();
 
     @InjectMocks
     private StudentAnalyticsServiceImpl studentAnalyticsService;
