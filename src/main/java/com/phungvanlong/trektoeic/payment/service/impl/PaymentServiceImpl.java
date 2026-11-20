@@ -8,6 +8,8 @@ import com.phungvanlong.trektoeic.common.exception.AppException;
 import com.phungvanlong.trektoeic.common.exception.ErrorCode;
 import com.phungvanlong.trektoeic.course.entity.Course;
 import com.phungvanlong.trektoeic.course.entity.CourseClass;
+import com.phungvanlong.trektoeic.course.enums.ClassStatus;
+import com.phungvanlong.trektoeic.course.repository.CourseClassRepository;
 import com.phungvanlong.trektoeic.enrollment.entity.CourseEnrollment;
 import com.phungvanlong.trektoeic.enrollment.enums.EnrollmentStatus;
 import com.phungvanlong.trektoeic.enrollment.repository.CourseEnrollmentRepository;
@@ -30,6 +32,7 @@ import com.phungvanlong.trektoeic.payment.repository.PaymentWebhookLogRepository
 import com.phungvanlong.trektoeic.payment.service.PaymentService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -64,6 +67,7 @@ public class PaymentServiceImpl implements PaymentService {
     private final PaymentWebhookLogRepository webhookLogRepository;
     private final PaymentReceiptRepository receiptRepository;
     private final CourseEnrollmentRepository enrollmentRepository;
+    private final CourseClassRepository courseClassRepository;
     private final AccountRepository accountRepository;
     private final ObjectMapper objectMapper;
 
@@ -265,9 +269,16 @@ public class PaymentServiceImpl implements PaymentService {
                 .build();
 
         try {
-            // Find target transaction
-            PaymentTransaction transaction = findTransactionFromPayload(payload);
-            if (transaction == null) {
+            webhookLogRepository.saveAndFlush(webhookLog);
+        } catch (DataIntegrityViolationException ex) {
+            log.warn("Concurrent duplicate webhook caught by unique constraint on idempotency key: {}", idempotencyKey);
+            return Map.of("success", true, "message", "Ignored duplicate concurrent webhook");
+        }
+
+        try {
+            // Find target transaction candidate
+            PaymentTransaction candidate = findTransactionFromPayload(payload);
+            if (candidate == null) {
                 log.warn("SePay webhook: No matching transaction found for payload: {}", payload);
                 webhookLog.setProcessedStatus(WebhookProcessStatus.ERROR);
                 webhookLog.setErrorMessage("No matching transaction found in database");
@@ -275,26 +286,67 @@ public class PaymentServiceImpl implements PaymentService {
                 return Map.of("success", false, "message", "Transaction not found");
             }
 
+            // Acquire Pessimistic Write Lock on PaymentTransaction
+            PaymentTransaction transaction = transactionRepository.findByIdWithLock(candidate.getId())
+                    .orElse(candidate);
+
+            // Idempotency check inside the critical section
+            if (transaction.getStatus() == PaymentStatus.SUCCESS) {
+                log.info("Transaction {} already confirmed as SUCCESS. Skipping duplicate processing.", transaction.getTransactionCode());
+                return Map.of("success", true, "message", "Transaction already confirmed");
+            }
+
             BigDecimal transferAmount = payload.getTransferAmount() != null
                     ? payload.getTransferAmount()
                     : (payload.getAmount() != null ? payload.getAmount() : BigDecimal.ZERO);
 
             if (transferAmount.compareTo(transaction.getAmount()) >= 0) {
+                CourseEnrollment enrollment = transaction.getEnrollment();
+
+                // Check for late payment when enrollment has already expired / been swept
+                if (enrollment != null && (enrollment.getStatus() == EnrollmentStatus.EXPIRED || enrollment.getStatus() == EnrollmentStatus.CANCELLED)) {
+                    CourseClass courseClass = enrollment.getCourseClass();
+                    if (courseClass != null) {
+                        CourseClass lockedClass = courseClassRepository.findByIdWithLock(courseClass.getId())
+                                .orElse(courseClass);
+
+                        if (lockedClass.getCurrentStudents() < lockedClass.getMaxStudents()) {
+                            // Reclaim seat
+                            lockedClass.setCurrentStudents(lockedClass.getCurrentStudents() + 1);
+                            if (lockedClass.getCurrentStudents() >= lockedClass.getMaxStudents()) {
+                                lockedClass.setStatus(ClassStatus.FULL);
+                            }
+                            courseClassRepository.save(lockedClass);
+                            enrollment.setStatus(EnrollmentStatus.PAID);
+                            enrollment.setNote((enrollment.getNote() != null ? enrollment.getNote() + " | " : "") + "Khôi phục giữ chỗ sau thanh toán trễ");
+                            enrollmentRepository.save(enrollment);
+                        } else {
+                            // Overbooking scenario: class is full!
+                            transaction.setStatus(PaymentStatus.MANUAL_REVIEW);
+                            transaction.setNote("THANH TOÁN THÀNH CÔNG NHƯNG LỚP ĐÃ ĐỦ SĨ SỐ (OVERBOOKING). Cần hoàn tiền hoặc chuyển lớp.");
+                            transactionRepository.save(transaction);
+                            webhookLog.setProcessedStatus(WebhookProcessStatus.ERROR);
+                            webhookLog.setErrorMessage("Class full - sent to manual review for refund/transfer");
+                            webhookLogRepository.save(webhookLog);
+                            return Map.of("success", true, "message", "Class full - sent to manual review for refund/transfer");
+                        }
+                    }
+                } else if (enrollment != null) {
+                    enrollment.setStatus(EnrollmentStatus.PAID);
+                    enrollmentRepository.save(enrollment);
+                }
+
                 // Success Payment
                 transaction.setStatus(PaymentStatus.SUCCESS);
                 transaction.setGatewayTransactionId(payload.getReferenceCode() != null ? payload.getReferenceCode() : String.valueOf(payload.getId()));
                 transaction.setPaidAt(LocalDateTime.now());
                 transactionRepository.save(transaction);
 
-                CourseEnrollment enrollment = transaction.getEnrollment();
-                enrollment.setStatus(EnrollmentStatus.PAID);
-                enrollmentRepository.save(enrollment);
-
                 // Create Payment Receipt
                 createReceiptIfNotExists(transaction, enrollment);
 
                 log.info("SePay Webhook successfully processed for transaction: {}, enrollment: {}",
-                        transaction.getTransactionCode(), enrollment.getEnrollmentCode());
+                        transaction.getTransactionCode(), enrollment != null ? enrollment.getEnrollmentCode() : "N/A");
             } else {
                 // Insufficient amount -> MANUAL_REVIEW
                 transaction.setStatus(PaymentStatus.MANUAL_REVIEW);
@@ -375,8 +427,12 @@ public class PaymentServiceImpl implements PaymentService {
     @Override
     @Transactional
     public PaymentTransactionResponse manualConfirmTransaction(Long transactionId, String note) {
-        PaymentTransaction transaction = transactionRepository.findById(transactionId)
+        PaymentTransaction transaction = transactionRepository.findByIdWithLock(transactionId)
                 .orElseThrow(() -> new AppException(ErrorCode.TRANSACTION_NOT_FOUND));
+
+        if (transaction.getStatus() == PaymentStatus.SUCCESS) {
+            return mapToTransactionResponse(transaction);
+        }
 
         transaction.setStatus(PaymentStatus.SUCCESS);
         transaction.setPaidAt(LocalDateTime.now());
@@ -386,10 +442,11 @@ public class PaymentServiceImpl implements PaymentService {
         PaymentTransaction saved = transactionRepository.save(transaction);
 
         CourseEnrollment enrollment = saved.getEnrollment();
-        enrollment.setStatus(EnrollmentStatus.PAID);
-        enrollmentRepository.save(enrollment);
-
-        createReceiptIfNotExists(saved, enrollment);
+        if (enrollment != null) {
+            enrollment.setStatus(EnrollmentStatus.PAID);
+            enrollmentRepository.save(enrollment);
+            createReceiptIfNotExists(saved, enrollment);
+        }
         log.info("Admin manually confirmed payment transaction: {}", saved.getTransactionCode());
 
         return mapToTransactionResponse(saved);
@@ -463,7 +520,11 @@ public class PaymentServiceImpl implements PaymentService {
                 .issuedAt(LocalDateTime.now())
                 .build();
 
-        receiptRepository.save(receipt);
+        try {
+            receiptRepository.save(receipt);
+        } catch (DataIntegrityViolationException ex) {
+            log.warn("Receipt already created concurrently for transaction: {}", transaction.getTransactionCode());
+        }
     }
 
     private PaymentTransactionResponse mapToTransactionResponse(PaymentTransaction t) {

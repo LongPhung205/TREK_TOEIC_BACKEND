@@ -7,6 +7,7 @@ import com.phungvanlong.trektoeic.common.exception.AppException;
 import com.phungvanlong.trektoeic.common.exception.ErrorCode;
 import com.phungvanlong.trektoeic.course.entity.Course;
 import com.phungvanlong.trektoeic.course.entity.CourseClass;
+import com.phungvanlong.trektoeic.course.repository.CourseClassRepository;
 import com.phungvanlong.trektoeic.enrollment.entity.CourseEnrollment;
 import com.phungvanlong.trektoeic.enrollment.enums.EnrollmentStatus;
 import com.phungvanlong.trektoeic.enrollment.repository.CourseEnrollmentRepository;
@@ -60,6 +61,9 @@ class PaymentServiceTest {
 
     @Mock
     private CourseEnrollmentRepository enrollmentRepository;
+
+    @Mock
+    private CourseClassRepository courseClassRepository;
 
     @Mock
     private AccountRepository accountRepository;
@@ -186,6 +190,7 @@ class PaymentServiceTest {
     void testProcessSepayWebhook_Success() {
         when(webhookLogRepository.existsByIdempotencyKey("SEPAY_9999")).thenReturn(false);
         when(transactionRepository.findByReferenceCode("TOEIC_DK202611001")).thenReturn(Optional.of(mockTransaction));
+        when(transactionRepository.findByIdWithLock(500L)).thenReturn(Optional.of(mockTransaction));
         when(receiptRepository.findByTransactionId(500L)).thenReturn(Optional.empty());
 
         SepayWebhookPayload payload = SepayWebhookPayload.builder()
@@ -232,6 +237,7 @@ class PaymentServiceTest {
     void testProcessSepayWebhook_InsufficientAmount_ManualReview() {
         when(webhookLogRepository.existsByIdempotencyKey("SEPAY_8888")).thenReturn(false);
         when(transactionRepository.findByReferenceCode("TOEIC_DK202611001")).thenReturn(Optional.of(mockTransaction));
+        when(transactionRepository.findByIdWithLock(500L)).thenReturn(Optional.of(mockTransaction));
 
         SepayWebhookPayload payload = SepayWebhookPayload.builder()
                 .id(8888L)
@@ -251,7 +257,7 @@ class PaymentServiceTest {
     @Test
     @DisplayName("manualConfirmTransaction - Admin manually marks transaction and enrollment as PAID")
     void testManualConfirmTransaction_Success() {
-        when(transactionRepository.findById(500L)).thenReturn(Optional.of(mockTransaction));
+        when(transactionRepository.findByIdWithLock(500L)).thenReturn(Optional.of(mockTransaction));
         when(transactionRepository.save(any(PaymentTransaction.class))).thenAnswer(i -> i.getArgument(0));
         when(receiptRepository.findByTransactionId(500L)).thenReturn(Optional.empty());
 
