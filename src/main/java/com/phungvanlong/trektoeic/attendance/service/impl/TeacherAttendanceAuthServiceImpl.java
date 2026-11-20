@@ -77,7 +77,7 @@ public class TeacherAttendanceAuthServiceImpl implements TeacherAttendanceAuthSe
                 .collect(Collectors.toList());
     }
 
-    private void syncShiftsFromScheduledSessions(Long teacherId, LocalDate date) {
+    private synchronized void syncShiftsFromScheduledSessions(Long teacherId, LocalDate date) {
         List<ScheduledSession> sessions = scheduledSessionRepository.findTeacherSessionsBetween(teacherId, date, date);
         if (sessions == null || sessions.isEmpty()) {
             return;
@@ -97,9 +97,13 @@ public class TeacherAttendanceAuthServiceImpl implements TeacherAttendanceAuthSe
                 continue;
             }
 
-            TeachingShift shift = buildTeachingShift(session, teacherId, campus);
-            shiftRepository.save(shift);
-            log.info("Auto-synced TeachingShift code={} for session id={}", shift.getShiftCode(), session.getId());
+            try {
+                TeachingShift shift = buildTeachingShift(session, teacherId, campus);
+                shiftRepository.save(shift);
+                log.info("Auto-synced TeachingShift code={} for session id={}", shift.getShiftCode(), session.getId());
+            } catch (Exception e) {
+                log.warn("Could not save auto-synced shift for session id={}: {}", session.getId(), e.getMessage());
+            }
         }
     }
 
@@ -144,7 +148,7 @@ public class TeacherAttendanceAuthServiceImpl implements TeacherAttendanceAuthSe
     @Transactional
     public AttendanceRecordDetailResponse checkIn(Long teacherId, CheckInRequest request, String clientIp) {
         Account teacher = findAccountOrThrow(teacherId);
-        TeachingShift shift = shiftRepository.findByIdAndTeacherIdAndIsDeletedFalse(request.getShiftId(), teacherId)
+        TeachingShift shift = shiftRepository.findByIdAndTeacherIdWithLock(request.getShiftId(), teacherId)
                 .orElseThrow(() -> new AppException(ErrorCode.ATTENDANCE_SHIFT_NOT_FOUND));
 
         LocalDateTime now = LocalDateTime.now();
@@ -247,7 +251,7 @@ public class TeacherAttendanceAuthServiceImpl implements TeacherAttendanceAuthSe
     @Override
     @Transactional
     public AttendanceRecordDetailResponse checkOut(Long teacherId, CheckOutRequest request, String clientIp) {
-        TeachingShift shift = shiftRepository.findByIdAndTeacherIdAndIsDeletedFalse(request.getShiftId(), teacherId)
+        TeachingShift shift = shiftRepository.findByIdAndTeacherIdWithLock(request.getShiftId(), teacherId)
                 .orElseThrow(() -> new AppException(ErrorCode.ATTENDANCE_SHIFT_NOT_FOUND));
 
         AttendanceRecord record = attendanceRecordRepository.findByShiftId(shift.getId())
@@ -264,18 +268,15 @@ public class TeacherAttendanceAuthServiceImpl implements TeacherAttendanceAuthSe
 
         // WebAuthn Passkey Verification
         WebAuthnAssertionResult assertionResult = webAuthnService.finishAssertion(teacherId, request.getCredentialJson());
+        if (!assertionResult.isUserVerified()) {
+            throw new AppException(ErrorCode.WEBAUTHN_ASSERTION_FAILED);
+        }
         WebAuthnCredential credential = credentialRepository.findById(assertionResult.getCredentialDbId())
                 .orElseThrow(() -> new AppException(ErrorCode.WEBAUTHN_CREDENTIAL_NOT_FOUND));
 
         // GPS Geofence Check
         CampusEntity campus = shift.getCampus();
-        double distanceMeters = 0.0;
-        if (campus != null && campus.getLatitude() != null && campus.getLongitude() != null) {
-            distanceMeters = calculateHaversineDistance(
-                    request.getLatitude(), request.getLongitude(),
-                    campus.getLatitude(), campus.getLongitude()
-            );
-        }
+        double distanceMeters = validateGeofence(campus, request.getLatitude(), request.getLongitude(), teacherId);
 
         // Calculate actual teaching hours
         Duration duration = Duration.between(record.getCheckInTime(), now);
@@ -290,9 +291,14 @@ public class TeacherAttendanceAuthServiceImpl implements TeacherAttendanceAuthSe
         record.setCheckOutCredential(credential);
         record.setActualTeachingHours(actualHours);
 
-        // Check early departure
+        // Check early departure without erasing prior late status
         if (now.isBefore(shift.getScheduledEndTime().minusMinutes(15))) {
-            record.setAttendanceStatus(AttendanceRecordStatus.EARLY_DEPARTURE);
+            if (record.getAttendanceStatus() == AttendanceRecordStatus.LATE) {
+                String existingNote = record.getNote() != null ? record.getNote() + " | " : "";
+                record.setNote(existingNote + "[Giảng viên đi muộn và về sớm trước 15 phút]");
+            } else {
+                record.setAttendanceStatus(AttendanceRecordStatus.EARLY_DEPARTURE);
+            }
         }
         shift.setShiftStatus(ShiftStatus.COMPLETED);
         shiftRepository.save(shift);

@@ -3,8 +3,12 @@ package com.phungvanlong.trektoeic.attendance.service;
 import com.phungvanlong.trektoeic.account.entity.Account;
 import com.phungvanlong.trektoeic.account.entity.UserProfile;
 import com.phungvanlong.trektoeic.account.repository.AccountRepository;
+import com.phungvanlong.trektoeic.attendance.dto.request.CheckOutRequest;
+import com.phungvanlong.trektoeic.attendance.dto.response.AttendanceRecordDetailResponse;
 import com.phungvanlong.trektoeic.attendance.dto.response.TeachingShiftResponse;
+import com.phungvanlong.trektoeic.attendance.entity.AttendanceRecord;
 import com.phungvanlong.trektoeic.attendance.entity.TeachingShift;
+import com.phungvanlong.trektoeic.attendance.enums.AttendanceRecordStatus;
 import com.phungvanlong.trektoeic.attendance.enums.ShiftStatus;
 import com.phungvanlong.trektoeic.attendance.enums.ShiftType;
 import com.phungvanlong.trektoeic.attendance.repository.AttendanceAdjustmentRepository;
@@ -15,11 +19,15 @@ import com.phungvanlong.trektoeic.classroom.entity.CampusEntity;
 import com.phungvanlong.trektoeic.attendance.mapper.AttendanceMapper;
 import com.phungvanlong.trektoeic.classroom.entity.Classroom;
 import com.phungvanlong.trektoeic.classroom.repository.CampusRepository;
+import com.phungvanlong.trektoeic.common.exception.AppException;
+import com.phungvanlong.trektoeic.common.exception.ErrorCode;
 import com.phungvanlong.trektoeic.course.entity.CourseClass;
 import com.phungvanlong.trektoeic.schedule.entity.ScheduledSession;
 import com.phungvanlong.trektoeic.schedule.enums.SessionStatus;
 import com.phungvanlong.trektoeic.schedule.enums.SessionType;
 import com.phungvanlong.trektoeic.schedule.repository.ScheduledSessionRepository;
+import com.phungvanlong.trektoeic.webauthn.dto.response.WebAuthnAssertionResult;
+import com.phungvanlong.trektoeic.webauthn.entity.WebAuthnCredential;
 import com.phungvanlong.trektoeic.webauthn.repository.WebAuthnCredentialRepository;
 import com.phungvanlong.trektoeic.webauthn.service.WebAuthnService;
 import org.junit.jupiter.api.BeforeEach;
@@ -202,5 +210,152 @@ class TeacherAttendanceAuthServiceTest {
         // Assert
         verify(shiftRepository, never()).save(any(TeachingShift.class));
         assertEquals(1, result.size());
+    }
+
+    @Test
+    void testCheckOut_WhenNotUserVerified_ThrowsException() {
+        // Arrange
+        Long teacherId = 102L;
+        Long shiftId = 1L;
+        CheckOutRequest request = CheckOutRequest.builder()
+                .shiftId(shiftId)
+                .latitude(20.986348)
+                .longitude(105.777577)
+                .credentialJson("{\"id\":\"cred1\"}")
+                .build();
+
+        TeachingShift shift = TeachingShift.builder()
+                .id(shiftId)
+                .teacher(teacher)
+                .campus(campus)
+                .scheduledStartTime(LocalDateTime.now().minusHours(2))
+                .scheduledEndTime(LocalDateTime.now())
+                .build();
+
+        AttendanceRecord record = AttendanceRecord.builder()
+                .id(10L)
+                .shift(shift)
+                .teacher(teacher)
+                .campus(campus)
+                .checkInTime(LocalDateTime.now().minusHours(2))
+                .build();
+
+        when(shiftRepository.findByIdAndTeacherIdWithLock(shiftId, teacherId))
+                .thenReturn(Optional.of(shift));
+        when(attendanceRecordRepository.findByShiftId(shiftId))
+                .thenReturn(Optional.of(record));
+
+        WebAuthnAssertionResult assertionResult = WebAuthnAssertionResult.builder()
+                .userVerified(false)
+                .build();
+        when(webAuthnService.finishAssertion(eq(teacherId), any()))
+                .thenReturn(assertionResult);
+
+        // Act & Assert
+        AppException ex = assertThrows(AppException.class, () -> service.checkOut(teacherId, request, "127.0.0.1"));
+        assertEquals(ErrorCode.WEBAUTHN_ASSERTION_FAILED, ex.getErrorCode());
+    }
+
+    @Test
+    void testCheckOut_WhenOutOfGeofence_ThrowsException() {
+        // Arrange
+        Long teacherId = 102L;
+        Long shiftId = 1L;
+        // Far away coordinates (e.g. 5000m away)
+        CheckOutRequest request = CheckOutRequest.builder()
+                .shiftId(shiftId)
+                .latitude(21.050000)
+                .longitude(105.800000)
+                .credentialJson("{\"id\":\"cred1\"}")
+                .build();
+
+        TeachingShift shift = TeachingShift.builder()
+                .id(shiftId)
+                .teacher(teacher)
+                .campus(campus)
+                .scheduledStartTime(LocalDateTime.now().minusHours(2))
+                .scheduledEndTime(LocalDateTime.now())
+                .build();
+
+        AttendanceRecord record = AttendanceRecord.builder()
+                .id(10L)
+                .shift(shift)
+                .teacher(teacher)
+                .campus(campus)
+                .checkInTime(LocalDateTime.now().minusHours(2))
+                .build();
+
+        when(shiftRepository.findByIdAndTeacherIdWithLock(shiftId, teacherId))
+                .thenReturn(Optional.of(shift));
+        when(attendanceRecordRepository.findByShiftId(shiftId))
+                .thenReturn(Optional.of(record));
+
+        WebAuthnAssertionResult assertionResult = WebAuthnAssertionResult.builder()
+                .userVerified(true)
+                .credentialDbId(55L)
+                .build();
+        when(webAuthnService.finishAssertion(eq(teacherId), any()))
+                .thenReturn(assertionResult);
+        when(credentialRepository.findById(55L))
+                .thenReturn(Optional.of(WebAuthnCredential.builder().id(55L).build()));
+
+        // Act & Assert
+        AppException ex = assertThrows(AppException.class, () -> service.checkOut(teacherId, request, "127.0.0.1"));
+        assertEquals(ErrorCode.ATTENDANCE_OUT_OF_GEOFENCE, ex.getErrorCode());
+    }
+
+    @Test
+    void testCheckOut_Success_CalculatesActualHoursAndPreservesLateStatus() {
+        // Arrange
+        Long teacherId = 102L;
+        Long shiftId = 1L;
+        CheckOutRequest request = CheckOutRequest.builder()
+                .shiftId(shiftId)
+                .latitude(20.986348)
+                .longitude(105.777577)
+                .credentialJson("{\"id\":\"cred1\"}")
+                .build();
+
+        TeachingShift shift = TeachingShift.builder()
+                .id(shiftId)
+                .teacher(teacher)
+                .campus(campus)
+                .scheduledStartTime(LocalDateTime.now().minusHours(2))
+                .scheduledEndTime(LocalDateTime.now().plusMinutes(30))
+                .build();
+
+        AttendanceRecord record = AttendanceRecord.builder()
+                .id(10L)
+                .shift(shift)
+                .teacher(teacher)
+                .campus(campus)
+                .checkInTime(LocalDateTime.now().minusHours(2))
+                .attendanceStatus(AttendanceRecordStatus.LATE)
+                .build();
+
+        when(shiftRepository.findByIdAndTeacherIdWithLock(shiftId, teacherId))
+                .thenReturn(Optional.of(shift));
+        when(attendanceRecordRepository.findByShiftId(shiftId))
+                .thenReturn(Optional.of(record));
+
+        WebAuthnAssertionResult assertionResult = WebAuthnAssertionResult.builder()
+                .userVerified(true)
+                .credentialDbId(55L)
+                .build();
+        when(webAuthnService.finishAssertion(eq(teacherId), any()))
+                .thenReturn(assertionResult);
+        when(credentialRepository.findById(55L))
+                .thenReturn(Optional.of(WebAuthnCredential.builder().id(55L).build()));
+        when(attendanceRecordRepository.save(any(AttendanceRecord.class)))
+                .thenAnswer(inv -> inv.getArgument(0));
+
+        // Act
+        AttendanceRecordDetailResponse response = service.checkOut(teacherId, request, "127.0.0.1");
+
+        // Assert
+        assertNotNull(response);
+        assertEquals(AttendanceRecordStatus.LATE, record.getAttendanceStatus());
+        assertTrue(record.getNote().contains("Giảng viên đi muộn và về sớm"));
+        assertEquals(ShiftStatus.COMPLETED, shift.getShiftStatus());
     }
 }

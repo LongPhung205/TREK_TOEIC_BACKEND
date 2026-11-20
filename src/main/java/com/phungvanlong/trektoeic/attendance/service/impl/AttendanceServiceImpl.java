@@ -38,6 +38,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -83,18 +84,32 @@ public class AttendanceServiceImpl implements AttendanceService {
             session = scheduledSessionRepository.findById(request.getSessionId()).orElse(null);
         }
 
+        List<Long> studentIds = request.getRecords().stream()
+                .map(StudentAttendanceItemRequest::getStudentId)
+                .distinct()
+                .collect(Collectors.toList());
+        Map<Long, Account> studentMap = accountRepository.findAllById(studentIds).stream()
+                .collect(Collectors.toMap(Account::getId, s -> s));
+
+        Map<Long, ClassAttendance> existingAttendanceMap = classAttendanceRepository
+                .findByCourseClassIdAndSessionOrderAndIsDeletedFalse(classId, request.getSessionOrder())
+                .stream()
+                .filter(a -> a.getStudent() != null)
+                .collect(Collectors.toMap(a -> a.getStudent().getId(), a -> a, (k1, k2) -> k1));
+
         List<ClassAttendance> savedList = new ArrayList<>();
 
         for (StudentAttendanceItemRequest item : request.getRecords()) {
-            Account student = accountRepository.findById(item.getStudentId())
-                    .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND, "Không tìm thấy học viên ID: " + item.getStudentId()));
+            Account student = studentMap.get(item.getStudentId());
+            if (student == null) {
+                student = accountRepository.findById(item.getStudentId())
+                        .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND, "Không tìm thấy học viên ID: " + item.getStudentId()));
+            }
 
-            Optional<ClassAttendance> existingOpt = classAttendanceRepository
-                    .findByCourseClassIdAndStudentIdAndSessionOrderAndIsDeletedFalse(classId, item.getStudentId(), request.getSessionOrder());
-
+            ClassAttendance existingAttendance = existingAttendanceMap.get(item.getStudentId());
             ClassAttendance attendance;
-            if (existingOpt.isPresent()) {
-                attendance = existingOpt.get();
+            if (existingAttendance != null) {
+                attendance = existingAttendance;
                 attendance.setStatus(item.getStatus());
                 attendance.setAttendanceDate(request.getAttendanceDate());
                 attendance.setNotes(item.getNotes());
@@ -113,8 +128,10 @@ public class AttendanceServiceImpl implements AttendanceService {
                         .build();
             }
 
-            savedList.add(classAttendanceRepository.save(attendance));
+            savedList.add(attendance);
         }
+
+        savedList = classAttendanceRepository.saveAll(savedList);
 
         // Recalculate attendance rate and At-Risk status for all students in this class
         updateClassAttendanceMetricsAndAtRisk(courseClass);
@@ -130,6 +147,12 @@ public class AttendanceServiceImpl implements AttendanceService {
 
         List<CourseEnrollment> enrollments = courseEnrollmentRepository.findByCourseClassIdAndIsDeletedFalse(classId);
 
+        List<ClassAttendance> allAttendances = classAttendanceRepository
+                .findByCourseClassIdAndIsDeletedFalseOrderBySessionOrderAsc(classId);
+        Map<Long, List<ClassAttendance>> attendanceByStudent = allAttendances.stream()
+                .filter(a -> a.getStudent() != null)
+                .collect(Collectors.groupingBy(a -> a.getStudent().getId()));
+
         List<StudentRosterItemResponse> studentItems = new ArrayList<>();
         double totalRateSum = 0.0;
         long atRiskCount = 0;
@@ -141,15 +164,16 @@ public class AttendanceServiceImpl implements AttendanceService {
             long absentCount = 0;
 
             if (studentAccountId != null) {
-                attendedCount = classAttendanceRepository.countByCourseClassIdAndStudentIdAndStatusAndIsDeletedFalse(
-                        classId, studentAccountId, AttendanceStatus.PRESENT);
-                attendedCount += classAttendanceRepository.countByCourseClassIdAndStudentIdAndStatusAndIsDeletedFalse(
-                        classId, studentAccountId, AttendanceStatus.LATE);
-
-                absentCount = classAttendanceRepository.countByCourseClassIdAndStudentIdAndStatusAndIsDeletedFalse(
-                        classId, studentAccountId, AttendanceStatus.ABSENT_UNEXCUSED);
-                absentCount += classAttendanceRepository.countByCourseClassIdAndStudentIdAndStatusAndIsDeletedFalse(
-                        classId, studentAccountId, AttendanceStatus.ABSENT_EXCUSED);
+                List<ClassAttendance> studentAttendances = attendanceByStudent.getOrDefault(studentAccountId, Collections.emptyList());
+                attendedCount = studentAttendances.stream()
+                        .filter(a -> a.getStatus() == AttendanceStatus.PRESENT
+                                || a.getStatus() == AttendanceStatus.LATE
+                                || a.getStatus() == AttendanceStatus.LEFT_EARLY)
+                        .count();
+                absentCount = studentAttendances.stream()
+                        .filter(a -> a.getStatus() == AttendanceStatus.ABSENT_UNEXCUSED
+                                || a.getStatus() == AttendanceStatus.ABSENT_EXCUSED)
+                        .count();
             }
 
             boolean isAtRisk = enrollment.getRiskWarningLevel() != RiskWarningLevel.NORMAL
@@ -228,15 +252,24 @@ public class AttendanceServiceImpl implements AttendanceService {
 
     private void updateClassAttendanceMetricsAndAtRisk(CourseClass courseClass) {
         List<CourseEnrollment> enrollments = courseEnrollmentRepository.findByCourseClassIdAndIsDeletedFalse(courseClass.getId());
+        if (enrollments.isEmpty()) {
+            return;
+        }
+
+        List<ClassAttendance> allAttendances = classAttendanceRepository
+                .findByCourseClassIdAndIsDeletedFalseOrderBySessionOrderAsc(courseClass.getId());
+        Map<Long, List<ClassAttendance>> attendancesByStudent = allAttendances.stream()
+                .filter(a -> a.getStudent() != null)
+                .collect(Collectors.groupingBy(a -> a.getStudent().getId()));
+
+        List<CourseEnrollment> updatedEnrollments = new ArrayList<>();
 
         for (CourseEnrollment enrollment : enrollments) {
             Long studentId = enrollment.getAccountId();
             if (studentId == null) continue;
 
-            List<ClassAttendance> attendances = classAttendanceRepository
-                    .findByCourseClassIdAndStudentIdAndIsDeletedFalseOrderBySessionOrderAsc(courseClass.getId(), studentId);
-
-            if (attendances.isEmpty()) {
+            List<ClassAttendance> attendances = attendancesByStudent.get(studentId);
+            if (attendances == null || attendances.isEmpty()) {
                 continue;
             }
 
@@ -275,7 +308,11 @@ public class AttendanceServiceImpl implements AttendanceService {
                 enrollment.setRiskWarningLevel(RiskWarningLevel.NORMAL);
             }
 
-            courseEnrollmentRepository.save(enrollment);
+            updatedEnrollments.add(enrollment);
+        }
+
+        if (!updatedEnrollments.isEmpty()) {
+            courseEnrollmentRepository.saveAll(updatedEnrollments);
         }
     }
 
@@ -392,27 +429,43 @@ public class AttendanceServiceImpl implements AttendanceService {
 
         LocalDate attDate = session != null ? session.getSessionDate() : LocalDate.now();
 
-        if (request.getAttendances() != null) {
+        if (request.getAttendances() != null && !request.getAttendances().isEmpty()) {
+            List<Long> studentIds = request.getAttendances().stream()
+                    .map(RecordAttendanceItemRequest::getStudentId)
+                    .distinct()
+                    .collect(Collectors.toList());
+            Map<Long, Account> studentMap = accountRepository.findAllById(studentIds).stream()
+                    .collect(Collectors.toMap(Account::getId, s -> s));
+
+            Map<Long, ClassAttendance> existingMap = classAttendanceRepository
+                    .findByCourseClassIdAndSessionOrderAndIsDeletedFalse(classId, request.getSessionNumber())
+                    .stream()
+                    .filter(a -> a.getStudent() != null)
+                    .collect(Collectors.toMap(a -> a.getStudent().getId(), a -> a, (k1, k2) -> k1));
+
+            List<ClassAttendance> attendancesToSave = new ArrayList<>();
+
             for (RecordAttendanceItemRequest item : request.getAttendances()) {
-                Account student = accountRepository.findById(item.getStudentId())
-                        .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND, "Không tìm thấy học viên ID: " + item.getStudentId()));
+                Account student = studentMap.get(item.getStudentId());
+                if (student == null) {
+                    student = accountRepository.findById(item.getStudentId())
+                            .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND, "Không tìm thấy học viên ID: " + item.getStudentId()));
+                }
 
                 AttendanceStatus backendStatus;
-                String st = item.getStatus() != null ? item.getStatus().toUpperCase() : "PRESENT";
+                String st = item.getStatus() != null ? item.getStatus().trim().toUpperCase(Locale.ROOT) : "PRESENT";
                 switch (st) {
                     case "LATE" -> backendStatus = AttendanceStatus.LATE;
                     case "LEFT_EARLY" -> backendStatus = AttendanceStatus.LEFT_EARLY;
-                    case "EXCUSED" -> backendStatus = AttendanceStatus.ABSENT_EXCUSED;
-                    case "ABSENT" -> backendStatus = AttendanceStatus.ABSENT_UNEXCUSED;
+                    case "EXCUSED", "ABSENT_EXCUSED" -> backendStatus = AttendanceStatus.ABSENT_EXCUSED;
+                    case "ABSENT", "ABSENT_UNEXCUSED" -> backendStatus = AttendanceStatus.ABSENT_UNEXCUSED;
                     default -> backendStatus = AttendanceStatus.PRESENT;
                 }
 
-                Optional<ClassAttendance> existingOpt = classAttendanceRepository
-                        .findByCourseClassIdAndStudentIdAndSessionOrderAndIsDeletedFalse(classId, item.getStudentId(), request.getSessionNumber());
-
+                ClassAttendance existingAttendance = existingMap.get(item.getStudentId());
                 ClassAttendance attendance;
-                if (existingOpt.isPresent()) {
-                    attendance = existingOpt.get();
+                if (existingAttendance != null) {
+                    attendance = existingAttendance;
                     attendance.setStatus(backendStatus);
                     attendance.setAttendanceDate(attDate);
                     attendance.setNotes(item.getNote());
@@ -432,8 +485,9 @@ public class AttendanceServiceImpl implements AttendanceService {
                             .recordedBy(teacher)
                             .build();
                 }
-                classAttendanceRepository.save(attendance);
+                attendancesToSave.add(attendance);
             }
+            classAttendanceRepository.saveAll(attendancesToSave);
         }
 
         updateClassAttendanceMetricsAndAtRisk(courseClass);
@@ -452,6 +506,12 @@ public class AttendanceServiceImpl implements AttendanceService {
             enrollments = courseEnrollmentRepository.findByCourseClassIdAndIsDeletedFalse(classId);
         }
 
+        List<ClassAttendance> allAttendances = classAttendanceRepository
+                .findByCourseClassIdAndIsDeletedFalseOrderBySessionOrderAsc(classId);
+        Map<Long, List<ClassAttendance>> attendancesByStudent = allAttendances.stream()
+                .filter(a -> a.getStudent() != null)
+                .collect(Collectors.groupingBy(a -> a.getStudent().getId()));
+
         List<AtRiskStudentResponse> result = new ArrayList<>();
 
         for (CourseEnrollment enrollment : enrollments) {
@@ -460,14 +520,14 @@ public class AttendanceServiceImpl implements AttendanceService {
                 continue;
             }
 
-            List<ClassAttendance> attendances = classAttendanceRepository
-                    .findByCourseClassIdAndStudentIdAndIsDeletedFalseOrderBySessionOrderDesc(classId, studentId);
+            List<ClassAttendance> attendances = attendancesByStudent.getOrDefault(studentId, Collections.emptyList());
 
             int totalAbsences = 0;
             int consecutiveAbsences = 0;
             boolean streakActive = true;
 
-            for (ClassAttendance att : attendances) {
+            for (int i = attendances.size() - 1; i >= 0; i--) {
+                ClassAttendance att = attendances.get(i);
                 boolean isAbsent = (att.getStatus() == AttendanceStatus.ABSENT_UNEXCUSED || att.getStatus() == AttendanceStatus.ABSENT_EXCUSED);
                 if (isAbsent) {
                     totalAbsences++;
@@ -533,6 +593,12 @@ public class AttendanceServiceImpl implements AttendanceService {
             enrollments = courseEnrollmentRepository.findByCourseClassIdAndIsDeletedFalse(classId);
         }
 
+        List<ClassAttendance> allAttendances = classAttendanceRepository
+                .findByCourseClassIdAndIsDeletedFalseOrderBySessionOrderAsc(classId);
+        Map<Long, List<ClassAttendance>> attendancesByStudent = allAttendances.stream()
+                .filter(a -> a.getStudent() != null)
+                .collect(Collectors.groupingBy(a -> a.getStudent().getId()));
+
         StringBuilder sb = new StringBuilder();
         sb.append('\uFEFF');
         sb.append("STT,Mã Học Viên,Họ và Tên,Email,Số Điện Thoại,Điểm Đầu Vào,Điểm Mục Tiêu,Tỷ Lệ Chuyên Cần (%),Buổi Có Mặt,Buổi Vắng,Trạng Thái Nguy Cơ,Ghi Chú\n");
@@ -543,11 +609,16 @@ public class AttendanceServiceImpl implements AttendanceService {
             long attended = 0;
             long absent = 0;
             if (studentId != null) {
-                attended = classAttendanceRepository.countByCourseClassIdAndStudentIdAndStatusAndIsDeletedFalse(classId, studentId, AttendanceStatus.PRESENT)
-                        + classAttendanceRepository.countByCourseClassIdAndStudentIdAndStatusAndIsDeletedFalse(classId, studentId, AttendanceStatus.LATE)
-                        + classAttendanceRepository.countByCourseClassIdAndStudentIdAndStatusAndIsDeletedFalse(classId, studentId, AttendanceStatus.LEFT_EARLY);
-                absent = classAttendanceRepository.countByCourseClassIdAndStudentIdAndStatusAndIsDeletedFalse(classId, studentId, AttendanceStatus.ABSENT_UNEXCUSED)
-                        + classAttendanceRepository.countByCourseClassIdAndStudentIdAndStatusAndIsDeletedFalse(classId, studentId, AttendanceStatus.ABSENT_EXCUSED);
+                List<ClassAttendance> studentAttendances = attendancesByStudent.getOrDefault(studentId, Collections.emptyList());
+                attended = studentAttendances.stream()
+                        .filter(a -> a.getStatus() == AttendanceStatus.PRESENT
+                                || a.getStatus() == AttendanceStatus.LATE
+                                || a.getStatus() == AttendanceStatus.LEFT_EARLY)
+                        .count();
+                absent = studentAttendances.stream()
+                        .filter(a -> a.getStatus() == AttendanceStatus.ABSENT_UNEXCUSED
+                                || a.getStatus() == AttendanceStatus.ABSENT_EXCUSED)
+                        .count();
             }
 
             sb.append(stt++).append(",");

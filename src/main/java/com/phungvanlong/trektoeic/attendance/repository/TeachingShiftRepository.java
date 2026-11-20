@@ -2,7 +2,9 @@ package com.phungvanlong.trektoeic.attendance.repository;
 
 import com.phungvanlong.trektoeic.attendance.entity.TeachingShift;
 import com.phungvanlong.trektoeic.attendance.enums.ShiftStatus;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -23,6 +25,10 @@ public interface TeachingShiftRepository extends JpaRepository<TeachingShift, Lo
     List<TeachingShift> findByTeacherIdAndIsDeletedFalseOrderByScheduledStartTimeDesc(Long teacherId);
 
     Optional<TeachingShift> findByIdAndTeacherIdAndIsDeletedFalse(Long id, Long teacherId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT s FROM TeachingShift s WHERE s.id = :id AND s.teacher.id = :teacherId AND s.isDeleted = false")
+    Optional<TeachingShift> findByIdAndTeacherIdWithLock(@Param("id") Long id, @Param("teacherId") Long teacherId);
 
     @Query("SELECT s FROM TeachingShift s " +
             "WHERE s.teacher.id = :teacherId " +

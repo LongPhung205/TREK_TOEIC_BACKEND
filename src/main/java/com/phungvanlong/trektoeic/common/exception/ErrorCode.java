@@ -129,6 +129,7 @@ public enum ErrorCode {
     ATTENDANCE_NETWORK_INVALID(1150, "Thiết bị không kết nối đúng mạng Wi-Fi trung tâm của cơ sở.", HttpStatus.BAD_REQUEST),
     ATTENDANCE_TIME_NOT_ALLOWED(1151, "Chưa đến khung giờ cho phép chấm công hoặc ca dạy đã kết thúc.", HttpStatus.BAD_REQUEST),
     ATTENDANCE_ADJUSTMENT_NOT_FOUND(1152, "Không tìm thấy đơn giải trình chấm công yêu cầu.", HttpStatus.NOT_FOUND),
+    ATTENDANCE_ADJUSTMENT_ALREADY_REVIEWED(1153, "Đơn giải trình chấm công này đã được xử lý duyệt hoặc từ chối trước đó.", HttpStatus.BAD_REQUEST),
 
     // Payment Management (FC_thanhtoan)
     ENROLLMENT_ALREADY_CONFIRMED(1043, "Đơn đăng ký đã được xác nhận thanh toán trước đó.", HttpStatus.BAD_REQUEST),

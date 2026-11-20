@@ -91,11 +91,12 @@ public class AdminAttendanceServiceImpl implements AdminAttendanceService {
     @Transactional
     public AttendanceAdjustmentResponse approveAdjustment(Long adjustmentId, Long adminId) {
         Account admin = findAccountOrThrow(adminId);
-        AttendanceAdjustment adjustment = adjustmentRepository.findById(adjustmentId)
+        AttendanceAdjustment adjustment = adjustmentRepository.findByIdWithLock(adjustmentId)
                 .orElseThrow(() -> new AppException(ErrorCode.ATTENDANCE_ADJUSTMENT_NOT_FOUND));
 
         if (adjustment.getApprovalStatus() != ApprovalStatus.PENDING) {
             log.warn("Adjustment {} has already been reviewed: {}", adjustmentId, adjustment.getApprovalStatus());
+            throw new AppException(ErrorCode.ATTENDANCE_ADJUSTMENT_ALREADY_REVIEWED);
         }
 
         adjustment.setApprovalStatus(ApprovalStatus.APPROVED);
@@ -132,8 +133,13 @@ public class AdminAttendanceServiceImpl implements AdminAttendanceService {
     @Transactional
     public AttendanceAdjustmentResponse rejectAdjustment(Long adjustmentId, Long adminId, String note) {
         Account admin = findAccountOrThrow(adminId);
-        AttendanceAdjustment adjustment = adjustmentRepository.findById(adjustmentId)
+        AttendanceAdjustment adjustment = adjustmentRepository.findByIdWithLock(adjustmentId)
                 .orElseThrow(() -> new AppException(ErrorCode.ATTENDANCE_ADJUSTMENT_NOT_FOUND));
+
+        if (adjustment.getApprovalStatus() != ApprovalStatus.PENDING) {
+            log.warn("Adjustment {} has already been reviewed: {}", adjustmentId, adjustment.getApprovalStatus());
+            throw new AppException(ErrorCode.ATTENDANCE_ADJUSTMENT_ALREADY_REVIEWED);
+        }
 
         adjustment.setApprovalStatus(ApprovalStatus.REJECTED);
         adjustment.setAdminResponseNote(note);
