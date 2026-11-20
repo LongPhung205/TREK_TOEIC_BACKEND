@@ -45,6 +45,12 @@ public interface ScheduledSessionRepository extends JpaRepository<ScheduledSessi
 
     long countByCourseClassIdAndStatusAndIsDeletedFalse(Long classId, SessionStatus status);
 
+    @Query("SELECT s.courseClass.id, COUNT(s) FROM ScheduledSession s WHERE s.courseClass.id IN :classIds AND s.status = :status AND s.isDeleted = false GROUP BY s.courseClass.id")
+    List<Object[]> countSessionsByClassIdsAndStatus(@Param("classIds") List<Long> classIds, @Param("status") SessionStatus status);
+
+    @Query("SELECT s.courseClass.id, MIN(s.sessionDate) FROM ScheduledSession s WHERE s.courseClass.id IN :classIds AND s.isDeleted = false GROUP BY s.courseClass.id")
+    List<Object[]> findFirstSessionDatesByClassIds(@Param("classIds") List<Long> classIds);
+
     /**
      * Check for conflicting room bookings on a given date and time window.
      */

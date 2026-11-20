@@ -20,12 +20,16 @@ import java.util.Optional;
 @Repository
 public interface CourseClassRepository extends JpaRepository<CourseClass, Long>, org.springframework.data.jpa.repository.JpaSpecificationExecutor<CourseClass> {
 
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"teacher", "teacher.userProfile", "course"})
     List<CourseClass> findByCourseIdAndIsDeletedFalseOrderByStartDateAsc(Long courseId);
 
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"teacher", "teacher.userProfile", "course"})
     List<CourseClass> findByCourseIdAndStatusAndIsDeletedFalseOrderByStartDateAsc(Long courseId, ClassStatus status);
 
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"teacher", "teacher.userProfile", "course"})
     Optional<CourseClass> findByIdAndIsDeletedFalse(Long id);
 
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"teacher", "teacher.userProfile", "course"})
     Optional<CourseClass> findByClassCodeAndIsDeletedFalse(String classCode);
 
     boolean existsByClassCodeAndIsDeletedFalse(String classCode);
@@ -52,6 +56,7 @@ public interface CourseClassRepository extends JpaRepository<CourseClass, Long>,
                                       @Param("eligibleStatuses") java.util.Collection<ClassStatus> eligibleStatuses,
                                       @Param("newStatus") ClassStatus newStatus);
 
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"teacher", "teacher.userProfile", "course"})
     List<CourseClass> findByIsDeletedFalseOrderByStartDateAsc();
 
     /**
@@ -60,8 +65,10 @@ public interface CourseClassRepository extends JpaRepository<CourseClass, Long>,
     @Query("SELECT c.course.id, COUNT(c) FROM CourseClass c WHERE c.course.id IN :courseIds AND c.status = :status AND c.isDeleted = false GROUP BY c.course.id")
     List<Object[]> countOpenClassesByCourseIds(@Param("courseIds") List<Long> courseIds, @Param("status") ClassStatus status);
 
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"teacher", "teacher.userProfile", "course"})
     List<CourseClass> findByCourseIdInAndIsDeletedFalseOrderByStartDateAsc(List<Long> courseIds);
 
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"teacher", "teacher.userProfile", "course"})
     List<CourseClass> findByTeacherIdAndIsDeletedFalseOrderByStartDateAsc(Long teacherId);
 
     long countByTeacherIdAndStatusAndIsDeletedFalse(Long teacherId, ClassStatus status);

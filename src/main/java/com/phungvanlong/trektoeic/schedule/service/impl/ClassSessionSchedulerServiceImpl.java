@@ -310,8 +310,41 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
         Specification<CourseClass> spec = CourseClassSpecification.filter(filter);
         Page<CourseClass> page = courseClassRepository.findAll(spec, pageable);
 
+        List<Long> classIds = page.getContent().stream().map(CourseClass::getId).toList();
+        Map<Long, Long> completedMap = new HashMap<>();
+        Map<Long, List<ClassSchedule>> schedulesMap = new HashMap<>();
+        Map<Long, LocalDate> firstDateMap = new HashMap<>();
+
+        if (!classIds.isEmpty()) {
+            List<Object[]> completedRows = scheduledSessionRepository.countSessionsByClassIdsAndStatus(classIds, SessionStatus.COMPLETED);
+            for (Object[] row : completedRows) {
+                completedMap.put((Long) row[0], ((Number) row[1]).longValue());
+            }
+
+            List<ClassSchedule> allSchedules = classScheduleRepository.findByCourseClassIdInAndIsDeletedFalseOrderByDayOfWeekAscStartTimeAsc(classIds);
+            for (ClassSchedule cs : allSchedules) {
+                if (cs.getCourseClass() != null && cs.getCourseClass().getId() != null) {
+                    schedulesMap.computeIfAbsent(cs.getCourseClass().getId(), k -> new ArrayList<>()).add(cs);
+                }
+            }
+
+            List<Object[]> dateRows = scheduledSessionRepository.findFirstSessionDatesByClassIds(classIds);
+            for (Object[] row : dateRows) {
+                if (row[1] instanceof LocalDate ld) {
+                    firstDateMap.put((Long) row[0], ld);
+                } else if (row[1] instanceof java.sql.Date sd) {
+                    firstDateMap.put((Long) row[0], sd.toLocalDate());
+                }
+            }
+        }
+
         List<ClassSummaryResponse> content = page.getContent().stream()
-                .map(this::mapClassToSummaryResponse)
+                .map(c -> mapClassToSummaryResponse(
+                        c,
+                        completedMap.getOrDefault(c.getId(), 0L),
+                        schedulesMap.getOrDefault(c.getId(), Collections.emptyList()),
+                        firstDateMap.getOrDefault(c.getId(), c.getStartDate())
+                ))
                 .collect(Collectors.toList());
 
         return PageResponse.<ClassSummaryResponse>builder()
@@ -593,6 +626,15 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
     }
 
     private ClassSummaryResponse mapClassToSummaryResponse(CourseClass c) {
+        return mapClassToSummaryResponse(c, null, null, null);
+    }
+
+    private ClassSummaryResponse mapClassToSummaryResponse(
+            CourseClass c,
+            Long completedSessionsOpt,
+            List<ClassSchedule> schedulesOpt,
+            LocalDate firstSessionDateOpt
+    ) {
         int max = c.getMaxStudents() != null ? c.getMaxStudents() : 0;
         int current = c.getCurrentStudents() != null ? c.getCurrentStudents() : 0;
         int remaining = Math.max(0, max - current);
@@ -605,15 +647,17 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
                     : c.getTeacher().getEmail();
         }
 
-        long completedSessions = scheduledSessionRepository.countByCourseClassIdAndStatusAndIsDeletedFalse(
-                c.getId(), SessionStatus.COMPLETED);
+        long completedSessions = completedSessionsOpt != null
+                ? completedSessionsOpt
+                : scheduledSessionRepository.countByCourseClassIdAndStatusAndIsDeletedFalse(c.getId(), SessionStatus.COMPLETED);
 
         int totalSessions = (c.getCourse() != null && c.getCourse().getTotalSessions() != null)
                 ? c.getCourse().getTotalSessions()
                 : 24;
 
-        List<ClassSchedule> schedules = classScheduleRepository
-                .findByCourseClassIdAndIsDeletedFalseOrderByDayOfWeekAscStartTimeAsc(c.getId());
+        List<ClassSchedule> schedules = schedulesOpt != null
+                ? schedulesOpt
+                : classScheduleRepository.findByCourseClassIdAndIsDeletedFalseOrderByDayOfWeekAscStartTimeAsc(c.getId());
 
         List<ClassScheduleResponse> scheduleResponses = schedules.stream()
                 .map(s -> ClassScheduleResponse.builder()
@@ -627,16 +671,17 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
                         .build())
                 .collect(Collectors.toList());
 
-        // Nếu lớp học chưa có bản ghi trong class_schedules nhưng có schedule_text, tự
-        // động trích xuất
+        // Nếu lớp học chưa có bản ghi trong class_schedules nhưng có schedule_text, tự động trích xuất
         if (scheduleResponses.isEmpty() && c.getScheduleText() != null && !c.getScheduleText().isBlank()) {
             scheduleResponses = parseScheduleTextToResponses(c.getScheduleText());
         }
 
-        LocalDate firstSessionDate = scheduledSessionRepository
-                .findFirstByCourseClassIdAndIsDeletedFalseOrderBySessionNumberAsc(c.getId())
-                .map(ScheduledSession::getSessionDate)
-                .orElse(c.getStartDate());
+        LocalDate firstSessionDate = firstSessionDateOpt != null
+                ? firstSessionDateOpt
+                : scheduledSessionRepository
+                        .findFirstByCourseClassIdAndIsDeletedFalseOrderBySessionNumberAsc(c.getId())
+                        .map(ScheduledSession::getSessionDate)
+                        .orElse(c.getStartDate());
 
         return ClassSummaryResponse.builder()
                 .id(c.getId())

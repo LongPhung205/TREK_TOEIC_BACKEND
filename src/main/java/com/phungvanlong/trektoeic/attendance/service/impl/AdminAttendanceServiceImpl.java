@@ -303,6 +303,15 @@ public class AdminAttendanceServiceImpl implements AdminAttendanceService {
             LocalDateTime toTime
     ) {
         return (root, query, cb) -> {
+            if (query != null && query.getResultType() != Long.class && query.getResultType() != long.class) {
+                root.fetch("shift", jakarta.persistence.criteria.JoinType.LEFT);
+                jakarta.persistence.criteria.Fetch<AttendanceRecord, Account> teacherFetch = root.fetch("teacher", jakarta.persistence.criteria.JoinType.LEFT);
+                teacherFetch.fetch("userProfile", jakarta.persistence.criteria.JoinType.LEFT);
+                root.fetch("campus", jakarta.persistence.criteria.JoinType.LEFT);
+                root.fetch("checkInCredential", jakarta.persistence.criteria.JoinType.LEFT);
+                root.fetch("checkOutCredential", jakarta.persistence.criteria.JoinType.LEFT);
+            }
+
             List<Predicate> predicates = new ArrayList<>();
             if (campusId != null) {
                 predicates.add(cb.equal(root.get("campus").get("id"), campusId));

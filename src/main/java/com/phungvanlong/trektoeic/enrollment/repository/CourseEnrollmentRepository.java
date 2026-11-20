@@ -20,10 +20,12 @@ import java.util.Optional;
 @Repository
 public interface CourseEnrollmentRepository extends JpaRepository<CourseEnrollment, Long> {
 
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"courseClass", "courseClass.course", "voucher"})
     Optional<CourseEnrollment> findByEnrollmentCodeAndIsDeletedFalse(String enrollmentCode);
 
     boolean existsByEnrollmentCode(String enrollmentCode);
 
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"courseClass", "courseClass.course", "voucher"})
     Page<CourseEnrollment> findByAccountIdAndIsDeletedFalseOrderByCreatedAtDesc(Long accountId, Pageable pageable);
 
     /**

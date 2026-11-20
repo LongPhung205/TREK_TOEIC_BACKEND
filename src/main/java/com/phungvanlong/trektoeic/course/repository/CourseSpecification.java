@@ -23,6 +23,10 @@ public final class CourseSpecification {
 
     public static Specification<Course> filter(CourseFilterRequest filter) {
         return (root, query, criteriaBuilder) -> {
+            if (query != null && query.getResultType() != Long.class && query.getResultType() != long.class) {
+                root.fetch("category", JoinType.LEFT);
+            }
+
             List<Predicate> predicates = new ArrayList<>();
 
             // 1. Soft delete check

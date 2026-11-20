@@ -4,6 +4,7 @@ import com.phungvanlong.trektoeic.payment.entity.PaymentTransaction;
 import com.phungvanlong.trektoeic.payment.enums.PaymentStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -15,20 +16,27 @@ import java.util.Optional;
 @Repository
 public interface PaymentTransactionRepository extends JpaRepository<PaymentTransaction, Long> {
 
+    @EntityGraph(attributePaths = {"enrollment", "enrollment.courseClass", "enrollment.courseClass.course", "account", "method"})
     Optional<PaymentTransaction> findByTransactionCode(String transactionCode);
 
+    @EntityGraph(attributePaths = {"enrollment", "enrollment.courseClass", "enrollment.courseClass.course", "account", "method"})
     Optional<PaymentTransaction> findByReferenceCode(String referenceCode);
 
     List<PaymentTransaction> findByEnrollmentId(Long enrollmentId);
 
+    @EntityGraph(attributePaths = {"enrollment", "enrollment.courseClass", "enrollment.courseClass.course", "account", "method"})
     Optional<PaymentTransaction> findTopByEnrollmentIdOrderByCreatedAtDesc(Long enrollmentId);
 
+    @EntityGraph(attributePaths = {"enrollment", "enrollment.courseClass", "enrollment.courseClass.course", "account", "method"})
     Page<PaymentTransaction> findByAccountIdOrderByCreatedAtDesc(Long accountId, Pageable pageable);
 
+    @EntityGraph(attributePaths = {"enrollment", "enrollment.courseClass", "enrollment.courseClass.course", "account", "method"})
     Page<PaymentTransaction> findByAccountIdAndStatusOrderByCreatedAtDesc(Long accountId, PaymentStatus status, Pageable pageable);
 
+    @EntityGraph(attributePaths = {"enrollment", "enrollment.courseClass", "enrollment.courseClass.course", "account", "method"})
     Page<PaymentTransaction> findAllByOrderByCreatedAtDesc(Pageable pageable);
 
+    @EntityGraph(attributePaths = {"enrollment", "enrollment.courseClass", "enrollment.courseClass.course", "account", "method"})
     Page<PaymentTransaction> findByStatusOrderByCreatedAtDesc(PaymentStatus status, Pageable pageable);
 
     long countByStatus(PaymentStatus status);
