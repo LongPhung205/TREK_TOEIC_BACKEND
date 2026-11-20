@@ -4,6 +4,7 @@ import com.phungvanlong.trektoeic.account.entity.Account;
 import com.phungvanlong.trektoeic.account.entity.UserProfile;
 import com.phungvanlong.trektoeic.account.repository.AccountRepository;
 import com.phungvanlong.trektoeic.attendance.dto.response.AttendanceAdjustmentResponse;
+import com.phungvanlong.trektoeic.attendance.dto.response.AttendanceRecordDetailResponse;
 import com.phungvanlong.trektoeic.attendance.entity.AttendanceAdjustment;
 import com.phungvanlong.trektoeic.attendance.entity.AttendanceRecord;
 import com.phungvanlong.trektoeic.attendance.entity.TeachingShift;
@@ -23,6 +24,10 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 
@@ -153,6 +158,21 @@ class AdminAttendanceServiceTest {
         AppException ex = assertThrows(AppException.class, () -> service.rejectAdjustment(50L, 1L, "Ly do khong hop le"));
         assertEquals(ErrorCode.ATTENDANCE_ADJUSTMENT_ALREADY_REVIEWED, ex.getErrorCode());
         verify(adjustmentRepository, never()).save(any());
+    }
+
+    @Test
+    void testGetAttendanceRecords_Success() {
+        Pageable pageable = PageRequest.of(0, 10);
+        when(attendanceRecordRepository.findAll(any(Specification.class), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(record)));
+
+        Page<AttendanceRecordDetailResponse> result = service.getAttendanceRecords(
+                campus.getId(), teacher.getId(), AttendanceRecordStatus.VALID, null, null, pageable
+        );
+
+        assertNotNull(result);
+        assertEquals(1, result.getTotalElements());
+        assertEquals(100L, result.getContent().get(0).getId());
     }
 
     @Test

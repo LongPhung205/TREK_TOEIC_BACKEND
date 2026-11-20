@@ -26,7 +26,7 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import jakarta.persistence.criteria.Predicate;
+import com.phungvanlong.trektoeic.attendance.repository.AttendanceRecordSpecification;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -34,10 +34,7 @@ import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
 import java.util.List;
-import jakarta.persistence.criteria.Fetch;
-import jakarta.persistence.criteria.JoinType;
 
 @Service
 @RequiredArgsConstructor
@@ -70,7 +67,7 @@ public class AdminAttendanceServiceImpl implements AdminAttendanceService {
                         Sort.by(Sort.Direction.DESC, CHECK_IN_TIME)
                 );
 
-        Specification<AttendanceRecord> spec = buildFilterSpecification(campusId, teacherId, status, fromTime, toTime);
+        Specification<AttendanceRecord> spec = AttendanceRecordSpecification.filter(campusId, teacherId, status, fromTime, toTime);
         Page<AttendanceRecord> records = attendanceRecordRepository.findAll(spec, effectivePageable);
         return records.map(this::mapToRecordDetailResponse);
     }
@@ -159,7 +156,7 @@ public class AdminAttendanceServiceImpl implements AdminAttendanceService {
             LocalDateTime fromTime,
             LocalDateTime toTime
     ) {
-        Specification<AttendanceRecord> spec = buildFilterSpecification(campusId, teacherId, null, fromTime, toTime);
+        Specification<AttendanceRecord> spec = AttendanceRecordSpecification.filter(campusId, teacherId, null, fromTime, toTime);
         List<AttendanceRecord> records = attendanceRecordRepository.findAll(spec, Sort.by(Sort.Direction.DESC, CHECK_IN_TIME));
 
         try (Workbook workbook = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
@@ -266,42 +263,5 @@ public class AdminAttendanceServiceImpl implements AdminAttendanceService {
 
     private AttendanceAdjustmentResponse mapToAdjustmentResponse(AttendanceAdjustment a) {
         return attendanceMapper.toAdjustmentResponse(a);
-    }
-
-    private Specification<AttendanceRecord> buildFilterSpecification(
-            Long campusId,
-            Long teacherId,
-            AttendanceRecordStatus status,
-            LocalDateTime fromTime,
-            LocalDateTime toTime
-    ) {
-        return (root, query, cb) -> {
-            if (query != null && query.getResultType() != Long.class && query.getResultType() != long.class) {
-                root.fetch("shift", JoinType.LEFT);
-                Fetch<AttendanceRecord, Account> teacherFetch = root.fetch("teacher", JoinType.LEFT);
-                teacherFetch.fetch("userProfile", JoinType.LEFT);
-                root.fetch("campus", JoinType.LEFT);
-                root.fetch("checkInCredential", JoinType.LEFT);
-                root.fetch("checkOutCredential", JoinType.LEFT);
-            }
-
-            List<Predicate> predicates = new ArrayList<>();
-            if (campusId != null) {
-                predicates.add(cb.equal(root.get("campus").get("id"), campusId));
-            }
-            if (teacherId != null) {
-                predicates.add(cb.equal(root.get("teacher").get("id"), teacherId));
-            }
-            if (status != null) {
-                predicates.add(cb.equal(root.get("attendanceStatus"), status));
-            }
-            if (fromTime != null) {
-                predicates.add(cb.greaterThanOrEqualTo(root.get(CHECK_IN_TIME), fromTime));
-            }
-            if (toTime != null) {
-                predicates.add(cb.lessThanOrEqualTo(root.get(CHECK_IN_TIME), toTime));
-            }
-            return cb.and(predicates.toArray(new Predicate[0]));
-        };
     }
 }
