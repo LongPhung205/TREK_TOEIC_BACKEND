@@ -12,6 +12,8 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDate;
+import com.phungvanlong.trektoeic.schedule.dto.request.ClassScheduleItemRequest;
+import java.util.List;
 
 /**
  * Request payload for updating an existing course class.
@@ -55,5 +57,5 @@ public class UpdateClassRequest {
 
     private Long teacherId;
 
-    private java.util.List<com.phungvanlong.trektoeic.schedule.dto.request.ClassScheduleItemRequest> schedules;
+    private List<ClassScheduleItemRequest> schedules;
 }

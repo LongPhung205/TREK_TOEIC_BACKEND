@@ -31,6 +31,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import java.util.List;
 
 /**
  * Controller cho Phân hệ Thi trực tuyến & Luyện đề TOEIC (FC_thitructuyen).
@@ -51,7 +52,7 @@ public class StudentExamController {
 
     @GetMapping("/series")
     @Operation(summary = "TT01: Lấy danh sách bộ đề thi TOEIC đã xuất bản cho học viên")
-    public ResponseEntity<ApiResponse<java.util.List<TestSeriesResponse>>> getAllSeries() {
+    public ResponseEntity<ApiResponse<List<TestSeriesResponse>>> getAllSeries() {
         return ResponseEntity.ok(ApiResponse.success(testSeriesService.getAllSeries()));
     }
 

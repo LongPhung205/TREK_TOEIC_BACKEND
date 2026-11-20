@@ -13,23 +13,28 @@ import org.springframework.stereotype.Repository;
 
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Modifying;
+import java.time.LocalDate;
+import java.util.Collection;
 
 /**
  * Spring Data JPA repository for CourseClass with Pessimistic Locking support.
  */
 @Repository
-public interface CourseClassRepository extends JpaRepository<CourseClass, Long>, org.springframework.data.jpa.repository.JpaSpecificationExecutor<CourseClass> {
+public interface CourseClassRepository extends JpaRepository<CourseClass, Long>, JpaSpecificationExecutor<CourseClass> {
 
-    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"teacher", "teacher.userProfile", "course"})
+    @EntityGraph(attributePaths = {"teacher", "teacher.userProfile", "course"})
     List<CourseClass> findByCourseIdAndIsDeletedFalseOrderByStartDateAsc(Long courseId);
 
-    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"teacher", "teacher.userProfile", "course"})
+    @EntityGraph(attributePaths = {"teacher", "teacher.userProfile", "course"})
     List<CourseClass> findByCourseIdAndStatusAndIsDeletedFalseOrderByStartDateAsc(Long courseId, ClassStatus status);
 
-    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"teacher", "teacher.userProfile", "course"})
+    @EntityGraph(attributePaths = {"teacher", "teacher.userProfile", "course"})
     Optional<CourseClass> findByIdAndIsDeletedFalse(Long id);
 
-    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"teacher", "teacher.userProfile", "course"})
+    @EntityGraph(attributePaths = {"teacher", "teacher.userProfile", "course"})
     Optional<CourseClass> findByClassCodeAndIsDeletedFalse(String classCode);
 
     boolean existsByClassCodeAndIsDeletedFalse(String classCode);
@@ -50,13 +55,13 @@ public interface CourseClassRepository extends JpaRepository<CourseClass, Long>,
 
     long countByIsDeletedFalse();
 
-    @org.springframework.data.jpa.repository.Modifying
+    @Modifying
     @Query("UPDATE CourseClass c SET c.status = :newStatus WHERE c.startDate <= :today AND c.status IN :eligibleStatuses AND c.isDeleted = false")
-    int autoTransitionClassesToStatus(@Param("today") java.time.LocalDate today,
-                                      @Param("eligibleStatuses") java.util.Collection<ClassStatus> eligibleStatuses,
+    int autoTransitionClassesToStatus(@Param("today") LocalDate today,
+                                      @Param("eligibleStatuses") Collection<ClassStatus> eligibleStatuses,
                                       @Param("newStatus") ClassStatus newStatus);
 
-    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"teacher", "teacher.userProfile", "course"})
+    @EntityGraph(attributePaths = {"teacher", "teacher.userProfile", "course"})
     List<CourseClass> findByIsDeletedFalseOrderByStartDateAsc();
 
     /**
@@ -65,10 +70,10 @@ public interface CourseClassRepository extends JpaRepository<CourseClass, Long>,
     @Query("SELECT c.course.id, COUNT(c) FROM CourseClass c WHERE c.course.id IN :courseIds AND c.status = :status AND c.isDeleted = false GROUP BY c.course.id")
     List<Object[]> countOpenClassesByCourseIds(@Param("courseIds") List<Long> courseIds, @Param("status") ClassStatus status);
 
-    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"teacher", "teacher.userProfile", "course"})
+    @EntityGraph(attributePaths = {"teacher", "teacher.userProfile", "course"})
     List<CourseClass> findByCourseIdInAndIsDeletedFalseOrderByStartDateAsc(List<Long> courseIds);
 
-    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"teacher", "teacher.userProfile", "course"})
+    @EntityGraph(attributePaths = {"teacher", "teacher.userProfile", "course"})
     List<CourseClass> findByTeacherIdAndIsDeletedFalseOrderByStartDateAsc(Long teacherId);
 
     long countByTeacherIdAndStatusAndIsDeletedFalse(Long teacherId, ClassStatus status);

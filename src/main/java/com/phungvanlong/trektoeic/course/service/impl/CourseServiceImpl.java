@@ -238,7 +238,7 @@ public class CourseServiceImpl implements CourseService {
                 .endDate(endDate)
                 .maxStudents(request.getMaxStudents())
                 .currentStudents(0)
-                .status(request.getStartDate() != null && !request.getStartDate().isAfter(java.time.LocalDate.now()) ? ClassStatus.IN_PROGRESS : ClassStatus.OPEN)
+                .status(request.getStartDate() != null && !request.getStartDate().isAfter(LocalDate.now()) ? ClassStatus.IN_PROGRESS : ClassStatus.OPEN)
                 .bannerUrl(request.getBannerUrl() != null && !request.getBannerUrl().isBlank() ? request.getBannerUrl().trim() : null)
                 .build();
 

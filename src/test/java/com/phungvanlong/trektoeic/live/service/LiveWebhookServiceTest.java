@@ -22,6 +22,7 @@ import java.util.Optional;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
+import java.time.Duration;
 
 @ExtendWith(MockitoExtension.class)
 class LiveWebhookServiceTest {
@@ -74,7 +75,7 @@ class LiveWebhookServiceTest {
         liveWebhookService.handleEvent(event);
 
         verify(participantRepository, times(1)).save(any(RoomParticipant.class));
-        verify(valueOperations, times(1)).set(eq("livekit:session:10:user:201:connected_at"), any(), any(java.time.Duration.class));
+        verify(valueOperations, times(1)).set(eq("livekit:session:10:user:201:connected_at"), any(), any(Duration.class));
     }
 
     @Test
@@ -91,7 +92,7 @@ class LiveWebhookServiceTest {
         liveWebhookService.handleEvent(event);
 
         verify(participantRepository, never()).save(any(RoomParticipant.class));
-        verify(valueOperations, times(1)).set(eq("livekit:session:10:user:201:connected_at"), any(), any(java.time.Duration.class));
+        verify(valueOperations, times(1)).set(eq("livekit:session:10:user:201:connected_at"), any(), any(Duration.class));
     }
 
     @Test

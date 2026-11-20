@@ -35,6 +35,8 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import jakarta.persistence.criteria.Fetch;
+import jakarta.persistence.criteria.JoinType;
 
 @Service
 @RequiredArgsConstructor
@@ -304,12 +306,12 @@ public class AdminAttendanceServiceImpl implements AdminAttendanceService {
     ) {
         return (root, query, cb) -> {
             if (query != null && query.getResultType() != Long.class && query.getResultType() != long.class) {
-                root.fetch("shift", jakarta.persistence.criteria.JoinType.LEFT);
-                jakarta.persistence.criteria.Fetch<AttendanceRecord, Account> teacherFetch = root.fetch("teacher", jakarta.persistence.criteria.JoinType.LEFT);
-                teacherFetch.fetch("userProfile", jakarta.persistence.criteria.JoinType.LEFT);
-                root.fetch("campus", jakarta.persistence.criteria.JoinType.LEFT);
-                root.fetch("checkInCredential", jakarta.persistence.criteria.JoinType.LEFT);
-                root.fetch("checkOutCredential", jakarta.persistence.criteria.JoinType.LEFT);
+                root.fetch("shift", JoinType.LEFT);
+                Fetch<AttendanceRecord, Account> teacherFetch = root.fetch("teacher", JoinType.LEFT);
+                teacherFetch.fetch("userProfile", JoinType.LEFT);
+                root.fetch("campus", JoinType.LEFT);
+                root.fetch("checkInCredential", JoinType.LEFT);
+                root.fetch("checkOutCredential", JoinType.LEFT);
             }
 
             List<Predicate> predicates = new ArrayList<>();

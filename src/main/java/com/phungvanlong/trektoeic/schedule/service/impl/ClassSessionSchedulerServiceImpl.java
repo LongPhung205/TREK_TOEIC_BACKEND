@@ -41,6 +41,10 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.*;
 import java.util.stream.Collectors;
+import org.springframework.scheduling.annotation.Scheduled;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.sql.Date;
 
 @Slf4j
 @Service
@@ -332,7 +336,7 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
             for (Object[] row : dateRows) {
                 if (row[1] instanceof LocalDate ld) {
                     firstDateMap.put((Long) row[0], ld);
-                } else if (row[1] instanceof java.sql.Date sd) {
+                } else if (row[1] instanceof Date sd) {
                     firstDateMap.put((Long) row[0], sd.toLocalDate());
                 }
             }
@@ -549,7 +553,7 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
         return updated;
     }
 
-    @org.springframework.scheduling.annotation.Scheduled(fixedRate = 300000)
+    @Scheduled(fixedRate = 300000)
     @Transactional
     public void sweepStartedClassesScheduled() {
         autoTransitionStartedClasses();
@@ -743,7 +747,7 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
 
         LocalTime startTime = LocalTime.of(18, 0);
         LocalTime endTime = LocalTime.of(20, 0);
-        java.util.regex.Matcher timeMatcher = java.util.regex.Pattern
+        Matcher timeMatcher = Pattern
                 .compile("(\\d{1,2}:\\d{2})\\s*[-–]\\s*(\\d{1,2}:\\d{2})").matcher(text);
         if (timeMatcher.find()) {
             String s1 = timeMatcher.group(1).length() == 4 ? "0" + timeMatcher.group(1) : timeMatcher.group(1);
@@ -755,12 +759,12 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
         String dayPart = text.contains("(") ? text.substring(0, text.indexOf('(')) : text;
         List<Integer> days = new ArrayList<>();
 
-        if (java.util.regex.Pattern.compile("chủ nhật|cn", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(dayPart)
+        if (Pattern.compile("chủ nhật|cn", Pattern.CASE_INSENSITIVE).matcher(dayPart)
                 .find()) {
             days.add(8);
         }
 
-        java.util.regex.Matcher dayMatcher = java.util.regex.Pattern.compile("[2-7]").matcher(dayPart);
+        Matcher dayMatcher = Pattern.compile("[2-7]").matcher(dayPart);
         while (dayMatcher.find()) {
             int d = Integer.parseInt(dayMatcher.group());
             if (!days.contains(d)) {
@@ -812,7 +816,7 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
 
         LocalTime startTime = LocalTime.of(18, 0);
         LocalTime endTime = LocalTime.of(20, 0);
-        java.util.regex.Matcher timeMatcher = java.util.regex.Pattern
+        Matcher timeMatcher = Pattern
                 .compile("(\\d{1,2}:\\d{2})\\s*[-–]\\s*(\\d{1,2}:\\d{2})").matcher(text);
         if (timeMatcher.find()) {
             String s1 = timeMatcher.group(1).length() == 4 ? "0" + timeMatcher.group(1) : timeMatcher.group(1);
@@ -824,12 +828,12 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
         String dayPart = text.contains("(") ? text.substring(0, text.indexOf('(')) : text;
         List<Integer> days = new ArrayList<>();
 
-        if (java.util.regex.Pattern.compile("chủ nhật|cn", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(dayPart)
+        if (Pattern.compile("chủ nhật|cn", Pattern.CASE_INSENSITIVE).matcher(dayPart)
                 .find()) {
             days.add(8);
         }
 
-        java.util.regex.Matcher dayMatcher = java.util.regex.Pattern.compile("[2-7]").matcher(dayPart);
+        Matcher dayMatcher = Pattern.compile("[2-7]").matcher(dayPart);
         while (dayMatcher.find()) {
             int d = Integer.parseInt(dayMatcher.group());
             if (!days.contains(d)) {

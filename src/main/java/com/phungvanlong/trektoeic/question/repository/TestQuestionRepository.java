@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface TestQuestionRepository extends JpaRepository<TestQuestion, Long> {
@@ -17,9 +18,9 @@ public interface TestQuestionRepository extends JpaRepository<TestQuestion, Long
 
     boolean existsByTestIdAndQuestionId(Long testId, Long questionId);
 
-    java.util.Optional<TestQuestion> findByTestIdAndQuestionId(Long testId, Long questionId);
+    Optional<TestQuestion> findByTestIdAndQuestionId(Long testId, Long questionId);
 
-    java.util.Optional<TestQuestion> findFirstByTestIdOrderByDisplayOrderDesc(Long testId);
+    Optional<TestQuestion> findFirstByTestIdOrderByDisplayOrderDesc(Long testId);
 
     long countByTestId(Long testId);
 }

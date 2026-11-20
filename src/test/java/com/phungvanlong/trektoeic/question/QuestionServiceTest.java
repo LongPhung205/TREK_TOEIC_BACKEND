@@ -40,6 +40,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import java.util.Map;
 
 @ExtendWith(MockitoExtension.class)
 class QuestionServiceTest {
@@ -341,7 +342,7 @@ class QuestionServiceTest {
         when(passageRepository.count()).thenReturn(350L);
         when(batchRepository.count()).thenReturn(10L);
 
-        java.util.Map<String, Object> stats = questionService.getStats();
+        Map<String, Object> stats = questionService.getStats();
 
         assertThat(stats.get("totalTests")).isEqualTo(10L);
         assertThat(stats.get("totalQuestions")).isEqualTo(2000L);

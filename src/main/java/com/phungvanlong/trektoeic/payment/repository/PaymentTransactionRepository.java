@@ -12,6 +12,7 @@ import org.springframework.stereotype.Repository;
 
 import java.util.List;
 import java.util.Optional;
+import java.math.BigDecimal;
 
 @Repository
 public interface PaymentTransactionRepository extends JpaRepository<PaymentTransaction, Long> {
@@ -42,5 +43,5 @@ public interface PaymentTransactionRepository extends JpaRepository<PaymentTrans
     long countByStatus(PaymentStatus status);
 
     @Query("SELECT COALESCE(SUM(t.amount), 0) FROM PaymentTransaction t WHERE t.status = 'SUCCESS'")
-    java.math.BigDecimal sumSuccessfulPaymentAmount();
+    BigDecimal sumSuccessfulPaymentAmount();
 }

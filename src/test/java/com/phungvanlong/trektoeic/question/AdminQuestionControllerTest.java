@@ -55,6 +55,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import java.util.Map;
 
 @ExtendWith(MockitoExtension.class)
 class AdminQuestionControllerTest {
@@ -501,7 +502,7 @@ class AdminQuestionControllerTest {
     @Test
     @DisplayName("Should get question stats successfully")
     void testGetStats_Success() throws Exception {
-        java.util.Map<String, Object> stats = java.util.Map.of(
+        Map<String, Object> stats = Map.of(
                 "totalTests", 10L,
                 "totalQuestions", 2000L,
                 "totalPassages", 350L,

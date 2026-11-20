@@ -11,13 +11,14 @@ import org.springframework.stereotype.Repository;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface ScheduledSessionRepository extends JpaRepository<ScheduledSession, Long>, JpaSpecificationExecutor<ScheduledSession> {
 
     List<ScheduledSession> findByCourseClassIdAndIsDeletedFalseOrderBySessionNumberAsc(Long classId);
 
-    java.util.Optional<ScheduledSession> findFirstByCourseClassIdAndIsDeletedFalseOrderBySessionNumberAsc(Long classId);
+    Optional<ScheduledSession> findFirstByCourseClassIdAndIsDeletedFalseOrderBySessionNumberAsc(Long classId);
 
     List<ScheduledSession> findByCourseClassIdAndSessionDateBetweenAndIsDeletedFalseOrderBySessionDateAscStartTimeAsc(
             Long classId, LocalDate startDate, LocalDate endDate);

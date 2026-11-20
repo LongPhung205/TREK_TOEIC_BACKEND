@@ -41,6 +41,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
+import java.util.Locale;
 
 @Service
 @RequiredArgsConstructor
@@ -204,7 +205,7 @@ public class AttendanceServiceImpl implements AttendanceService {
                 ? request.getCustomMessage()
                 : "Cảnh báo chuyên cần: Tỷ lệ tham gia buổi học của bạn đang ở mức " + enrollment.getAttendanceRate() + "%. Vui lòng liên hệ giáo viên để cải thiện.";
 
-        enrollment.setRiskNotes((enrollment.getRiskNotes() != null ? enrollment.getRiskNotes() + "\n" : "") + "[Cảnh báo gửi lúc " + java.time.LocalDateTime.now() + "]: " + message);
+        enrollment.setRiskNotes((enrollment.getRiskNotes() != null ? enrollment.getRiskNotes() + "\n" : "") + "[Cảnh báo gửi lúc " + LocalDateTime.now() + "]: " + message);
         courseEnrollmentRepository.save(enrollment);
 
         log.info("Sent warning alert to student {} (email: {}) in class {}: {}", studentId, enrollment.getStudentEmail(), classId, message);
@@ -580,7 +581,7 @@ public class AttendanceServiceImpl implements AttendanceService {
             sb.append(e.getStudentPhone() != null ? e.getStudentPhone() : "").append(",");
             sb.append(e.getEntryTestScore() != null ? e.getEntryTestScore() : "").append(",");
             sb.append(e.getTargetScore() != null ? e.getTargetScore() : "").append(",");
-            sb.append(String.format(java.util.Locale.US, "%.1f", e.getAttendanceRate() != null ? e.getAttendanceRate() : 0.0)).append("%,");
+            sb.append(String.format(Locale.US, "%.1f", e.getAttendanceRate() != null ? e.getAttendanceRate() : 0.0)).append("%,");
             sb.append(attended).append(",");
             sb.append(absent).append(",");
             sb.append(e.getRiskWarningLevel() != null ? e.getRiskWarningLevel().getDescription() : "Bình thường").append(",");

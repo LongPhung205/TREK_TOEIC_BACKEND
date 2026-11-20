@@ -13,6 +13,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.jpa.repository.EntityGraph;
 
 /**
  * Spring Data JPA repository for CourseEnrollment.
@@ -20,12 +21,12 @@ import java.util.Optional;
 @Repository
 public interface CourseEnrollmentRepository extends JpaRepository<CourseEnrollment, Long> {
 
-    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"courseClass", "courseClass.course", "voucher"})
+    @EntityGraph(attributePaths = {"courseClass", "courseClass.course", "voucher"})
     Optional<CourseEnrollment> findByEnrollmentCodeAndIsDeletedFalse(String enrollmentCode);
 
     boolean existsByEnrollmentCode(String enrollmentCode);
 
-    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"courseClass", "courseClass.course", "voucher"})
+    @EntityGraph(attributePaths = {"courseClass", "courseClass.course", "voucher"})
     Page<CourseEnrollment> findByAccountIdAndIsDeletedFalseOrderByCreatedAtDesc(Long accountId, Pageable pageable);
 
     /**

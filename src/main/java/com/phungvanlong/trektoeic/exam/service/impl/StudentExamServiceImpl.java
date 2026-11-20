@@ -64,6 +64,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
 
 @Service
 @RequiredArgsConstructor
@@ -133,16 +135,16 @@ public class StudentExamServiceImpl implements StudentExamService {
             // Filter by student attempted / not attempted at SQL level
             if (currentUserId != null && statusFilter != null) {
                 if ("ATTEMPTED".equalsIgnoreCase(statusFilter)) {
-                    jakarta.persistence.criteria.Subquery<Long> subquery = query.subquery(Long.class);
-                    jakarta.persistence.criteria.Root<ExamAttempt> attemptRoot = subquery.from(ExamAttempt.class);
+                    Subquery<Long> subquery = query.subquery(Long.class);
+                    Root<ExamAttempt> attemptRoot = subquery.from(ExamAttempt.class);
                     subquery.select(attemptRoot.get("test").get("id"))
                             .where(
                                     cb.equal(attemptRoot.get("account").get("id"), currentUserId),
                                     cb.equal(attemptRoot.get("status"), AttemptStatus.COMPLETED));
                     predicates.add(root.get("id").in(subquery));
                 } else if ("NOT_ATTEMPTED".equalsIgnoreCase(statusFilter)) {
-                    jakarta.persistence.criteria.Subquery<Long> subquery = query.subquery(Long.class);
-                    jakarta.persistence.criteria.Root<ExamAttempt> attemptRoot = subquery.from(ExamAttempt.class);
+                    Subquery<Long> subquery = query.subquery(Long.class);
+                    Root<ExamAttempt> attemptRoot = subquery.from(ExamAttempt.class);
                     subquery.select(attemptRoot.get("test").get("id"))
                             .where(
                                     cb.equal(attemptRoot.get("account").get("id"), currentUserId),
