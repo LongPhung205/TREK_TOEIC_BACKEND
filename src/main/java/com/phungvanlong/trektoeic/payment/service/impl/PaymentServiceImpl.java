@@ -92,6 +92,31 @@ public class PaymentServiceImpl implements PaymentService {
             throw new AppException(ErrorCode.USER_NOT_FOUND);
         }
 
+        CourseClass courseClass = enrollment.getCourseClass();
+        String courseName = courseClass != null && courseClass.getCourse() != null ? courseClass.getCourse().getCourseName() : "Khóa học TOEIC";
+        String className = courseClass != null ? courseClass.getClassName() : "";
+
+        // Check if an unexpired PENDING transaction already exists for this enrollment (prevents duplicate transaction storm)
+        Optional<PaymentTransaction> existingActiveTx = transactionRepository
+                .findFirstByEnrollmentIdAndStatusAndExpiresAtAfter(enrollment.getId(), PaymentStatus.PENDING, LocalDateTime.now());
+
+        if (existingActiveTx.isPresent()) {
+            PaymentTransaction activeTx = existingActiveTx.get();
+            log.info("Reusing existing active payment transaction: {} for enrollment: {}",
+                    activeTx.getTransactionCode(), enrollment.getEnrollmentCode());
+            return SepayInitResponse.builder()
+                    .transactionCode(activeTx.getTransactionCode())
+                    .checkoutUrl(activeTx.getCheckoutUrl())
+                    .amount(activeTx.getAmount())
+                    .referenceCode(activeTx.getReferenceCode())
+                    .expiresAt(activeTx.getExpiresAt())
+                    .enrollmentCode(enrollment.getEnrollmentCode())
+                    .courseName(courseName)
+                    .className(className)
+                    .studentName(enrollment.getStudentName())
+                    .build();
+        }
+
         PaymentMethod method = methodRepository.findByMethodCode("SEPAY_SANDBOX")
                 .orElseGet(() -> methodRepository.save(PaymentMethod.builder()
                         .methodCode("SEPAY_SANDBOX")
@@ -106,9 +131,6 @@ public class PaymentServiceImpl implements PaymentService {
         LocalDateTime expiresAt = LocalDateTime.now().plusMinutes(sepayProperties.getTransactionTimeoutMinutes());
 
         // Construct SePay Checkout Gateway URL
-        CourseClass courseClass = enrollment.getCourseClass();
-        String courseName = courseClass != null && courseClass.getCourse() != null ? courseClass.getCourse().getCourseName() : "Khóa học TOEIC";
-        String className = courseClass != null ? courseClass.getClassName() : "";
 
         String returnUrlWithParams = UriComponentsBuilder.fromUriString(sepayProperties.getReturnUrl())
                 .queryParam("orderCode", referenceCode)
