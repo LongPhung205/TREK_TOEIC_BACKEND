@@ -47,52 +47,61 @@ public class EnrollmentScheduler {
         log.info("Found {} expired enrollments to revoke.", expiredList.size());
 
         for (CourseEnrollment candidate : expiredList) {
-            // Acquire pessimistic write lock before evaluating expiration
-            CourseEnrollment enrollment = enrollmentRepository.findByIdWithLock(candidate.getId())
-                    .orElse(candidate);
-
-            // If already marked PAID concurrently by a webhook, do not revoke!
-            if (enrollment.getStatus() == EnrollmentStatus.PAID) {
-                log.info("Enrollment {} was already paid concurrently. Skipping expiration sweep.", enrollment.getEnrollmentCode());
-                continue;
-            }
-
-            enrollment.setStatus(EnrollmentStatus.EXPIRED);
-
-            // Reclaim seat in CourseClass with lock
-            CourseClass courseClass = enrollment.getCourseClass();
-            if (courseClass != null) {
-                CourseClass lockedClass = courseClassRepository.findByIdWithLock(courseClass.getId())
-                        .orElse(courseClass);
-                int currentStudents = lockedClass.getCurrentStudents();
-                if (currentStudents > 0) {
-                    lockedClass.setCurrentStudents(currentStudents - 1);
-                }
-                if (lockedClass.getStatus() == ClassStatus.FULL) {
-                    lockedClass.setStatus(ClassStatus.OPEN);
-                }
-                courseClassRepository.save(lockedClass);
-                log.info("Revoked seat in class {} (new current: {}/{}) for expired enrollment {}",
-                        lockedClass.getClassCode(), lockedClass.getCurrentStudents(), lockedClass.getMaxStudents(),
-                        enrollment.getEnrollmentCode());
-            }
-
-            // Refund promotion voucher used count if applied
-            PromotionVoucher voucher = enrollment.getVoucher();
-            if (voucher != null) {
-                int usedCount = voucher.getUsedCount();
-                if (usedCount > 0) {
-                    voucher.setUsedCount(usedCount - 1);
-                }
-                promotionVoucherRepository.save(voucher);
-                log.info("Refunded voucher usage for code {} (new usedCount: {}) for expired enrollment {}",
-                        voucher.getVoucherCode(), voucher.getUsedCount(), enrollment.getEnrollmentCode());
-            }
-
-            enrollmentRepository.save(enrollment);
+            revokeSingleEnrollment(candidate);
         }
 
         log.info("Finished revoking {} expired enrollments successfully.", expiredList.size());
+    }
+
+    private void revokeSingleEnrollment(CourseEnrollment candidate) {
+        // Acquire pessimistic write lock before evaluating expiration
+        CourseEnrollment enrollment = enrollmentRepository.findByIdWithLock(candidate.getId())
+                .orElse(candidate);
+
+        // If already marked PAID concurrently by a webhook, do not revoke!
+        if (enrollment.getStatus() == EnrollmentStatus.PAID) {
+            log.info("Enrollment {} was already paid concurrently. Skipping expiration sweep.", enrollment.getEnrollmentCode());
+            return;
+        }
+
+        enrollment.setStatus(EnrollmentStatus.EXPIRED);
+
+        reclaimSeat(enrollment.getCourseClass(), enrollment.getEnrollmentCode());
+        refundVoucherUsage(enrollment.getVoucher(), enrollment.getEnrollmentCode());
+
+        enrollmentRepository.save(enrollment);
+    }
+
+    private void reclaimSeat(CourseClass courseClass, String enrollmentCode) {
+        if (courseClass == null) {
+            return;
+        }
+        CourseClass lockedClass = courseClassRepository.findByIdWithLock(courseClass.getId())
+                .orElse(courseClass);
+        int currentStudents = lockedClass.getCurrentStudents();
+        if (currentStudents > 0) {
+            lockedClass.setCurrentStudents(currentStudents - 1);
+        }
+        if (lockedClass.getStatus() == ClassStatus.FULL) {
+            lockedClass.setStatus(ClassStatus.OPEN);
+        }
+        courseClassRepository.save(lockedClass);
+        log.info("Revoked seat in class {} (new current: {}/{}) for expired enrollment {}",
+                lockedClass.getClassCode(), lockedClass.getCurrentStudents(), lockedClass.getMaxStudents(),
+                enrollmentCode);
+    }
+
+    private void refundVoucherUsage(PromotionVoucher voucher, String enrollmentCode) {
+        if (voucher == null) {
+            return;
+        }
+        int usedCount = voucher.getUsedCount();
+        if (usedCount > 0) {
+            voucher.setUsedCount(usedCount - 1);
+        }
+        promotionVoucherRepository.save(voucher);
+        log.info("Refunded voucher usage for code {} (new usedCount: {}) for expired enrollment {}",
+                voucher.getVoucherCode(), voucher.getUsedCount(), enrollmentCode);
     }
 }
 

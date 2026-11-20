@@ -77,8 +77,7 @@ public class TeacherAttendanceAuthServiceImpl implements TeacherAttendanceAuthSe
                 .collect(Collectors.toList());
     }
 
-    @Transactional
-    public void syncShiftsFromScheduledSessions(Long teacherId, LocalDate date) {
+    private void syncShiftsFromScheduledSessions(Long teacherId, LocalDate date) {
         List<ScheduledSession> sessions = scheduledSessionRepository.findTeacherSessionsBetween(teacherId, date, date);
         if (sessions == null || sessions.isEmpty()) {
             return;
@@ -92,45 +91,53 @@ public class TeacherAttendanceAuthServiceImpl implements TeacherAttendanceAuthSe
                 continue;
             }
 
-            CampusEntity campus = null;
-            if (session.getClassroom() != null && session.getClassroom().getCampus() != null) {
-                campus = campusRepository.findByCodeAndIsDeletedFalse(session.getClassroom().getCampus()).orElse(null);
-            }
-            if (campus == null) {
-                campus = campusRepository.findByIsDeletedFalseOrderByNameAsc().stream().findFirst().orElse(null);
-            }
+            CampusEntity campus = resolveCampusForSession(session);
             if (campus == null) {
                 log.warn("Cannot auto-sync TeachingShift for session id={}: No active campus found", session.getId());
                 continue;
             }
 
-            String roomName = (session.getClassroom() != null && session.getClassroom().getCode() != null)
-                    ? session.getClassroom().getCode()
-                    : "Phòng học";
-
-            LocalDateTime startTime = LocalDateTime.of(session.getSessionDate(), session.getStartTime());
-            LocalDateTime endTime = LocalDateTime.of(session.getSessionDate(), session.getEndTime());
-            String shiftCode = String.format("SFT-%s-%d-%d",
-                    session.getSessionDate().format(DateTimeFormatter.BASIC_ISO_DATE),
-                    teacherId,
-                    session.getId());
-
-            TeachingShift shift = TeachingShift.builder()
-                    .shiftCode(shiftCode)
-                    .classSession(session)
-                    .teacher(session.getTeacher())
-                    .campus(campus)
-                    .roomName(roomName)
-                    .scheduledStartTime(startTime)
-                    .scheduledEndTime(endTime)
-                    .shiftType(ShiftType.OFFLINE)
-                    .shiftStatus(ShiftStatus.SCHEDULED)
-                    .isDeleted(false)
-                    .build();
-
+            TeachingShift shift = buildTeachingShift(session, teacherId, campus);
             shiftRepository.save(shift);
-            log.info("Auto-synced TeachingShift code={} for session id={}", shiftCode, session.getId());
+            log.info("Auto-synced TeachingShift code={} for session id={}", shift.getShiftCode(), session.getId());
         }
+    }
+
+    private CampusEntity resolveCampusForSession(ScheduledSession session) {
+        CampusEntity campus = null;
+        if (session.getClassroom() != null && session.getClassroom().getCampus() != null) {
+            campus = campusRepository.findByCodeAndIsDeletedFalse(session.getClassroom().getCampus()).orElse(null);
+        }
+        if (campus == null) {
+            campus = campusRepository.findByIsDeletedFalseOrderByNameAsc().stream().findFirst().orElse(null);
+        }
+        return campus;
+    }
+
+    private TeachingShift buildTeachingShift(ScheduledSession session, Long teacherId, CampusEntity campus) {
+        String roomName = (session.getClassroom() != null && session.getClassroom().getCode() != null)
+                ? session.getClassroom().getCode()
+                : "Phòng học";
+
+        LocalDateTime startTime = LocalDateTime.of(session.getSessionDate(), session.getStartTime());
+        LocalDateTime endTime = LocalDateTime.of(session.getSessionDate(), session.getEndTime());
+        String shiftCode = String.format("SFT-%s-%d-%d",
+                session.getSessionDate().format(DateTimeFormatter.BASIC_ISO_DATE),
+                teacherId,
+                session.getId());
+
+        return TeachingShift.builder()
+                .shiftCode(shiftCode)
+                .classSession(session)
+                .teacher(session.getTeacher())
+                .campus(campus)
+                .roomName(roomName)
+                .scheduledStartTime(startTime)
+                .scheduledEndTime(endTime)
+                .shiftType(ShiftType.OFFLINE)
+                .shiftStatus(ShiftStatus.SCHEDULED)
+                .isDeleted(false)
+                .build();
     }
 
     @Override
@@ -142,13 +149,7 @@ public class TeacherAttendanceAuthServiceImpl implements TeacherAttendanceAuthSe
 
         LocalDateTime now = LocalDateTime.now();
 
-        // 1. Time Window check: từ 30 phút trước ca đến 45 phút sau giờ bắt đầu
-        if (now.isBefore(shift.getScheduledStartTime().minusMinutes(30))) {
-            throw new AppException(ErrorCode.ATTENDANCE_TIME_NOT_ALLOWED);
-        }
-        if (now.isAfter(shift.getScheduledStartTime().plusMinutes(45))) {
-            throw new AppException(ErrorCode.ATTENDANCE_TIME_NOT_ALLOWED);
-        }
+        validateCheckInTime(shift, now);
 
         // Check if already checked in
         Optional<AttendanceRecord> existingOpt = attendanceRecordRepository.findByShiftId(shift.getId());
@@ -166,43 +167,16 @@ public class TeacherAttendanceAuthServiceImpl implements TeacherAttendanceAuthSe
 
         // 3. GPS Geofencing (Haversine formula)
         CampusEntity campus = shift.getCampus();
-        double distanceMeters = 0.0;
+        double distanceMeters = validateGeofence(campus, request.getLatitude(), request.getLongitude(), teacherId);
         GpsStatus gpsStatus = GpsStatus.IN_RANGE;
 
-        if (campus != null && campus.getLatitude() != null && campus.getLongitude() != null) {
-            distanceMeters = calculateHaversineDistance(
-                    request.getLatitude(), request.getLongitude(),
-                    campus.getLatitude(), campus.getLongitude()
-            );
-
-            int allowedRadius = (campus.getGeofenceRadiusMeters() != null)
-                    ? campus.getGeofenceRadiusMeters()
-                    : 50;
-
-            if (distanceMeters > allowedRadius) {
-                log.warn("Teacher {} outside geofence: dist={}m, allowed={}m", teacherId, distanceMeters, allowedRadius);
-                throw new AppException(ErrorCode.ATTENDANCE_OUT_OF_GEOFENCE);
-            }
-        }
-
         // 4. Network IP Validation
-        NetworkStatus networkStatus = NetworkStatus.SKIPPED;
-        if (campus != null && Boolean.TRUE.equals(campus.getIsNetworkEnforced())) {
-            if (campus.getAllowedIpRanges() != null && !campus.getAllowedIpRanges().isBlank()) {
-                boolean ipMatched = checkIpInAllowedRanges(clientIp, campus.getAllowedIpRanges());
-                if (!ipMatched) {
-                    log.warn("Teacher {} network validation failed: clientIp={}, allowed={}", teacherId, clientIp, campus.getAllowedIpRanges());
-                    throw new AppException(ErrorCode.ATTENDANCE_NETWORK_INVALID);
-                }
-                networkStatus = NetworkStatus.MATCHED;
-            }
-        }
+        NetworkStatus networkStatus = validateNetworkIp(campus, clientIp, teacherId);
 
         // 5. Attendance Service Evaluation (Đúng giờ / Đi muộn)
-        AttendanceRecordStatus status = AttendanceRecordStatus.VALID;
-        if (now.isAfter(shift.getScheduledStartTime().plusMinutes(5))) {
-            status = AttendanceRecordStatus.LATE;
-        }
+        AttendanceRecordStatus status = now.isAfter(shift.getScheduledStartTime().plusMinutes(5))
+                ? AttendanceRecordStatus.LATE
+                : AttendanceRecordStatus.VALID;
 
         AttendanceRecord record = existingOpt.orElseGet(() -> AttendanceRecord.builder()
                 .shift(shift)
@@ -227,6 +201,47 @@ public class TeacherAttendanceAuthServiceImpl implements TeacherAttendanceAuthSe
         AttendanceRecord saved = attendanceRecordRepository.save(record);
         log.info("Teacher {} checked in for shift {} successfully at {}. Status: {}", teacherId, shift.getId(), now, status);
         return mapToRecordDetailResponse(saved);
+    }
+
+    private void validateCheckInTime(TeachingShift shift, LocalDateTime now) {
+        if (now.isBefore(shift.getScheduledStartTime().minusMinutes(30))
+                || now.isAfter(shift.getScheduledStartTime().plusMinutes(45))) {
+            throw new AppException(ErrorCode.ATTENDANCE_TIME_NOT_ALLOWED);
+        }
+    }
+
+    private double validateGeofence(CampusEntity campus, Double latitude, Double longitude, Long teacherId) {
+        if (campus == null || campus.getLatitude() == null || campus.getLongitude() == null) {
+            return 0.0;
+        }
+        double distanceMeters = calculateHaversineDistance(
+                latitude, longitude,
+                campus.getLatitude(), campus.getLongitude()
+        );
+        int allowedRadius = (campus.getGeofenceRadiusMeters() != null)
+                ? campus.getGeofenceRadiusMeters()
+                : 50;
+
+        if (distanceMeters > allowedRadius) {
+            log.warn("Teacher {} outside geofence: dist={}m, allowed={}m", teacherId, distanceMeters, allowedRadius);
+            throw new AppException(ErrorCode.ATTENDANCE_OUT_OF_GEOFENCE);
+        }
+        return distanceMeters;
+    }
+
+    private NetworkStatus validateNetworkIp(CampusEntity campus, String clientIp, Long teacherId) {
+        if (campus == null || !Boolean.TRUE.equals(campus.getIsNetworkEnforced())) {
+            return NetworkStatus.SKIPPED;
+        }
+        if (campus.getAllowedIpRanges() == null || campus.getAllowedIpRanges().isBlank()) {
+            return NetworkStatus.SKIPPED;
+        }
+        boolean ipMatched = checkIpInAllowedRanges(clientIp, campus.getAllowedIpRanges());
+        if (!ipMatched) {
+            log.warn("Teacher {} network validation failed: clientIp={}, allowed={}", teacherId, clientIp, campus.getAllowedIpRanges());
+            throw new AppException(ErrorCode.ATTENDANCE_NETWORK_INVALID);
+        }
+        return NetworkStatus.MATCHED;
     }
 
     @Override

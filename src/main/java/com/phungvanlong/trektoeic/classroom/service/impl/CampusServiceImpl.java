@@ -38,22 +38,26 @@ public class CampusServiceImpl implements CampusService {
                 ? status.trim().toUpperCase() : null;
 
         return campuses.stream()
-                .filter(c -> {
-                    if (kw != null) {
-                        boolean matchCode = c.getCode() != null && c.getCode().toLowerCase().contains(kw);
-                        boolean matchName = c.getName() != null && c.getName().toLowerCase().contains(kw);
-                        boolean matchAddress = c.getAddress() != null && c.getAddress().toLowerCase().contains(kw);
-                        if (!matchCode && !matchName && !matchAddress) {
-                            return false;
-                        }
-                    }
-                    if (st != null && !st.equalsIgnoreCase(c.getStatus())) {
-                        return false;
-                    }
-                    return true;
-                })
+                .filter(c -> matchesKeyword(c, kw) && matchesStatus(c, st))
                 .map(this::mapToResponse)
                 .collect(Collectors.toList());
+    }
+
+    private boolean matchesKeyword(CampusEntity c, String kw) {
+        if (kw == null) {
+            return true;
+        }
+        boolean matchCode = c.getCode() != null && c.getCode().toLowerCase().contains(kw);
+        boolean matchName = c.getName() != null && c.getName().toLowerCase().contains(kw);
+        boolean matchAddress = c.getAddress() != null && c.getAddress().toLowerCase().contains(kw);
+        return matchCode || matchName || matchAddress;
+    }
+
+    private boolean matchesStatus(CampusEntity c, String st) {
+        if (st == null) {
+            return true;
+        }
+        return st.equalsIgnoreCase(c.getStatus());
     }
 
     @Override

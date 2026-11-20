@@ -50,6 +50,7 @@ public class AdminAttendanceServiceImpl implements AdminAttendanceService {
     private final AttendanceMapper attendanceMapper;
 
     private static final DateTimeFormatter DATE_TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+    private static final String CHECK_IN_TIME = "checkInTime";
 
     @Override
     @Transactional(readOnly = true)
@@ -66,7 +67,7 @@ public class AdminAttendanceServiceImpl implements AdminAttendanceService {
                 : PageRequest.of(
                         pageable != null ? pageable.getPageNumber() : 0,
                         pageable != null ? pageable.getPageSize() : 20,
-                        Sort.by(Sort.Direction.DESC, "checkInTime")
+                        Sort.by(Sort.Direction.DESC, CHECK_IN_TIME)
                 );
 
         Specification<AttendanceRecord> spec = buildFilterSpecification(campusId, teacherId, status, fromTime, toTime);
@@ -153,30 +154,13 @@ public class AdminAttendanceServiceImpl implements AdminAttendanceService {
             LocalDateTime toTime
     ) {
         Specification<AttendanceRecord> spec = buildFilterSpecification(campusId, teacherId, null, fromTime, toTime);
-        List<AttendanceRecord> records = attendanceRecordRepository.findAll(spec, Sort.by(Sort.Direction.DESC, "checkInTime"));
+        List<AttendanceRecord> records = attendanceRecordRepository.findAll(spec, Sort.by(Sort.Direction.DESC, CHECK_IN_TIME));
 
         try (Workbook workbook = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             Sheet sheet = workbook.createSheet("Báo cáo Chấm công");
 
-            // Header Font & Style
-            Font headerFont = workbook.createFont();
-            headerFont.setBold(true);
-            headerFont.setColor(IndexedColors.WHITE.getIndex());
-            headerFont.setFontName("Times New Roman");
-
-            CellStyle headerStyle = workbook.createCellStyle();
-            headerStyle.setFont(headerFont);
-            headerStyle.setFillForegroundColor(IndexedColors.ROYAL_BLUE.getIndex());
-            headerStyle.setFillPattern(FillPatternType.SOLID_FOREGROUND);
-            headerStyle.setAlignment(HorizontalAlignment.CENTER);
-            headerStyle.setVerticalAlignment(VerticalAlignment.CENTER);
-
-            // Data Font & Style
-            Font dataFont = workbook.createFont();
-            dataFont.setFontName("Times New Roman");
-            CellStyle dataStyle = workbook.createCellStyle();
-            dataStyle.setFont(dataFont);
-            dataStyle.setVerticalAlignment(VerticalAlignment.CENTER);
+            CellStyle headerStyle = createHeaderStyle(workbook);
+            CellStyle dataStyle = createDataStyle(workbook);
 
             String[] columns = {
                     "STT", "Mã ca dạy", "Giảng viên", "Email", "Cơ sở",
@@ -184,50 +168,84 @@ public class AdminAttendanceServiceImpl implements AdminAttendanceService {
                     "Check-out", "Tổng giờ dạy", "Trạng thái", "Ghi chú"
             };
 
-            Row headerRow = sheet.createRow(0);
-            headerRow.setHeightInPoints(24);
-            for (int i = 0; i < columns.length; i++) {
-                Cell cell = headerRow.createCell(i);
-                cell.setCellValue(columns[i]);
-                cell.setCellStyle(headerStyle);
-            }
-
-            int rowIdx = 1;
-            for (AttendanceRecord r : records) {
-                Row row = sheet.createRow(rowIdx++);
-                row.setHeightInPoints(20);
-
-                String teacherName = (r.getTeacher().getUserProfile() != null && r.getTeacher().getUserProfile().getFullName() != null)
-                        ? r.getTeacher().getUserProfile().getFullName()
-                        : r.getTeacher().getEmail();
-
-                row.createCell(0).setCellValue(rowIdx - 1);
-                row.createCell(1).setCellValue(r.getShift().getShiftCode());
-                row.createCell(2).setCellValue(teacherName);
-                row.createCell(3).setCellValue(r.getTeacher().getEmail());
-                row.createCell(4).setCellValue(r.getCampus().getName());
-                row.createCell(5).setCellValue(r.getCheckInTime() != null ? r.getCheckInTime().format(DATE_TIME_FORMATTER) : "-");
-                row.createCell(6).setCellValue(r.getCheckInDistanceMeters() != null ? r.getCheckInDistanceMeters() + "m" : "-");
-                row.createCell(7).setCellValue(r.getCheckInIp() != null ? r.getCheckInIp() : "-");
-                row.createCell(8).setCellValue(r.getCheckOutTime() != null ? r.getCheckOutTime().format(DATE_TIME_FORMATTER) : "-");
-                row.createCell(9).setCellValue(r.getActualTeachingHours() != null ? r.getActualTeachingHours().doubleValue() : 0.0);
-                row.createCell(10).setCellValue(r.getAttendanceStatus() != null ? r.getAttendanceStatus().name() : "-");
-                row.createCell(11).setCellValue(r.getNote() != null ? r.getNote() : "");
-
-                for (int c = 0; c < columns.length; c++) {
-                    row.getCell(c).setCellStyle(dataStyle);
-                }
-            }
-
-            for (int i = 0; i < columns.length; i++) {
-                sheet.autoSizeColumn(i);
-            }
+            fillHeaderRow(sheet, headerStyle, columns);
+            fillDataRows(sheet, records, dataStyle, columns.length);
+            autoSizeColumns(sheet, columns.length);
 
             workbook.write(out);
             return out.toByteArray();
         } catch (IOException e) {
             log.error("Failed to generate Excel attendance report", e);
             throw new AppException(ErrorCode.EXPORT_FAILED);
+        }
+    }
+
+    private CellStyle createHeaderStyle(Workbook workbook) {
+        Font headerFont = workbook.createFont();
+        headerFont.setBold(true);
+        headerFont.setColor(IndexedColors.WHITE.getIndex());
+        headerFont.setFontName("Times New Roman");
+
+        CellStyle headerStyle = workbook.createCellStyle();
+        headerStyle.setFont(headerFont);
+        headerStyle.setFillForegroundColor(IndexedColors.ROYAL_BLUE.getIndex());
+        headerStyle.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+        headerStyle.setAlignment(HorizontalAlignment.CENTER);
+        headerStyle.setVerticalAlignment(VerticalAlignment.CENTER);
+        return headerStyle;
+    }
+
+    private CellStyle createDataStyle(Workbook workbook) {
+        Font dataFont = workbook.createFont();
+        dataFont.setFontName("Times New Roman");
+        CellStyle dataStyle = workbook.createCellStyle();
+        dataStyle.setFont(dataFont);
+        dataStyle.setVerticalAlignment(VerticalAlignment.CENTER);
+        return dataStyle;
+    }
+
+    private void fillHeaderRow(Sheet sheet, CellStyle headerStyle, String[] columns) {
+        Row headerRow = sheet.createRow(0);
+        headerRow.setHeightInPoints(24);
+        for (int i = 0; i < columns.length; i++) {
+            Cell cell = headerRow.createCell(i);
+            cell.setCellValue(columns[i]);
+            cell.setCellStyle(headerStyle);
+        }
+    }
+
+    private void fillDataRows(Sheet sheet, List<AttendanceRecord> records, CellStyle dataStyle, int columnCount) {
+        int rowIdx = 1;
+        for (AttendanceRecord r : records) {
+            Row row = sheet.createRow(rowIdx++);
+            row.setHeightInPoints(20);
+
+            String teacherName = (r.getTeacher().getUserProfile() != null && r.getTeacher().getUserProfile().getFullName() != null)
+                    ? r.getTeacher().getUserProfile().getFullName()
+                    : r.getTeacher().getEmail();
+
+            row.createCell(0).setCellValue(rowIdx - 1);
+            row.createCell(1).setCellValue(r.getShift().getShiftCode());
+            row.createCell(2).setCellValue(teacherName);
+            row.createCell(3).setCellValue(r.getTeacher().getEmail());
+            row.createCell(4).setCellValue(r.getCampus().getName());
+            row.createCell(5).setCellValue(r.getCheckInTime() != null ? r.getCheckInTime().format(DATE_TIME_FORMATTER) : "-");
+            row.createCell(6).setCellValue(r.getCheckInDistanceMeters() != null ? r.getCheckInDistanceMeters() + "m" : "-");
+            row.createCell(7).setCellValue(r.getCheckInIp() != null ? r.getCheckInIp() : "-");
+            row.createCell(8).setCellValue(r.getCheckOutTime() != null ? r.getCheckOutTime().format(DATE_TIME_FORMATTER) : "-");
+            row.createCell(9).setCellValue(r.getActualTeachingHours() != null ? r.getActualTeachingHours().doubleValue() : 0.0);
+            row.createCell(10).setCellValue(r.getAttendanceStatus() != null ? r.getAttendanceStatus().name() : "-");
+            row.createCell(11).setCellValue(r.getNote() != null ? r.getNote() : "");
+
+            for (int c = 0; c < columnCount; c++) {
+                row.getCell(c).setCellStyle(dataStyle);
+            }
+        }
+    }
+
+    private void autoSizeColumns(Sheet sheet, int columnCount) {
+        for (int i = 0; i < columnCount; i++) {
+            sheet.autoSizeColumn(i);
         }
     }
 
@@ -272,10 +290,10 @@ public class AdminAttendanceServiceImpl implements AdminAttendanceService {
                 predicates.add(cb.equal(root.get("attendanceStatus"), status));
             }
             if (fromTime != null) {
-                predicates.add(cb.greaterThanOrEqualTo(root.get("checkInTime"), fromTime));
+                predicates.add(cb.greaterThanOrEqualTo(root.get(CHECK_IN_TIME), fromTime));
             }
             if (toTime != null) {
-                predicates.add(cb.lessThanOrEqualTo(root.get("checkInTime"), toTime));
+                predicates.add(cb.lessThanOrEqualTo(root.get(CHECK_IN_TIME), toTime));
             }
             return cb.and(predicates.toArray(new Predicate[0]));
         };

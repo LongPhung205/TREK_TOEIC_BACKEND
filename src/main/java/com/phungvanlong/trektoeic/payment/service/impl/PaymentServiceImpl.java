@@ -62,6 +62,11 @@ import java.util.stream.Collectors;
 @Slf4j
 public class PaymentServiceImpl implements PaymentService {
 
+    private static final String SEPAY_SANDBOX = "SEPAY_SANDBOX";
+    private static final String INIT_PATH = "/init";
+    private static final String KEY_MESSAGE = "message";
+    private static final String KEY_SUCCESS = "success";
+
     private final SepayProperties sepayProperties;
     private final PaymentTransactionRepository transactionRepository;
     private final PaymentMethodRepository methodRepository;
@@ -79,24 +84,9 @@ public class PaymentServiceImpl implements PaymentService {
         CourseEnrollment enrollment = enrollmentRepository.findByEnrollmentCodeAndIsDeletedFalse(request.getEnrollmentCode())
                 .orElseThrow(() -> new AppException(ErrorCode.ENROLLMENT_NOT_FOUND));
 
-        if (enrollment.getStatus() == EnrollmentStatus.PAID) {
-            throw new AppException(ErrorCode.ENROLLMENT_ALREADY_CONFIRMED);
-        }
-        if (enrollment.getStatus() == EnrollmentStatus.CANCELLED || enrollment.getStatus() == EnrollmentStatus.EXPIRED) {
-            throw new AppException(ErrorCode.ENROLLMENT_CANNOT_BE_CONFIRMED);
-        }
+        validateEnrollmentStatus(enrollment);
 
-        Account account = null;
-        if (currentUserId != null) {
-            account = accountRepository.findById(currentUserId).orElse(null);
-        }
-        if (account == null && enrollment.getAccountId() != null) {
-            account = accountRepository.findById(enrollment.getAccountId()).orElse(null);
-        }
-
-        if (account == null) {
-            throw new AppException(ErrorCode.USER_NOT_FOUND);
-        }
+        Account account = resolveAccountForEnrollment(currentUserId, enrollment);
 
         CourseClass courseClass = enrollment.getCourseClass();
         String courseName = courseClass != null && courseClass.getCourse() != null ? courseClass.getCourse().getCourseName() : "Khóa học TOEIC";
@@ -110,79 +100,22 @@ public class PaymentServiceImpl implements PaymentService {
             PaymentTransaction activeTx = existingActiveTx.get();
             log.info("Reusing existing active payment transaction: {} for enrollment: {}",
                     activeTx.getTransactionCode(), enrollment.getEnrollmentCode());
-            return SepayInitResponse.builder()
-                    .transactionCode(activeTx.getTransactionCode())
-                    .checkoutUrl(activeTx.getCheckoutUrl())
-                    .amount(activeTx.getAmount())
-                    .referenceCode(activeTx.getReferenceCode())
-                    .expiresAt(activeTx.getExpiresAt())
-                    .enrollmentCode(enrollment.getEnrollmentCode())
-                    .courseName(courseName)
-                    .className(className)
-                    .studentName(enrollment.getStudentName())
-                    .build();
+            return buildInitResponse(activeTx, enrollment, courseName, className);
         }
 
-        PaymentMethod method = methodRepository.findByMethodCode("SEPAY_SANDBOX")
-                .orElseGet(() -> methodRepository.save(PaymentMethod.builder()
-                        .methodCode("SEPAY_SANDBOX")
-                        .methodName("Cổng thanh toán SePay Sandbox")
-                        .isActive(true)
-                        .build()));
+        PaymentMethod method = getOrCreateSepayPaymentMethod();
 
-        // Generate unique transaction code and reference code
         String transactionCode = "TXN" + System.currentTimeMillis();
-        // Append unique suffix so each payment attempt creates a fresh session on SePay Sandbox
         String referenceCode = sepayProperties.getOrderPrefix() + enrollment.getEnrollmentCode() + "_" + (System.currentTimeMillis() % 100000);
         LocalDateTime expiresAt = LocalDateTime.now().plusMinutes(sepayProperties.getTransactionTimeoutMinutes());
-
-        // Construct SePay Checkout Gateway URL
-
-        String returnUrlWithParams = UriComponentsBuilder.fromUriString(sepayProperties.getReturnUrl())
-                .queryParam("orderCode", referenceCode)
-                .queryParam("txn", transactionCode)
-                .build()
-                .toUriString();
-
-        String cancelUrlWithParams = UriComponentsBuilder.fromUriString(sepayProperties.getCancelUrl())
-                .queryParam("orderCode", referenceCode)
-                .queryParam("txn", transactionCode)
-                .build()
-                .toUriString();
 
         String paymentMethod = (request.getPaymentMethod() != null && !request.getPaymentMethod().isBlank())
                 ? request.getPaymentMethod().trim()
                 : "BANK_TRANSFER";
 
-        Map<String, String> signedParams = new LinkedHashMap<>();
-        signedParams.put("operation", "PURCHASE");
-        signedParams.put("payment_method", paymentMethod);
-        signedParams.put("order_invoice_number", referenceCode);
-        signedParams.put("order_amount", String.valueOf(enrollment.getFinalFee().longValue()));
-        signedParams.put("currency", "VND");
-        signedParams.put("order_description", "Thanh toan hoc phi " + referenceCode);
-        signedParams.put("success_url", returnUrlWithParams);
-        signedParams.put("cancel_url", cancelUrlWithParams);
-        signedParams.put("merchant", sepayProperties.getMerchantId());
-
+        Map<String, String> signedParams = buildSignedParams(referenceCode, transactionCode, enrollment, paymentMethod);
         String signature = generateSepaySignature(signedParams, sepayProperties.getSecretKey());
-
-        // 1. Request direct session URL from SePay Sandbox /init (which returns 302 with order_id and trace_id)
-        String directCheckoutUrl = requestDirectCheckoutUrlFromSepay(signedParams, signature);
-
-        // 2. Fallback to query parameterized URL if network call is unavailable
-        String baseCheckoutUrl = sepayProperties.getCheckoutUrl();
-        if (baseCheckoutUrl != null && baseCheckoutUrl.endsWith("/init")) {
-            baseCheckoutUrl = baseCheckoutUrl.substring(0, baseCheckoutUrl.length() - 5);
-        }
-        UriComponentsBuilder checkoutBuilder = UriComponentsBuilder.fromUriString(baseCheckoutUrl);
-        signedParams.forEach(checkoutBuilder::queryParam);
-        checkoutBuilder.queryParam("signature", signature);
-        String fallbackCheckoutUrl = checkoutBuilder.build().encode(StandardCharsets.UTF_8).toUriString();
-
-        String checkoutUrl = (directCheckoutUrl != null && !directCheckoutUrl.isBlank())
-                ? directCheckoutUrl
-                : fallbackCheckoutUrl;
+        String checkoutUrl = resolveCheckoutUrl(signedParams, signature);
 
         PaymentTransaction transaction = PaymentTransaction.builder()
                 .transactionCode(transactionCode)
@@ -211,6 +144,94 @@ public class PaymentServiceImpl implements PaymentService {
                 .className(className)
                 .studentName(enrollment.getStudentName())
                 .build();
+    }
+
+    private void validateEnrollmentStatus(CourseEnrollment enrollment) {
+        if (enrollment.getStatus() == EnrollmentStatus.PAID) {
+            throw new AppException(ErrorCode.ENROLLMENT_ALREADY_CONFIRMED);
+        }
+        if (enrollment.getStatus() == EnrollmentStatus.CANCELLED || enrollment.getStatus() == EnrollmentStatus.EXPIRED) {
+            throw new AppException(ErrorCode.ENROLLMENT_CANNOT_BE_CONFIRMED);
+        }
+    }
+
+    private Account resolveAccountForEnrollment(Long currentUserId, CourseEnrollment enrollment) {
+        Account account = null;
+        if (currentUserId != null) {
+            account = accountRepository.findById(currentUserId).orElse(null);
+        }
+        if (account == null && enrollment.getAccountId() != null) {
+            account = accountRepository.findById(enrollment.getAccountId()).orElse(null);
+        }
+        if (account == null) {
+            throw new AppException(ErrorCode.USER_NOT_FOUND);
+        }
+        return account;
+    }
+
+    private SepayInitResponse buildInitResponse(PaymentTransaction activeTx, CourseEnrollment enrollment, String courseName, String className) {
+        return SepayInitResponse.builder()
+                .transactionCode(activeTx.getTransactionCode())
+                .checkoutUrl(activeTx.getCheckoutUrl())
+                .amount(activeTx.getAmount())
+                .referenceCode(activeTx.getReferenceCode())
+                .expiresAt(activeTx.getExpiresAt())
+                .enrollmentCode(enrollment.getEnrollmentCode())
+                .courseName(courseName)
+                .className(className)
+                .studentName(enrollment.getStudentName())
+                .build();
+    }
+
+    private PaymentMethod getOrCreateSepayPaymentMethod() {
+        return methodRepository.findByMethodCode(SEPAY_SANDBOX)
+                .orElseGet(() -> methodRepository.save(PaymentMethod.builder()
+                        .methodCode(SEPAY_SANDBOX)
+                        .methodName("Cổng thanh toán SePay Sandbox")
+                        .isActive(true)
+                        .build()));
+    }
+
+    private Map<String, String> buildSignedParams(String referenceCode, String transactionCode, CourseEnrollment enrollment, String paymentMethod) {
+        String returnUrlWithParams = UriComponentsBuilder.fromUriString(sepayProperties.getReturnUrl())
+                .queryParam("orderCode", referenceCode)
+                .queryParam("txn", transactionCode)
+                .build()
+                .toUriString();
+
+        String cancelUrlWithParams = UriComponentsBuilder.fromUriString(sepayProperties.getCancelUrl())
+                .queryParam("orderCode", referenceCode)
+                .queryParam("txn", transactionCode)
+                .build()
+                .toUriString();
+
+        Map<String, String> signedParams = new LinkedHashMap<>();
+        signedParams.put("operation", "PURCHASE");
+        signedParams.put("payment_method", paymentMethod);
+        signedParams.put("order_invoice_number", referenceCode);
+        signedParams.put("order_amount", String.valueOf(enrollment.getFinalFee().longValue()));
+        signedParams.put("currency", "VND");
+        signedParams.put("order_description", "Thanh toan hoc phi " + referenceCode);
+        signedParams.put("success_url", returnUrlWithParams);
+        signedParams.put("cancel_url", cancelUrlWithParams);
+        signedParams.put("merchant", sepayProperties.getMerchantId());
+        return signedParams;
+    }
+
+    private String resolveCheckoutUrl(Map<String, String> signedParams, String signature) {
+        String directCheckoutUrl = requestDirectCheckoutUrlFromSepay(signedParams, signature);
+        if (directCheckoutUrl != null && !directCheckoutUrl.isBlank()) {
+            return directCheckoutUrl;
+        }
+
+        String baseCheckoutUrl = sepayProperties.getCheckoutUrl();
+        if (baseCheckoutUrl != null && baseCheckoutUrl.endsWith(INIT_PATH)) {
+            baseCheckoutUrl = baseCheckoutUrl.substring(0, baseCheckoutUrl.length() - INIT_PATH.length());
+        }
+        UriComponentsBuilder checkoutBuilder = UriComponentsBuilder.fromUriString(baseCheckoutUrl);
+        signedParams.forEach(checkoutBuilder::queryParam);
+        checkoutBuilder.queryParam("signature", signature);
+        return checkoutBuilder.build().encode(StandardCharsets.UTF_8).toUriString();
     }
 
     @Override
@@ -252,19 +273,13 @@ public class PaymentServiceImpl implements PaymentService {
         // Check Idempotency
         if (webhookLogRepository.existsByIdempotencyKey(idempotencyKey)) {
             log.warn("SePay webhook duplicate detected for key: {}. Skipping processing.", idempotencyKey);
-            return Map.of("success", true, "message", "Ignored duplicate webhook");
+            return webhookResponse(true, "Ignored duplicate webhook");
         }
 
-        // Verify API Token if configured
-        if (authHeader != null && sepayProperties.getApiToken() != null && !sepayProperties.getApiToken().isBlank()) {
-            String token = authHeader.replace("Apikey ", "").replace("Bearer ", "").trim();
-            if (!token.equals(sepayProperties.getApiToken()) && !token.equals(sepayProperties.getSecretKey())) {
-                log.warn("SePay webhook invalid token received: {}", token);
-            }
-        }
+        validateApiToken(authHeader);
 
         PaymentWebhookLog webhookLog = PaymentWebhookLog.builder()
-                .gatewayName("SEPAY_SANDBOX")
+                .gatewayName(SEPAY_SANDBOX)
                 .idempotencyKey(idempotencyKey)
                 .payloadJson(rawPayload != null ? rawPayload : "")
                 .processedStatus(WebhookProcessStatus.PROCESSED)
@@ -274,7 +289,7 @@ public class PaymentServiceImpl implements PaymentService {
             webhookLogRepository.saveAndFlush(webhookLog);
         } catch (DataIntegrityViolationException ex) {
             log.warn("Concurrent duplicate webhook caught by unique constraint on idempotency key: {}", idempotencyKey);
-            return Map.of("success", true, "message", "Ignored duplicate concurrent webhook");
+            return webhookResponse(true, "Ignored duplicate concurrent webhook");
         }
 
         try {
@@ -285,7 +300,7 @@ public class PaymentServiceImpl implements PaymentService {
                 webhookLog.setProcessedStatus(WebhookProcessStatus.ERROR);
                 webhookLog.setErrorMessage("No matching transaction found in database");
                 webhookLogRepository.save(webhookLog);
-                return Map.of("success", false, "message", "Transaction not found");
+                return webhookResponse(false, "Transaction not found");
             }
 
             // Acquire Pessimistic Write Lock on PaymentTransaction
@@ -295,78 +310,107 @@ public class PaymentServiceImpl implements PaymentService {
             // Idempotency check inside the critical section
             if (transaction.getStatus() == PaymentStatus.SUCCESS) {
                 log.info("Transaction {} already confirmed as SUCCESS. Skipping duplicate processing.", transaction.getTransactionCode());
-                return Map.of("success", true, "message", "Transaction already confirmed");
+                return webhookResponse(true, "Transaction already confirmed");
             }
 
             BigDecimal transferAmount = payload.getTransferAmount() != null
                     ? payload.getTransferAmount()
                     : (payload.getAmount() != null ? payload.getAmount() : BigDecimal.ZERO);
 
-            if (transferAmount.compareTo(transaction.getAmount()) >= 0) {
-                CourseEnrollment enrollment = transaction.getEnrollment();
-
-                // Check for late payment when enrollment has already expired / been swept
-                if (enrollment != null && (enrollment.getStatus() == EnrollmentStatus.EXPIRED || enrollment.getStatus() == EnrollmentStatus.CANCELLED)) {
-                    CourseClass courseClass = enrollment.getCourseClass();
-                    if (courseClass != null) {
-                        CourseClass lockedClass = courseClassRepository.findByIdWithLock(courseClass.getId())
-                                .orElse(courseClass);
-
-                        if (lockedClass.getCurrentStudents() < lockedClass.getMaxStudents()) {
-                            // Reclaim seat
-                            lockedClass.setCurrentStudents(lockedClass.getCurrentStudents() + 1);
-                            if (lockedClass.getCurrentStudents() >= lockedClass.getMaxStudents()) {
-                                lockedClass.setStatus(ClassStatus.FULL);
-                            }
-                            courseClassRepository.save(lockedClass);
-                            enrollment.setStatus(EnrollmentStatus.PAID);
-                            enrollment.setNote((enrollment.getNote() != null ? enrollment.getNote() + " | " : "") + "Khôi phục giữ chỗ sau thanh toán trễ");
-                            enrollmentRepository.save(enrollment);
-                        } else {
-                            // Overbooking scenario: class is full!
-                            transaction.setStatus(PaymentStatus.MANUAL_REVIEW);
-                            transaction.setNote("THANH TOÁN THÀNH CÔNG NHƯNG LỚP ĐÃ ĐỦ SĨ SỐ (OVERBOOKING). Cần hoàn tiền hoặc chuyển lớp.");
-                            transactionRepository.save(transaction);
-                            webhookLog.setProcessedStatus(WebhookProcessStatus.ERROR);
-                            webhookLog.setErrorMessage("Class full - sent to manual review for refund/transfer");
-                            webhookLogRepository.save(webhookLog);
-                            return Map.of("success", true, "message", "Class full - sent to manual review for refund/transfer");
-                        }
-                    }
-                } else if (enrollment != null) {
-                    enrollment.setStatus(EnrollmentStatus.PAID);
-                    enrollmentRepository.save(enrollment);
-                }
-
-                // Success Payment
-                transaction.setStatus(PaymentStatus.SUCCESS);
-                transaction.setGatewayTransactionId(payload.getReferenceCode() != null ? payload.getReferenceCode() : String.valueOf(payload.getId()));
-                transaction.setPaidAt(LocalDateTime.now());
-                transactionRepository.save(transaction);
-
-                // Create Payment Receipt
-                createReceiptIfNotExists(transaction, enrollment);
-
-                log.info("SePay Webhook successfully processed for transaction: {}, enrollment: {}",
-                        transaction.getTransactionCode(), enrollment != null ? enrollment.getEnrollmentCode() : "N/A");
+            if (transferAmount.compareTo(transaction.getAmount()) < 0) {
+                handleInsufficientPayment(transaction, transferAmount);
             } else {
-                // Insufficient amount -> MANUAL_REVIEW
-                transaction.setStatus(PaymentStatus.MANUAL_REVIEW);
-                transaction.setNote("Thiếu tiền: Đã chuyển " + transferAmount + " VNĐ / Cần đóng " + transaction.getAmount() + " VNĐ");
-                transactionRepository.save(transaction);
-                log.warn("SePay Webhook: Insufficient payment amount for transaction: {}", transaction.getTransactionCode());
+                Map<String, Object> lateResult = handleLatePaymentIfApplicable(transaction, webhookLog);
+                if (lateResult != null) {
+                    return lateResult;
+                }
+                handlePaymentSuccess(transaction, payload);
             }
 
             webhookLogRepository.save(webhookLog);
-            return Map.of("success", true, "message", "Webhook processed successfully");
+            return webhookResponse(true, "Webhook processed successfully");
 
         } catch (Exception ex) {
             log.error("Error processing SePay webhook: ", ex);
             webhookLog.setProcessedStatus(WebhookProcessStatus.ERROR);
             webhookLog.setErrorMessage(ex.getMessage());
             webhookLogRepository.save(webhookLog);
-            return Map.of("success", false, "error", ex.getMessage());
+            return Map.of(KEY_SUCCESS, false, "error", ex.getMessage() != null ? ex.getMessage() : "Internal error");
         }
+    }
+
+    private Map<String, Object> webhookResponse(boolean success, String message) {
+        return Map.of(KEY_SUCCESS, success, KEY_MESSAGE, message);
+    }
+
+    private void validateApiToken(String authHeader) {
+        if (authHeader != null && sepayProperties.getApiToken() != null && !sepayProperties.getApiToken().isBlank()) {
+            String token = authHeader.replace("Apikey ", "").replace("Bearer ", "").trim();
+            if (!token.equals(sepayProperties.getApiToken()) && !token.equals(sepayProperties.getSecretKey())) {
+                log.warn("SePay webhook invalid token received: {}", token);
+            }
+        }
+    }
+
+    private void handleInsufficientPayment(PaymentTransaction transaction, BigDecimal transferAmount) {
+        transaction.setStatus(PaymentStatus.MANUAL_REVIEW);
+        transaction.setNote("Thiếu tiền: Đã chuyển " + transferAmount + " VNĐ / Cần đóng " + transaction.getAmount() + " VNĐ");
+        transactionRepository.save(transaction);
+        log.warn("SePay Webhook: Insufficient payment amount for transaction: {}", transaction.getTransactionCode());
+    }
+
+    private Map<String, Object> handleLatePaymentIfApplicable(PaymentTransaction transaction, PaymentWebhookLog webhookLog) {
+        CourseEnrollment enrollment = transaction.getEnrollment();
+        if (enrollment == null) {
+            return null;
+        }
+        if (enrollment.getStatus() == EnrollmentStatus.EXPIRED || enrollment.getStatus() == EnrollmentStatus.CANCELLED) {
+            return handleExpiredEnrollmentReallocation(transaction, enrollment, webhookLog);
+        }
+        enrollment.setStatus(EnrollmentStatus.PAID);
+        enrollmentRepository.save(enrollment);
+        return null;
+    }
+
+    private Map<String, Object> handleExpiredEnrollmentReallocation(
+            PaymentTransaction transaction, CourseEnrollment enrollment, PaymentWebhookLog webhookLog) {
+        CourseClass courseClass = enrollment.getCourseClass();
+        if (courseClass == null) {
+            return null;
+        }
+        CourseClass lockedClass = courseClassRepository.findByIdWithLock(courseClass.getId())
+                .orElse(courseClass);
+
+        if (lockedClass.getCurrentStudents() < lockedClass.getMaxStudents()) {
+            lockedClass.setCurrentStudents(lockedClass.getCurrentStudents() + 1);
+            if (lockedClass.getCurrentStudents() >= lockedClass.getMaxStudents()) {
+                lockedClass.setStatus(ClassStatus.FULL);
+            }
+            courseClassRepository.save(lockedClass);
+            enrollment.setStatus(EnrollmentStatus.PAID);
+            enrollment.setNote((enrollment.getNote() != null ? enrollment.getNote() + " | " : "") + "Khôi phục giữ chỗ sau thanh toán trễ");
+            enrollmentRepository.save(enrollment);
+            return null;
+        }
+
+        // Overbooking scenario: class is full!
+        transaction.setStatus(PaymentStatus.MANUAL_REVIEW);
+        transaction.setNote("THANH TOÁN THÀNH CÔNG NHƯNG LỚP ĐÃ ĐỦ SĨ SỐ (OVERBOOKING). Cần hoàn tiền hoặc chuyển lớp.");
+        transactionRepository.save(transaction);
+        webhookLog.setProcessedStatus(WebhookProcessStatus.ERROR);
+        webhookLog.setErrorMessage("Class full - sent to manual review for refund/transfer");
+        webhookLogRepository.save(webhookLog);
+        return webhookResponse(true, "Class full - sent to manual review for refund/transfer");
+    }
+
+    private void handlePaymentSuccess(PaymentTransaction transaction, SepayWebhookPayload payload) {
+        transaction.setStatus(PaymentStatus.SUCCESS);
+        transaction.setGatewayTransactionId(payload.getReferenceCode() != null ? payload.getReferenceCode() : String.valueOf(payload.getId()));
+        transaction.setPaidAt(LocalDateTime.now());
+        transactionRepository.save(transaction);
+        createReceiptIfNotExists(transaction, transaction.getEnrollment());
+        log.info("SePay Webhook successfully processed for transaction: {}, enrollment: {}",
+                transaction.getTransactionCode(), transaction.getEnrollment() != null ? transaction.getEnrollment().getEnrollmentCode() : "N/A");
     }
 
     @Override
@@ -455,50 +499,65 @@ public class PaymentServiceImpl implements PaymentService {
     }
 
     private PaymentTransaction findTransactionFromPayload(SepayWebhookPayload payload) {
-        // 1. By order_code
         if (payload.getOrderCode() != null && !payload.getOrderCode().isBlank()) {
-            Optional<PaymentTransaction> byRef = transactionRepository.findByReferenceCode(payload.getOrderCode().trim());
-            if (byRef.isPresent()) return byRef.get();
-
-            Optional<PaymentTransaction> byTxn = transactionRepository.findByTransactionCode(payload.getOrderCode().trim());
-            if (byTxn.isPresent()) return byTxn.get();
+            PaymentTransaction txn = findTransactionByOrderCode(payload.getOrderCode().trim());
+            if (txn != null) return txn;
         }
 
-        // 2. By content string matching pattern
         String content = payload.getContent();
         if (content != null && !content.isBlank()) {
-            // Check direct reference
-            Optional<PaymentTransaction> directRef = transactionRepository.findByReferenceCode(content.trim());
-            if (directRef.isPresent()) return directRef.get();
-
-            // Check if contains TOEIC_...
-            Pattern pattern = Pattern.compile("TOEIC_(DK[0-9A-Za-z]+)(?:_.*)?");
-            Matcher matcher = pattern.matcher(content);
-            if (matcher.find()) {
-                String fullRef = matcher.group(0);
-                Optional<PaymentTransaction> byParsedRef = transactionRepository.findByReferenceCode(fullRef);
-                if (byParsedRef.isPresent()) return byParsedRef.get();
-
-                String enrollmentCode = matcher.group(1);
-                Optional<CourseEnrollment> enr = enrollmentRepository.findByEnrollmentCodeAndIsDeletedFalse(enrollmentCode);
-                if (enr.isPresent()) {
-                    return transactionRepository.findTopByEnrollmentIdOrderByCreatedAtDesc(enr.get().getId()).orElse(null);
-                }
-            }
-
-            // Check if contains enrollment code prefix DK... or ENR...
-            Pattern enrPattern = Pattern.compile("(DK[0-9A-Za-z]+|ENR[0-9A-Za-z]+)");
-            Matcher enrMatcher = enrPattern.matcher(content);
-            if (enrMatcher.find()) {
-                String enrCode = enrMatcher.group(1);
-                Optional<CourseEnrollment> enr = enrollmentRepository.findByEnrollmentCodeAndIsDeletedFalse(enrCode);
-                if (enr.isPresent()) {
-                    return transactionRepository.findTopByEnrollmentIdOrderByCreatedAtDesc(enr.get().getId()).orElse(null);
-                }
-            }
+            return findTransactionByContent(content.trim());
         }
 
         return null;
+    }
+
+    private PaymentTransaction findTransactionByOrderCode(String orderCode) {
+        Optional<PaymentTransaction> byRef = transactionRepository.findByReferenceCode(orderCode);
+        if (byRef.isPresent()) return byRef.get();
+
+        return transactionRepository.findByTransactionCode(orderCode).orElse(null);
+    }
+
+    private PaymentTransaction findTransactionByContent(String content) {
+        Optional<PaymentTransaction> directRef = transactionRepository.findByReferenceCode(content);
+        if (directRef.isPresent()) return directRef.get();
+
+        PaymentTransaction byToeic = findTransactionByToeicPattern(content);
+        if (byToeic != null) return byToeic;
+
+        return findTransactionByEnrollmentPrefix(content);
+    }
+
+    private PaymentTransaction findTransactionByToeicPattern(String content) {
+        Pattern pattern = Pattern.compile("TOEIC_(DK[0-9A-Za-z]+)(?:_.*)?");
+        Matcher matcher = pattern.matcher(content);
+        if (matcher.find()) {
+            String fullRef = matcher.group(0);
+            Optional<PaymentTransaction> byParsedRef = transactionRepository.findByReferenceCode(fullRef);
+            if (byParsedRef.isPresent()) return byParsedRef.get();
+
+            String enrollmentCode = matcher.group(1);
+            return findLatestTransactionByEnrollmentCode(enrollmentCode);
+        }
+        return null;
+    }
+
+    private PaymentTransaction findTransactionByEnrollmentPrefix(String content) {
+        Pattern enrPattern = Pattern.compile("(DK[0-9A-Za-z]+|ENR[0-9A-Za-z]+)");
+        Matcher enrMatcher = enrPattern.matcher(content);
+        if (enrMatcher.find()) {
+            String enrCode = enrMatcher.group(1);
+            return findLatestTransactionByEnrollmentCode(enrCode);
+        }
+        return null;
+    }
+
+    private PaymentTransaction findLatestTransactionByEnrollmentCode(String enrollmentCode) {
+        Optional<CourseEnrollment> enr = enrollmentRepository.findByEnrollmentCodeAndIsDeletedFalse(enrollmentCode);
+        return enr.map(courseEnrollment -> transactionRepository
+                .findTopByEnrollmentIdOrderByCreatedAtDesc(courseEnrollment.getId())
+                .orElse(null)).orElse(null);
     }
 
     private void createReceiptIfNotExists(PaymentTransaction transaction, CourseEnrollment enrollment) {
