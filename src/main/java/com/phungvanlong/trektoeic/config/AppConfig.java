@@ -8,11 +8,19 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
 
+import java.time.Clock;
+import java.time.ZoneId;
+
 /**
  * General application configuration providing primary Jackson ObjectMapper with JavaTimeModule.
  */
 @Configuration
 public class AppConfig {
+
+    @Bean
+    public Clock applicationClock() {
+        return Clock.system(ZoneId.of("Asia/Ho_Chi_Minh"));
+    }
 
     @Bean
     @Primary
