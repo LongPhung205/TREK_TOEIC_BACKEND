@@ -41,6 +41,15 @@ public class PaymentController {
         return ResponseEntity.ok(ApiResponse.success("Khởi tạo thanh toán SePay thành công", response));
     }
 
+    @PostMapping("/cash/init")
+    @Operation(summary = "Khởi tạo giao dịch thanh toán tiền mặt tại quầy trung tâm")
+    public ResponseEntity<ApiResponse<SepayInitResponse>> initCashPayment(
+            @Valid @RequestBody InitSepayPaymentRequest request) {
+        Long currentUserId = SecurityUtils.getCurrentUserId();
+        SepayInitResponse response = paymentService.initCashCheckout(currentUserId, request);
+        return ResponseEntity.ok(ApiResponse.success("Khởi tạo thanh toán tiền mặt thành công", response));
+    }
+
     @GetMapping("/transactions/{transactionCode}/status")
     @Operation(summary = "Kiểm tra trạng thái giao dịch thanh toán theo mã transaction")
     public ResponseEntity<ApiResponse<PaymentTransactionResponse>> getTransactionStatus(

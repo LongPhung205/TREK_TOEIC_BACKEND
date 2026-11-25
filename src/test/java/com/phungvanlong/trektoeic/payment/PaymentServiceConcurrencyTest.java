@@ -12,7 +12,6 @@ import com.phungvanlong.trektoeic.enrollment.repository.CourseEnrollmentReposito
 import com.phungvanlong.trektoeic.payment.config.SepayProperties;
 import com.phungvanlong.trektoeic.payment.dto.request.InitSepayPaymentRequest;
 import com.phungvanlong.trektoeic.payment.dto.response.SepayInitResponse;
-import com.phungvanlong.trektoeic.payment.entity.PaymentMethod;
 import com.phungvanlong.trektoeic.payment.entity.PaymentTransaction;
 import com.phungvanlong.trektoeic.payment.enums.PaymentStatus;
 import com.phungvanlong.trektoeic.payment.repository.PaymentMethodRepository;
@@ -44,114 +43,114 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class PaymentServiceConcurrencyTest {
 
-    @Mock
-    private PaymentTransactionRepository transactionRepository;
+        @Mock
+        private PaymentTransactionRepository transactionRepository;
 
-    @Mock
-    private PaymentMethodRepository methodRepository;
+        @Mock
+        private PaymentMethodRepository methodRepository;
 
-    @Mock
-    private PaymentWebhookLogRepository webhookLogRepository;
+        @Mock
+        private PaymentWebhookLogRepository webhookLogRepository;
 
-    @Mock
-    private PaymentReceiptRepository receiptRepository;
+        @Mock
+        private PaymentReceiptRepository receiptRepository;
 
-    @Mock
-    private CourseEnrollmentRepository enrollmentRepository;
+        @Mock
+        private CourseEnrollmentRepository enrollmentRepository;
 
-    @Mock
-    private CourseClassRepository courseClassRepository;
+        @Mock
+        private CourseClassRepository courseClassRepository;
 
-    @Mock
-    private AccountRepository accountRepository;
+        @Mock
+        private AccountRepository accountRepository;
 
-    @Spy
-    private SepayProperties sepayProperties = new SepayProperties();
+        @Spy
+        private SepayProperties sepayProperties = new SepayProperties();
 
-    @Spy
-    private ObjectMapper objectMapper = new ObjectMapper();
+        @Spy
+        private ObjectMapper objectMapper = new ObjectMapper();
 
-    @InjectMocks
-    private PaymentServiceImpl paymentService;
+        @InjectMocks
+        private PaymentServiceImpl paymentService;
 
-    private CourseEnrollment testEnrollment;
-    private Account testAccount;
-    private PaymentTransaction activePendingTx;
+        private CourseEnrollment testEnrollment;
+        private Account testAccount;
+        private PaymentTransaction activePendingTx;
 
-    @BeforeEach
-    void setUp() {
-        sepayProperties.setSecretKey("test_secret_key");
-        sepayProperties.setMerchantId("MERCHANT_001");
-        sepayProperties.setOrderPrefix("TOEIC_");
-        sepayProperties.setTransactionTimeoutMinutes(15);
-        sepayProperties.setCheckoutUrl("https://sandbox.sepay.vn/checkout");
-        sepayProperties.setReturnUrl("http://localhost:4200/payment/success");
-        sepayProperties.setCancelUrl("http://localhost:4200/payment/cancel");
+        @BeforeEach
+        void setUp() {
+                sepayProperties.setSecretKey("test_secret_key");
+                sepayProperties.setMerchantId("MERCHANT_001");
+                sepayProperties.setOrderPrefix("TOEIC_");
+                sepayProperties.setTransactionTimeoutMinutes(15);
+                sepayProperties.setCheckoutUrl("https://sandbox.sepay.vn/checkout");
+                sepayProperties.setReturnUrl("http://localhost:4200/payment/success");
+                sepayProperties.setCancelUrl("http://localhost:4200/payment/cancel");
 
-        Course course = Course.builder()
-                .id(1L)
-                .courseName("TOEIC 650+")
-                .build();
+                Course course = Course.builder()
+                                .id(1L)
+                                .courseName("TOEIC 650+")
+                                .build();
 
-        CourseClass courseClass = CourseClass.builder()
-                .id(10L)
-                .className("TOEIC K10")
-                .course(course)
-                .build();
+                CourseClass courseClass = CourseClass.builder()
+                                .id(10L)
+                                .className("TOEIC K10")
+                                .course(course)
+                                .build();
 
-        testAccount = Account.builder()
-                .id(100L)
-                .email("student@trektoeic.com")
-                .build();
+                testAccount = Account.builder()
+                                .id(100L)
+                                .email("student@trektoeic.com")
+                                .build();
 
-        testEnrollment = CourseEnrollment.builder()
-                .id(50L)
-                .enrollmentCode("DK20261120001")
-                .courseClass(courseClass)
-                .accountId(100L)
-                .studentName("Nguyen Van A")
-                .studentEmail("student@trektoeic.com")
-                .studentPhone("0987654321")
-                .finalFee(new BigDecimal("1500000"))
-                .status(EnrollmentStatus.PENDING_PAYMENT)
-                .build();
+                testEnrollment = CourseEnrollment.builder()
+                                .id(50L)
+                                .enrollmentCode("DK20261120001")
+                                .courseClass(courseClass)
+                                .accountId(100L)
+                                .studentName("Nguyen Van A")
+                                .studentEmail("student@trektoeic.com")
+                                .studentPhone("0987654321")
+                                .finalFee(new BigDecimal("1500000"))
+                                .status(EnrollmentStatus.PENDING_PAYMENT)
+                                .build();
 
-        activePendingTx = PaymentTransaction.builder()
-                .id(200L)
-                .transactionCode("TXN_ACTIVE_123")
-                .referenceCode("TOEIC_DK20261120001_999")
-                .enrollment(testEnrollment)
-                .account(testAccount)
-                .amount(new BigDecimal("1500000"))
-                .status(PaymentStatus.PENDING)
-                .checkoutUrl("https://sandbox.sepay.vn/checkout?session=existing")
-                .expiresAt(LocalDateTime.now().plusMinutes(10))
-                .build();
-    }
+                activePendingTx = PaymentTransaction.builder()
+                                .id(200L)
+                                .transactionCode("TXN_ACTIVE_123")
+                                .referenceCode("TOEIC_DK20261120001_999")
+                                .enrollment(testEnrollment)
+                                .account(testAccount)
+                                .amount(new BigDecimal("1500000"))
+                                .status(PaymentStatus.PENDING)
+                                .checkoutUrl("https://sandbox.sepay.vn/checkout?session=existing")
+                                .expiresAt(LocalDateTime.now().plusMinutes(10))
+                                .build();
+        }
 
-    @Test
-    @DisplayName("Should reuse active pending transaction on concurrent checkout initialization")
-    void shouldReuseActivePendingTransaction() {
-        InitSepayPaymentRequest request = InitSepayPaymentRequest.builder()
-                .enrollmentCode("DK20261120001")
-                .paymentMethod("BANK_TRANSFER")
-                .build();
+        @Test
+        @DisplayName("Should reuse active pending transaction on concurrent checkout initialization")
+        void shouldReuseActivePendingTransaction() {
+                InitSepayPaymentRequest request = InitSepayPaymentRequest.builder()
+                                .enrollmentCode("DK20261120001")
+                                .paymentMethod("BANK_TRANSFER")
+                                .build();
 
-        when(enrollmentRepository.findByEnrollmentCodeAndIsDeletedFalse("DK20261120001"))
-                .thenReturn(Optional.of(testEnrollment));
-        when(accountRepository.findById(100L)).thenReturn(Optional.of(testAccount));
-        when(transactionRepository.findFirstByEnrollmentIdAndStatusAndExpiresAtAfter(
-                eq(50L), eq(PaymentStatus.PENDING), any(LocalDateTime.class)))
-                .thenReturn(Optional.of(activePendingTx));
+                when(enrollmentRepository.findByEnrollmentCodeAndIsDeletedFalse("DK20261120001"))
+                                .thenReturn(Optional.of(testEnrollment));
+                when(accountRepository.findById(100L)).thenReturn(Optional.of(testAccount));
+                when(transactionRepository.findFirstByEnrollmentIdAndStatusAndExpiresAtAfter(
+                                eq(50L), eq(PaymentStatus.PENDING), any(LocalDateTime.class)))
+                                .thenReturn(Optional.of(activePendingTx));
 
-        SepayInitResponse response = paymentService.initSepayCheckout(100L, request);
+                SepayInitResponse response = paymentService.initSepayCheckout(100L, request);
 
-        assertNotNull(response);
-        assertEquals("TXN_ACTIVE_123", response.getTransactionCode());
-        assertEquals("TOEIC_DK20261120001_999", response.getReferenceCode());
-        assertEquals("https://sandbox.sepay.vn/checkout?session=existing", response.getCheckoutUrl());
+                assertNotNull(response);
+                assertEquals("TXN_ACTIVE_123", response.getTransactionCode());
+                assertEquals("TOEIC_DK20261120001_999", response.getReferenceCode());
+                assertEquals("https://sandbox.sepay.vn/checkout?session=existing", response.getCheckoutUrl());
 
-        // Verify that no new transaction was saved
-        verify(transactionRepository, never()).save(any(PaymentTransaction.class));
-    }
+                // Verify that no new transaction was saved
+                verify(transactionRepository, never()).save(any(PaymentTransaction.class));
+        }
 }

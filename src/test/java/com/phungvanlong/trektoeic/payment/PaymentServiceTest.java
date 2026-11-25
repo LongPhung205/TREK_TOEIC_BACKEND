@@ -21,6 +21,7 @@ import com.phungvanlong.trektoeic.payment.entity.PaymentReceipt;
 import com.phungvanlong.trektoeic.payment.entity.PaymentTransaction;
 import com.phungvanlong.trektoeic.payment.entity.PaymentWebhookLog;
 import com.phungvanlong.trektoeic.payment.enums.PaymentStatus;
+import com.phungvanlong.trektoeic.payment.enums.ReconciliationType;
 import com.phungvanlong.trektoeic.payment.mapper.PaymentMapper;
 import com.phungvanlong.trektoeic.payment.repository.PaymentMethodRepository;
 import com.phungvanlong.trektoeic.payment.repository.PaymentReceiptRepository;
@@ -261,15 +262,60 @@ class PaymentServiceTest {
     @Test
     @DisplayName("manualConfirmTransaction - Admin manually marks transaction and enrollment as PAID")
     void testManualConfirmTransaction_Success() {
+        when(transactionRepository.findById(500L)).thenReturn(Optional.of(mockTransaction));
         when(transactionRepository.findByIdWithLock(500L)).thenReturn(Optional.of(mockTransaction));
+        when(enrollmentRepository.findByIdWithLock(50L)).thenReturn(Optional.of(mockEnrollment));
         when(transactionRepository.save(any(PaymentTransaction.class))).thenAnswer(i -> i.getArgument(0));
         when(receiptRepository.findByTransactionId(500L)).thenReturn(Optional.empty());
 
-        PaymentTransactionResponse resp = paymentService.manualConfirmTransaction(500L, "Duyệt thủ công sau khi học viên bổ sung tiền");
+        Account admin = Account.builder().id(99L).email("admin@trektoeic.com").phoneNumber("0987654321").passwordHash("hash").build();
+        when(accountRepository.findById(99L)).thenReturn(Optional.of(admin));
+
+        PaymentTransactionResponse resp = paymentService.manualConfirmTransaction(500L, 99L, "Duyệt thủ công sau khi học viên nộp tiền mặt");
 
         assertNotNull(resp);
         assertEquals(PaymentStatus.SUCCESS, resp.getStatus());
+        assertEquals(ReconciliationType.MANUAL, mockTransaction.getReconciliationType());
+        assertEquals(admin, mockTransaction.getReconciledBy());
+        assertNotNull(mockTransaction.getReconciledAt());
         assertEquals(EnrollmentStatus.PAID, mockEnrollment.getStatus());
         verify(receiptRepository).save(any(PaymentReceipt.class));
+    }
+
+    @Test
+    @DisplayName("initCashCheckout - Initializes cash payment transaction successfully")
+    void testInitCashCheckout_Success() {
+        InitSepayPaymentRequest request = InitSepayPaymentRequest.builder()
+                .enrollmentCode(mockEnrollment.getEnrollmentCode())
+                .note("Học viên đóng tiền mặt tại trung tâm")
+                .build();
+
+        PaymentMethod cashMethod = PaymentMethod.builder()
+                .methodCode("CASH")
+                .methodName("Thanh toán tiền mặt tại quầy")
+                .build();
+
+        when(enrollmentRepository.findByEnrollmentCodeAndIsDeletedFalse(mockEnrollment.getEnrollmentCode()))
+                .thenReturn(Optional.of(mockEnrollment));
+        when(accountRepository.findById(1L)).thenReturn(Optional.of(mockAccount));
+        when(transactionRepository.findFirstByEnrollmentIdAndStatusAndExpiresAtAfter(eq(mockEnrollment.getId()), eq(PaymentStatus.PENDING), any()))
+                .thenReturn(Optional.empty());
+        when(methodRepository.findByMethodCode("CASH")).thenReturn(Optional.of(cashMethod));
+        when(transactionRepository.save(any(PaymentTransaction.class))).thenAnswer(i -> {
+            PaymentTransaction tx = i.getArgument(0);
+            tx.setId(777L);
+            return tx;
+        });
+
+        SepayInitResponse resp = paymentService.initCashCheckout(1L, request);
+
+        assertNotNull(resp);
+        assertEquals(mockEnrollment.getEnrollmentCode(), resp.getEnrollmentCode());
+        assertEquals(mockEnrollment.getFinalFee(), resp.getAmount());
+        verify(transactionRepository).save(argThat(tx ->
+                tx.getReconciliationType() == ReconciliationType.PENDING_MANUAL &&
+                tx.getStatus() == PaymentStatus.PENDING &&
+                "CASH".equals(tx.getMethod().getMethodCode())
+        ));
     }
 }

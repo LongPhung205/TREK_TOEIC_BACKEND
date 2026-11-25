@@ -3,6 +3,7 @@ package com.phungvanlong.trektoeic.payment.entity;
 import com.phungvanlong.trektoeic.account.entity.Account;
 import com.phungvanlong.trektoeic.enrollment.entity.CourseEnrollment;
 import com.phungvanlong.trektoeic.payment.enums.PaymentStatus;
+import com.phungvanlong.trektoeic.payment.enums.ReconciliationType;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -59,6 +60,18 @@ public class PaymentTransaction {
 
     @Column(name = "paid_at")
     private LocalDateTime paidAt;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "reconciliation_type", nullable = false, length = 30)
+    @Builder.Default
+    private ReconciliationType reconciliationType = ReconciliationType.NONE;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "reconciled_by")
+    private Account reconciledBy;
+
+    @Column(name = "reconciled_at")
+    private LocalDateTime reconciledAt;
 
     @Column(name = "note")
     private String note;

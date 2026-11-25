@@ -2,6 +2,7 @@ package com.phungvanlong.trektoeic.payment.controller;
 
 import com.phungvanlong.trektoeic.common.dto.ApiResponse;
 import com.phungvanlong.trektoeic.common.dto.PageResponse;
+import com.phungvanlong.trektoeic.common.util.SecurityUtils;
 import com.phungvanlong.trektoeic.payment.dto.response.PaymentTransactionResponse;
 import com.phungvanlong.trektoeic.payment.enums.PaymentStatus;
 import com.phungvanlong.trektoeic.payment.service.PaymentService;
@@ -19,7 +20,7 @@ import java.util.Map;
 @RestController
 @RequestMapping({"/admin/payments", "/api/v1/admin/payments"})
 @RequiredArgsConstructor
-@Tag(name = "Admin Payment Reconciliation", description = "Quản lý và đối soát giao dịch thanh toán SePay dành cho Admin")
+@Tag(name = "Admin Payment Reconciliation", description = "Quản lý và đối soát giao dịch thanh toán SePay và Tiền mặt dành cho Admin")
 @PreAuthorize("hasRole('ADMIN')")
 public class AdminPaymentController {
 
@@ -29,10 +30,13 @@ public class AdminPaymentController {
     @Operation(summary = "Lấy danh sách tất cả giao dịch thanh toán (Admin đối soát)")
     public ResponseEntity<ApiResponse<PageResponse<PaymentTransactionResponse>>> getAllTransactions(
             @RequestParam(required = false) PaymentStatus status,
+            @RequestParam(required = false) String methodCode,
+            @RequestParam(required = false) String reconciliationType,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "15") int size) {
         Pageable pageable = PageRequest.of(page, size);
-        PageResponse<PaymentTransactionResponse> response = paymentService.getAllTransactionsForAdmin(status, pageable);
+        PageResponse<PaymentTransactionResponse> response = paymentService.getAllTransactionsForAdmin(
+                status, methodCode, reconciliationType, pageable);
         return ResponseEntity.ok(ApiResponse.success("Lấy danh sách giao dịch thành công", response));
     }
 
@@ -44,11 +48,12 @@ public class AdminPaymentController {
     }
 
     @PostMapping("/{transactionId}/manual-confirm")
-    @Operation(summary = "Duyệt đối soát thủ công giao dịch (khi học viên chuyển thiếu tiền hoặc sai cú pháp)")
+    @Operation(summary = "Duyệt đối soát thủ công giao dịch (tiền mặt hoặc sai lệch ngân hàng)")
     public ResponseEntity<ApiResponse<PaymentTransactionResponse>> manualConfirm(
             @PathVariable Long transactionId,
             @RequestParam(required = false) String note) {
-        PaymentTransactionResponse response = paymentService.manualConfirmTransaction(transactionId, note);
+        Long currentAdminId = SecurityUtils.getCurrentUserId();
+        PaymentTransactionResponse response = paymentService.manualConfirmTransaction(transactionId, currentAdminId, note);
         return ResponseEntity.ok(ApiResponse.success("Duyệt đối soát giao dịch thành công", response));
     }
 }
