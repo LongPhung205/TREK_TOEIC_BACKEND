@@ -41,6 +41,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.LocalTime;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -598,7 +599,7 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
     @Override
     @Transactional
     public int autoTransitionStartedClasses() {
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
         int updated = courseClassRepository.autoTransitionClassesToStatus(
                 today,
                 List.of(ClassStatus.OPEN, ClassStatus.FULL, ClassStatus.REGISTRATION_CLOSED),
