@@ -8,6 +8,7 @@ import com.phungvanlong.trektoeic.common.exception.ErrorCode;
 import com.phungvanlong.trektoeic.course.entity.Course;
 import com.phungvanlong.trektoeic.course.entity.CourseClass;
 import com.phungvanlong.trektoeic.course.repository.CourseClassRepository;
+import com.phungvanlong.trektoeic.course.service.ClassRegistrationWindow;
 import com.phungvanlong.trektoeic.enrollment.entity.CourseEnrollment;
 import com.phungvanlong.trektoeic.enrollment.enums.EnrollmentStatus;
 import com.phungvanlong.trektoeic.enrollment.repository.CourseEnrollmentRepository;
@@ -49,6 +50,7 @@ public class AcademicRequestServiceImpl implements AcademicRequestService {
     private final StudentClassTransferRepository transferRepository;
     private final StudentSuspensionRepository suspensionRepository;
     private final CourseClassRepository classRepository;
+    private final ClassRegistrationWindow registrationWindow;
     private final AccountRepository accountRepository;
     private final CourseEnrollmentRepository enrollmentRepository;
     private final ScheduledSessionRepository scheduledSessionRepository;
@@ -116,9 +118,8 @@ public class AcademicRequestServiceImpl implements AcademicRequestService {
 
         // Transactional balancing: decrement fromClass, increment toClass
         fromClass.setCurrentStudents(Math.max(0, fromClass.getCurrentStudents() - 1));
-        if (fromClass.getStatus() == ClassStatus.FULL) {
-            fromClass.setStatus(ClassStatus.OPEN);
-        }
+        fromClass.setStatus(registrationWindow.statusAfterSeatRelease(
+                fromClass.getStatus(), fromClass.getStartDate()));
         classRepository.save(fromClass);
 
         toClass.setCurrentStudents(toClass.getCurrentStudents() + 1);
@@ -200,9 +201,7 @@ public class AcademicRequestServiceImpl implements AcademicRequestService {
 
         // Free up 1 seat in current class
         cls.setCurrentStudents(Math.max(0, cls.getCurrentStudents() - 1));
-        if (cls.getStatus() == ClassStatus.FULL) {
-            cls.setStatus(ClassStatus.OPEN);
-        }
+        cls.setStatus(registrationWindow.statusAfterSeatRelease(cls.getStatus(), cls.getStartDate()));
         classRepository.save(cls);
 
         int months = (request.getMonths() != null && request.getMonths() >= 1 && request.getMonths() <= 6)
