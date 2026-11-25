@@ -11,11 +11,13 @@ import com.phungvanlong.trektoeic.common.dto.ApiResponse;
 import com.phungvanlong.trektoeic.common.exception.AppException;
 import com.phungvanlong.trektoeic.common.exception.ErrorCode;
 import com.phungvanlong.trektoeic.common.util.SecurityUtils;
+import com.phungvanlong.trektoeic.common.util.TrustedClientIpResolver;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -29,6 +31,10 @@ import java.util.List;
 public class TeacherAttendanceAuthController {
 
     private final TeacherAttendanceAuthService attendanceAuthService;
+    private final TrustedClientIpResolver clientIpResolver;
+
+    @Value("${attendance.trusted-proxy-cidrs:}")
+    private String trustedProxyCidrs;
 
     @GetMapping("/shifts/today")
     @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN')")
@@ -116,10 +122,9 @@ public class TeacherAttendanceAuthController {
     }
 
     private String extractClientIp(HttpServletRequest request) {
-        String xfHeader = request.getHeader("X-Forwarded-For");
-        if (xfHeader == null || xfHeader.isBlank() || "unknown".equalsIgnoreCase(xfHeader)) {
-            return request.getRemoteAddr();
-        }
-        return xfHeader.split(",")[0].trim();
+        List<String> trustedCidrs = trustedProxyCidrs == null || trustedProxyCidrs.isBlank()
+                ? List.of()
+                : List.of(trustedProxyCidrs.split(","));
+        return clientIpResolver.resolve(request.getRemoteAddr(), request.getHeader("X-Forwarded-For"), trustedCidrs);
     }
 }
