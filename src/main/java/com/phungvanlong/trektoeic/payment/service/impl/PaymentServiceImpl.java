@@ -116,6 +116,9 @@ public class PaymentServiceImpl implements PaymentService {
         String transactionCode = "TXN" + System.currentTimeMillis();
         String referenceCode = sepayProperties.getOrderPrefix() + enrollment.getEnrollmentCode() + "_" + (System.currentTimeMillis() % 100000);
         LocalDateTime expiresAt = LocalDateTime.now().plusMinutes(sepayProperties.getTransactionTimeoutMinutes());
+        if (enrollment.getHoldExpiresAt() != null && enrollment.getHoldExpiresAt().isBefore(expiresAt)) {
+            expiresAt = enrollment.getHoldExpiresAt();
+        }
 
         String paymentMethod = (request.getPaymentMethod() != null && !request.getPaymentMethod().isBlank())
                 ? request.getPaymentMethod().trim()

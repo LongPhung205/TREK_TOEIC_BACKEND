@@ -174,6 +174,25 @@ class PaymentServiceTest {
     }
 
     @Test
+    void testInitSepayCheckoutDoesNotOutliveSeatHold() {
+        LocalDateTime holdExpiresAt = LocalDateTime.now().plusMinutes(3);
+        mockEnrollment.setHoldExpiresAt(holdExpiresAt);
+        when(enrollmentRepository.findByEnrollmentCodeAndIsDeletedFalse("DK202611001"))
+                .thenReturn(Optional.of(mockEnrollment));
+        when(accountRepository.findById(1L)).thenReturn(Optional.of(mockAccount));
+        when(methodRepository.findByMethodCode("SEPAY_SANDBOX")).thenReturn(Optional.of(mockMethod));
+        when(transactionRepository.save(any(PaymentTransaction.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        paymentService.initSepayCheckout(1L, InitSepayPaymentRequest.builder()
+                .enrollmentCode("DK202611001")
+                .build());
+
+        org.mockito.ArgumentCaptor<PaymentTransaction> transaction = org.mockito.ArgumentCaptor.forClass(PaymentTransaction.class);
+        verify(transactionRepository).save(transaction.capture());
+        assertEquals(holdExpiresAt, transaction.getValue().getExpiresAt());
+    }
+
+    @Test
     @DisplayName("initSepayCheckout - Throws exception when enrollment is already PAID")
     void testInitSepayCheckout_AlreadyPaid_ThrowsException() {
         mockEnrollment.setStatus(EnrollmentStatus.PAID);
