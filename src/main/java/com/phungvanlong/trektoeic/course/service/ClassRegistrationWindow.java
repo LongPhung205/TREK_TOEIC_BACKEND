@@ -1,6 +1,7 @@
 package com.phungvanlong.trektoeic.course.service;
 
 import org.springframework.stereotype.Component;
+import com.phungvanlong.trektoeic.course.enums.ClassStatus;
 
 import java.time.Clock;
 import java.time.LocalDate;
@@ -26,6 +27,10 @@ public class ClassRegistrationWindow {
         return !LocalDateTime.now(clock).isBefore(registrationCutoff(startDate));
     }
 
+    public LocalDateTime currentTime() {
+        return LocalDateTime.now(clock);
+    }
+
     public LocalDateTime holdExpiresAt(LocalDate startDate, LocalDateTime createdAt) {
         LocalDateTime maximumHoldExpiry = createdAt.plusHours(24);
         if (startDate == null) {
@@ -33,5 +38,14 @@ public class ClassRegistrationWindow {
         }
         LocalDateTime cutoff = registrationCutoff(startDate);
         return maximumHoldExpiry.isBefore(cutoff) ? maximumHoldExpiry : cutoff;
+    }
+
+    public ClassStatus statusAfterSeatRelease(ClassStatus currentStatus, LocalDate startDate) {
+        if (currentStatus != ClassStatus.FULL) {
+            return currentStatus;
+        }
+        return startDate != null && isClosed(startDate)
+                ? ClassStatus.REGISTRATION_CLOSED
+                : ClassStatus.OPEN;
     }
 }

@@ -601,7 +601,7 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
         LocalDate today = LocalDate.now();
         int updated = courseClassRepository.autoTransitionClassesToStatus(
                 today,
-                List.of(ClassStatus.OPEN, ClassStatus.FULL),
+                List.of(ClassStatus.OPEN, ClassStatus.FULL, ClassStatus.REGISTRATION_CLOSED),
                 ClassStatus.IN_PROGRESS
         );
         if (updated > 0) {

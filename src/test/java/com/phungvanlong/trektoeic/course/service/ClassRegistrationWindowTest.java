@@ -1,6 +1,7 @@
 package com.phungvanlong.trektoeic.course.service;
 
 import org.junit.jupiter.api.Test;
+import com.phungvanlong.trektoeic.course.enums.ClassStatus;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -49,5 +50,19 @@ class ClassRegistrationWindowTest {
                 policy.holdExpiresAt(START_DATE, createdBeforeCutoff));
         assertEquals(LocalDateTime.of(2027, 1, 8, 12, 0),
                 policy.holdExpiresAt(START_DATE, createdTwoDaysBeforeCutoff));
+    }
+
+    @Test
+    void releasingSeatDoesNotReopenRegistrationAtOrAfterCutoff() {
+        var beforeCutoff = new ClassRegistrationWindow(Clock.fixed(
+                Instant.parse("2027-01-08T16:59:59Z"), VIETNAM));
+        var atCutoff = new ClassRegistrationWindow(Clock.fixed(
+                Instant.parse("2027-01-08T17:00:00Z"), VIETNAM));
+
+        assertEquals(ClassStatus.OPEN, beforeCutoff.statusAfterSeatRelease(ClassStatus.FULL, START_DATE));
+        assertEquals(ClassStatus.REGISTRATION_CLOSED,
+                atCutoff.statusAfterSeatRelease(ClassStatus.FULL, START_DATE));
+        assertEquals(ClassStatus.CLOSED,
+                atCutoff.statusAfterSeatRelease(ClassStatus.CLOSED, START_DATE));
     }
 }

@@ -279,9 +279,8 @@ public class EnrollmentServiceImpl implements EnrollmentService {
                 if (current > 0) {
                     courseClass.setCurrentStudents(current - 1);
                 }
-                if (courseClass.getStatus() == ClassStatus.FULL) {
-                    courseClass.setStatus(ClassStatus.OPEN);
-                }
+                courseClass.setStatus(registrationWindow.statusAfterSeatRelease(
+                        courseClass.getStatus(), courseClass.getStartDate()));
                 courseClassRepository.save(courseClass);
             }
 
