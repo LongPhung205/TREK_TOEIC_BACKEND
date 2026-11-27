@@ -36,7 +36,7 @@ public class RagAssistant {
     }
 
     public Answer answer(String original, MetadataFilter filters) {
-        var hits = ContextBuilder.bounded(retrieval.retrieve(original, filters));
+        var hits = ContextBuilder.best(retrieval.retrieve(original, filters));
         if (hits.isEmpty()) {
             metrics.counter("rag.generation.outcome", "status", "no_sources").increment();
             return insufficientEvidence();

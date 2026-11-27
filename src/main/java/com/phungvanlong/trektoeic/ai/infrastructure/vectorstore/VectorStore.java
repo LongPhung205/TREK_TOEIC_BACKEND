@@ -33,5 +33,4 @@ public interface VectorStore {
     List<Hit> keywordSearch(String question, MetadataFilter filter, int limit,
                             String embeddingModel, int embeddingDimension);
 
-    List<Hit> exactSearch(String sourceNamePattern, String query, MetadataFilter filter, int limit);
 }

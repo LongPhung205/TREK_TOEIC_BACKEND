@@ -65,25 +65,28 @@ public class CohereEmbeddings {
             var response = http.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() != 200) {
                 log.warn("Cohere embedding request failed with HTTP status {}", response.statusCode());
-                throw new RagUnavailableException();
+                throw new RagUnavailableException("Cohere embeddings returned HTTP " + response.statusCode());
             }
             JsonNode vectors = json.readTree(response.body()).path("embeddings").path("float");
             if (!vectors.isArray() || vectors.size() != texts.size()) {
-                log.warn("Cohere embedding response had an invalid vector count");
-                throw new RagUnavailableException();
+                log.warn("Cohere embedding response had an invalid vector count: expected={}, actual={}",
+                        texts.size(), vectors.isArray() ? vectors.size() : "not-an-array");
+                throw new RagUnavailableException("Cohere embeddings returned an invalid vector count");
             }
             List<float[]> result = new ArrayList<>(vectors.size());
-            for (JsonNode vector : vectors) {
+            for (int vectorIndex = 0; vectorIndex < vectors.size(); vectorIndex++) {
+                JsonNode vector = vectors.get(vectorIndex);
                 if (!vector.isArray() || vector.size() != DIMENSION) {
-                    log.warn("Cohere embedding response had an invalid vector dimension");
-                    throw new RagUnavailableException();
+                    log.warn("Cohere embedding {} had invalid dimension: expected={}, actual={}", vectorIndex,
+                            DIMENSION, vector.isArray() ? vector.size() : "not-an-array");
+                    throw new RagUnavailableException("Cohere embeddings returned an invalid vector dimension");
                 }
                 float[] values = new float[DIMENSION];
                 for (int i = 0; i < values.length; i++) {
                     values[i] = (float) vector.get(i).asDouble(Double.NaN);
                     if (!Float.isFinite(values[i])) {
-                        log.warn("Cohere embedding response contained a non-finite value");
-                        throw new RagUnavailableException();
+                        log.warn("Cohere embedding {} contains a non-finite value at dimension {}", vectorIndex, i);
+                        throw new RagUnavailableException("Cohere embeddings returned a non-finite value");
                     }
                 }
                 result.add(values);
@@ -91,11 +94,12 @@ public class CohereEmbeddings {
             return result;
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
-            log.warn("Cohere embedding request was interrupted");
-            throw new RagUnavailableException();
+            log.warn("Cohere embedding request was interrupted", ex);
+            throw new RagUnavailableException("Cohere embedding request interrupted", ex);
         } catch (IOException ex) {
-            log.warn("Cohere embedding request failed ({})", ex.getClass().getSimpleName());
-            throw new RagUnavailableException();
+            log.warn("Cohere embedding HTTP request failed. type={}, message={}",
+                    ex.getClass().getSimpleName(), ex.getMessage(), ex);
+            throw new RagUnavailableException("Cohere embedding HTTP request failed", ex);
         }
     }
 }

@@ -40,6 +40,14 @@ public class ConversationMessage {
     @Column(nullable = false, columnDefinition = "jsonb")
     private JsonNode citations;
 
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "source_context", columnDefinition = "jsonb")
+    private JsonNode sourceContext;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "request_state", columnDefinition = "jsonb")
+    private JsonNode requestState;
+
     @Data
     public static class Key implements Serializable {
         private UUID conversationId;

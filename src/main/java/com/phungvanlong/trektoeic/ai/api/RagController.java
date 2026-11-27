@@ -4,6 +4,10 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.phungvanlong.trektoeic.ai.ingestion.DocumentIndexer;
 import com.phungvanlong.trektoeic.ai.ingestion.DocumentParser;
 import com.phungvanlong.trektoeic.ai.exception.RagUnavailableException;
+import com.phungvanlong.trektoeic.ai.exception.InvalidLlmResponseException;
+import com.phungvanlong.trektoeic.ai.exception.LlmProviderException;
+import com.phungvanlong.trektoeic.ai.exception.LlmProviderTimeoutException;
+import com.phungvanlong.trektoeic.ai.exception.ToolExecutionException;
 
 import jakarta.validation.Valid;
 import com.phungvanlong.trektoeic.ai.infrastructure.vectorstore.VectorStore;
@@ -26,10 +30,13 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @RestController
 @ConditionalOnProperty(name = "rag.enabled", havingValue = "true")
 public class RagController {
+    private static final Logger log = LoggerFactory.getLogger(RagController.class);
     private static final Set<String> CATEGORIES = Set.of("GRAMMAR", "VOCABULARY", "LISTENING",
             "READING", "TEST_STRATEGY", "OTHER");
 
@@ -116,13 +123,51 @@ public class RagController {
 
     @ExceptionHandler(RagUnavailableException.class)
     @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
-    Map<String, String> unavailable() {
+    Map<String, String> unavailable(RagUnavailableException ex) {
+        log.error("AI failure category=RAG_RETRIEVAL type={} detail={}",
+                ex.getClass().getSimpleName(), ex.getMessage(), ex);
         return Map.of("message", "Dịch vụ RAG tạm thời không khả dụng. Vui lòng thử lại.");
+    }
+
+    @ExceptionHandler(LlmProviderTimeoutException.class)
+    @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
+    Map<String, String> llmTimeout(LlmProviderTimeoutException ex) {
+        log.warn("AI failure category=LLM_PROVIDER_TIMEOUT type={} rootCause={}",
+                ex.getClass().getSimpleName(), rootCauseType(ex));
+        return Map.of("message", "Dịch vụ AI tạm thời không khả dụng. Vui lòng thử lại.");
+    }
+
+    @ExceptionHandler(LlmProviderException.class)
+    @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
+    Map<String, String> llmUnavailable(LlmProviderException ex) {
+        log.warn("AI failure category=LLM_PROVIDER_FAILURE type={} rootCause={}",
+                ex.getClass().getSimpleName(), rootCauseType(ex));
+        return Map.of("code", "LLM_PROVIDER_FAILURE", "message", "AI provider is temporarily unavailable.");
+    }
+
+    @ExceptionHandler(InvalidLlmResponseException.class)
+    @ResponseStatus(HttpStatus.BAD_GATEWAY)
+    Map<String, String> invalidLlmResponse(InvalidLlmResponseException ex) {
+        log.error("AI failure category=LLM_INVALID_RESPONSE detail={}", ex.getMessage(), ex);
+        return Map.of("message", "Dịch vụ AI trả về phản hồi không hợp lệ. Vui lòng thử lại.");
+    }
+
+    @ExceptionHandler(ToolExecutionException.class)
+    @ResponseStatus(HttpStatus.BAD_GATEWAY)
+    Map<String, String> toolExecutionFailed(ToolExecutionException ex) {
+        log.error("AI failure category=TOOL_EXECUTION detail={}", ex.getMessage(), ex);
+        return Map.of("message", "AI tool execution failed.");
     }
 
     @ExceptionHandler(ResponseStatusException.class)
     ResponseEntity<Map<String, String>> invalid(ResponseStatusException ex) {
         return ResponseEntity.status(ex.getStatusCode())
                 .body(Map.of("message", ex.getReason()));
+    }
+
+    private static String rootCauseType(Throwable error) {
+        Throwable cause = error;
+        while (cause.getCause() != null && cause.getCause() != cause) cause = cause.getCause();
+        return cause.getClass().getSimpleName();
     }
 }

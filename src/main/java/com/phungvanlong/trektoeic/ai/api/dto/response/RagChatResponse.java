@@ -16,8 +16,14 @@ public class RagChatResponse {
     private List<CitationResponse> sources;
     private UUID conversationId;
     private AnswerExplanationResponse explanation;
+    private List<RetrievedChunkResponse> retrievedChunks;
 
     public RagChatResponse(String answer, List<CitationResponse> sources, UUID conversationId) {
-        this(answer, sources, conversationId, null);
+        this(answer, sources, conversationId, null, null);
+    }
+
+    public RagChatResponse(String answer, List<CitationResponse> sources, UUID conversationId,
+                           AnswerExplanationResponse explanation) {
+        this(answer, sources, conversationId, explanation, null);
     }
 }

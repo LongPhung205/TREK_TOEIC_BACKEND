@@ -4,6 +4,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.phungvanlong.trektoeic.ai.entity.Conversation;
 import com.phungvanlong.trektoeic.ai.entity.ConversationMessage;
 import com.phungvanlong.trektoeic.ai.orchestration.RagAssistant;
+import com.phungvanlong.trektoeic.ai.infrastructure.vectorstore.VectorStore;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.phungvanlong.trektoeic.ai.repository.ConversationRepository;
 import com.phungvanlong.trektoeic.ai.repository.MessageRepository;
 import java.time.Instant;
@@ -21,7 +23,12 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 @ConditionalOnProperty(name = "rag.enabled", havingValue = "true")
 public class ConversationMemoryService {
-    public record Turn(String question, String answer) {}
+    public record PendingRequest(String originalQuestion, String missingField) {}
+    public record Turn(String question, String answer, List<VectorStore.Hit> sources, PendingRequest pendingRequest) {
+        public Turn {
+            sources = sources == null ? List.of() : List.copyOf(sources);
+        }
+    }
     public record Snapshot(UUID id, long version, List<Turn> turns) {}
 
     private final ConversationRepository conversations;
@@ -43,13 +50,18 @@ public class ConversationMemoryService {
         List<ConversationMessage> recent = new ArrayList<>(
                 messages.findTop6ByConversationIdOrderByPositionDesc(id));
         java.util.Collections.reverse(recent);
-        List<Turn> turns = recent.stream()
-                .map(message -> new Turn(message.getQuestion(), message.getAnswer())).toList();
+        List<Turn> turns = recent.stream().map(message -> new Turn(message.getQuestion(), message.getAnswer(),
+                message.getSourceContext() == null ? List.of()
+                        : json.convertValue(message.getSourceContext(),
+                                new TypeReference<List<VectorStore.Hit>>() {}),
+                message.getRequestState() == null ? null
+                        : json.convertValue(message.getRequestState(), PendingRequest.class))).toList();
         return new Snapshot(id, conversation.getVersion(), turns);
     }
 
     @Transactional
-    public UUID save(long owner, Snapshot snapshot, String question, RagAssistant.Answer answer) {
+    public UUID save(long owner, Snapshot snapshot, String question, RagAssistant.Answer answer,
+                     List<VectorStore.Hit> sourceContext, PendingRequest pendingRequest) {
         Instant now = Instant.now();
         Conversation conversation;
         UUID id = snapshot.id();
@@ -83,6 +95,8 @@ public class ConversationMemoryService {
         message.setQuestion(question);
         message.setAnswer(answer.answer());
         message.setCitations(json.valueToTree(answer.sources()));
+        message.setSourceContext(json.valueToTree(sourceContext));
+        message.setRequestState(pendingRequest == null ? null : json.valueToTree(pendingRequest));
         messages.save(message);
         return id;
     }

@@ -17,6 +17,11 @@ import org.springframework.stereotype.Service;
 @ConditionalOnProperty(name = "rag.enabled", havingValue = "true")
 public class RetrievalService {
     private static final Logger log = LoggerFactory.getLogger(RetrievalService.class);
+    public record RetrievalResult(List<VectorStore.Hit> chunks, boolean generalIntent) {
+        public RetrievalResult {
+            chunks = List.copyOf(chunks);
+        }
+    }
     private final QueryRewriter rewriter;
     private final CohereEmbeddings cohere;
     private final VectorStore store;
@@ -39,27 +44,24 @@ public class RetrievalService {
     }
 
     public List<VectorStore.Hit> retrieve(String original, MetadataFilter filters, String history) {
-        var exactQuestion = QueryRewriter.resolveFollowUp(original, history);
-        if (exactQuestion != null) {
-            if (QueryRewriter.exactQuestion(original) == null) {
-                log.debug("RAG follow-up resolved to prior exact question using conversation history");
-            }
-            var exactHits = timed("exact", () -> store.exactSearch(exactQuestion.sourceNamePattern(),
-                    exactQuestion.contentQuery(), filters, 9));
-            metrics.summary("rag.retrieval.candidates", "branch", "exact").record(exactHits.size());
-            if (!exactHits.isEmpty()) {
-                log.debug("RAG exact lookup returned {} chunks", exactHits.size());
-                logResults(exactHits);
-                metrics.counter("rag.retrieval.outcome", "sources", "found").increment();
-                return exactHits;
-            }
-        }
+        return retrieveWithIntent(original, filters, history).chunks();
+    }
 
+    public RetrievalResult retrieveWithIntent(String original, MetadataFilter filters, String history) {
+        log.debug("RAG chunk search started strategy={}", config.advancedEnabled() ? "hybrid" : "vector");
         var analysis = timed("contributor", () -> rewriter.analyze(original, history));
         metrics.counter("rag.retrieval.intent", "intent", analysis.classification().intent().name(),
                 "category", analysis.classification().categoryHint() == null
                         ? "NONE" : analysis.classification().categoryHint().name()).increment();
         if (analysis.fallback()) fallback("contributor");
+
+        boolean generalIntent = analysis.classification().intent() == QueryClassifier.Intent.OTHER
+                && QueryRewriter.identifierQuery(original).isBlank();
+        if (generalIntent) {
+            log.debug("RAG retrieval skipped for general chat intent");
+            metrics.counter("rag.retrieval.outcome", "sources", "skipped_general").increment();
+            return new RetrievalResult(List.of(), true);
+        }
 
         int limit = config.advancedEnabled() ? HybridRetriever.MAX_RERANK_CANDIDATES : 5;
         List<VectorStore.Hit> lexical = config.advancedEnabled()
@@ -86,7 +88,7 @@ public class RetrievalService {
                 : vector;
         logResults(results);
         metrics.counter("rag.retrieval.outcome", "sources", results.isEmpty() ? "empty" : "found").increment();
-        return results;
+        return new RetrievalResult(results, false);
     }
 
     private List<VectorStore.Hit> vectorSearch(String original, String revised, MetadataFilter filters, int limit) {
@@ -102,6 +104,8 @@ public class RetrievalService {
         try {
             return timed("rerank", () -> reranker.rank(question, candidates, config.minRerankScore()));
         } catch (IllegalStateException ex) {
+            log.warn("Reranking failed; using fused candidate order. type={}, message={}",
+                    ex.getClass().getSimpleName(), ex.getMessage(), ex);
             fallback("rerank");
             return candidates.stream().limit(8).toList();
         }

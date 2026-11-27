@@ -34,20 +34,34 @@ public final class GroundingValidator {
             var text = claim.path("text");
             var refs = claim.path("citations");
             if (!text.isTextual() || text.asText().isBlank() || text.asText().length() > 2000
-                    || !refs.isArray() || refs.isEmpty() || refs.size() > 5) return Optional.empty();
+                    || !refs.isArray() || refs.isEmpty() || refs.size() > 5) continue;
             List<Citation> citations = new ArrayList<>();
+            boolean valid = true;
             for (var ref : refs) {
                 var id = ref.path("chunkId");
                 var quote = ref.path("quote");
                 if (!id.isIntegralNumber() || !id.canConvertToLong() || !quote.isTextual()
                         || quote.asText().isBlank() || quote.asText().length() > 1000
                         || context.stream().noneMatch(hit -> hit.source().chunkId() == id.longValue()
-                            && hit.text().contains(quote.asText()))) return Optional.empty();
+                            && hit.text().contains(quote.asText()))) {
+                    valid = false;
+                    break;
+                }
                 citations.add(new Citation(id.longValue(), quote.asText()));
             }
-            accepted.add(new Claim(text.asText().strip(), citations));
+            if (valid) accepted.add(new Claim(text.asText().strip(), citations));
         }
-        return Optional.of(List.copyOf(accepted));
+        return accepted.isEmpty() ? Optional.empty() : Optional.of(List.copyOf(accepted));
+    }
+
+    public static List<Claim> supportedClaims(JsonNode verdict, List<Claim> claims) {
+        var results = verdict == null ? null : verdict.path("supported");
+        if (results == null || !results.isArray() || results.size() != claims.size()) return List.of();
+        List<Claim> supported = new ArrayList<>();
+        for (int i = 0; i < results.size(); i++) {
+            if (results.get(i).isBoolean() && results.get(i).booleanValue()) supported.add(claims.get(i));
+        }
+        return List.copyOf(supported);
     }
 
     public static Optional<AnswerExplanation> validateExplanation(JsonNode node, List<VectorStore.Hit> context) {
@@ -91,8 +105,10 @@ public final class GroundingValidator {
                 if (!errorType.isTextual() || !ERROR_TYPES.contains(errorType.asText())) return Optional.empty();
                 type = errorType.asText();
             }
+            boolean notMentioned = !correct && "NOT_MENTIONED".equals(type);
+            boolean unverifiable = !correct && "UNVERIFIABLE".equals(type);
             var evidence = validateEvidence(option.path("evidence"), context,
-                    !correct && "NOT_MENTIONED".equals(type));
+                    notMentioned || unverifiable, notMentioned);
             if (evidence.isEmpty()) return Optional.empty();
             validatedOptions.add(new AnswerExplanation.OptionAnalysis(label.asText(), optionText.asText().strip(),
                     correct, type, explanation.asText().strip(), translation.asText().strip(), evidence.get()));
@@ -110,11 +126,15 @@ public final class GroundingValidator {
         Matcher question = QUESTION_NUMBER.matcher(text);
         if (!question.find() || !ANSWER_KEY.matcher(text).find()) return false;
         String questionId = question.group(1);
-        Pattern exactQuestion = Pattern.compile("(?iu)(?:c\\u00E2u|question)\\s*" + questionId + "\\s*:");
-        if (!exactQuestion.matcher(text).find()) return false;
+        Pattern questionLabel = Pattern.compile("(?iu)(?:c\\u00E2u|question)\\s*" + questionId + "\\s*:");
+        if (!questionLabel.matcher(text).find()) return false;
         Set<String> choices = new HashSet<>();
-        Matcher option = Pattern.compile("(?m)^\\s*([A-D])[.): ]\\s*\\S.*$").matcher(text);
-        while (option.find()) choices.add(option.group(1).toUpperCase(Locale.ROOT));
+        for (String label : List.of("A", "B", "C", "D")) {
+            Pattern option = Pattern.compile("(?:\\(" + label + "\\)|^\\h*" + label + "[.):])"
+                            + "\\s*(?!\\([A-D]\\)|\\u0111\\u00E1p)(?=\\p{L}).+",
+                    Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.MULTILINE);
+            if (option.matcher(text).find()) choices.add(label);
+        }
         return choices.equals(Set.of("A", "B", "C", "D"));
     }
 
@@ -122,7 +142,7 @@ public final class GroundingValidator {
             JsonNode detail, List<VectorStore.Hit> context) {
         var text = detail.path("text");
         var translation = detail.path("translation");
-        var evidence = validateEvidence(detail.path("evidence"), context, false);
+        var evidence = validateEvidence(detail.path("evidence"), context, false, false);
         if (!text.isTextual() || text.asText().isBlank() || text.asText().length() > 1200
                 || !translation.isTextual() || translation.asText().length() > 500 || evidence.isEmpty()) {
             return Optional.empty();
@@ -132,9 +152,9 @@ public final class GroundingValidator {
     }
 
     private static Optional<List<AnswerExplanation.Evidence>> validateEvidence(
-            JsonNode refs, List<VectorStore.Hit> context, boolean allowNoQuote) {
-        if (allowNoQuote && !isCompletePassage(context)) return Optional.empty();
-        if (!refs.isArray() || refs.size() > 4 || (allowNoQuote && !refs.isEmpty())
+            JsonNode refs, List<VectorStore.Hit> context, boolean allowNoQuote, boolean requireCompletePassage) {
+        if (requireCompletePassage && !isCompletePassage(context)) return Optional.empty();
+        if (!refs.isArray() || refs.size() > 4 || (requireCompletePassage && !refs.isEmpty())
                 || (!allowNoQuote && refs.isEmpty())) return Optional.empty();
         List<AnswerExplanation.Evidence> evidence = new ArrayList<>();
         for (var ref : refs) {
@@ -167,7 +187,16 @@ public final class GroundingValidator {
     }
 
     private static boolean containsSourceText(List<VectorStore.Hit> context, String expected) {
-        return !context.isEmpty() && context.get(0).text().contains(expected);
+        if (context.isEmpty()) return false;
+        String option = expected.strip().replaceFirst("(?iu)^\\([A-D]\\)\\s*", "")
+                .replaceFirst("(?iu)^[A-D][.):]\\s*", "");
+        String normalizedOption = normalizeOption(option);
+        return !normalizedOption.isEmpty() && normalizeOption(context.get(0).text()).contains(normalizedOption);
+    }
+
+    private static String normalizeOption(String text) {
+        return text.strip().replaceAll("\\s+([.,!?;:])", "$1")
+                .replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
     }
 
     private static boolean isCompletePassage(List<VectorStore.Hit> context) {
