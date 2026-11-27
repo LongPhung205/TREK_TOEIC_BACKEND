@@ -45,7 +45,7 @@ public class RetrievalService {
                 log.debug("RAG follow-up resolved to prior exact question using conversation history");
             }
             var exactHits = timed("exact", () -> store.exactSearch(exactQuestion.sourceNamePattern(),
-                    exactQuestion.contentQuery(), filters, 5));
+                    exactQuestion.contentQuery(), filters, 9));
             metrics.summary("rag.retrieval.candidates", "branch", "exact").record(exactHits.size());
             if (!exactHits.isEmpty()) {
                 log.debug("RAG exact lookup returned {} chunks", exactHits.size());

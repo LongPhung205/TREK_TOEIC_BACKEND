@@ -2,6 +2,7 @@ package com.phungvanlong.trektoeic.ai.orchestration;
 
 import com.phungvanlong.trektoeic.ai.context.ContextBuilder;
 import com.phungvanlong.trektoeic.ai.generation.AnswerGenerator;
+import com.phungvanlong.trektoeic.ai.generation.AnswerExplanation;
 import com.phungvanlong.trektoeic.ai.retrieval.RetrievalService;
 import com.phungvanlong.trektoeic.ai.infrastructure.vectorstore.VectorStore;
 import java.util.List;
@@ -14,7 +15,11 @@ import org.springframework.stereotype.Service;
 @Service
 @ConditionalOnProperty(name = "rag.enabled", havingValue = "true")
 public class RagAssistant {
-    public record Answer(String answer, List<VectorStore.Source> sources) {}
+    public record Answer(String answer, List<VectorStore.Source> sources, AnswerExplanation explanation) {
+        public Answer(String answer, List<VectorStore.Source> sources) {
+            this(answer, sources, null);
+        }
+    }
 
     private final RetrievalService retrieval;
     private final AnswerGenerator generator;

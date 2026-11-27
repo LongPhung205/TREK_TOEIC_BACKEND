@@ -13,13 +13,11 @@ import com.phungvanlong.trektoeic.ai.api.dto.response.DocumentPageResponse;
 import com.phungvanlong.trektoeic.ai.api.dto.response.DocumentResultResponse;
 import com.phungvanlong.trektoeic.ai.api.dto.response.RagChatResponse;
 import com.phungvanlong.trektoeic.ai.service.ConversationService;
-import com.phungvanlong.trektoeic.ai.service.RagService;
 import java.io.IOException;
 import java.util.Map;
 import java.util.UUID;
 import java.util.Set;
 import com.phungvanlong.trektoeic.common.util.SecurityUtils;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -35,26 +33,21 @@ public class RagController {
     private static final Set<String> CATEGORIES = Set.of("GRAMMAR", "VOCABULARY", "LISTENING",
             "READING", "TEST_STRATEGY", "OTHER");
 
-    private final RagService ragService;
     private final DocumentIndexer indexer;
     private final VectorStore store;
 
     private final ConversationService conversations;
-    private final boolean advanced;
 
-    RagController(RagService ragService, DocumentIndexer indexer, VectorStore store,
-                  ConversationService conversations,
-                  @Value("${rag.generation.advanced-enabled:false}") boolean advanced) {
+    RagController(DocumentIndexer indexer, VectorStore store, ConversationService conversations) {
         this.conversations = conversations;
-        this.advanced = advanced;
-        this.ragService = ragService;
         this.indexer = indexer;
         this.store = store;
     }
 
     @PreAuthorize("hasRole('ADMIN')")
     @PostMapping(path = "/admin/rag/documents", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    DocumentResultResponse ingest(@RequestParam("file") MultipartFile file) throws IOException {
+    DocumentResultResponse ingest(@RequestParam("file") MultipartFile file,
+                                  @RequestParam(defaultValue = "false") boolean reindex) throws IOException {
         if (file.isEmpty() || file.getSize() > DocumentParser.MAX_BYTES) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Expected a nonempty file up to 10 MiB");
         }
@@ -64,7 +57,7 @@ public class RagController {
         if (filename.isEmpty() || filename.length() > 255 || filename.chars().anyMatch(Character::isISOControl)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid filename");
         }
-        return new DocumentResultResponse(indexer.ingest(filename, file.getBytes()));
+        return new DocumentResultResponse(indexer.ingest(filename, file.getBytes(), reindex));
     }
 
     @PreAuthorize("hasRole('ADMIN')")
@@ -104,11 +97,6 @@ public class RagController {
     @PostMapping("/rag/query")
     RagChatResponse query(@Valid @RequestBody RagChatRequest request) throws JsonProcessingException {
         String question = request.getQuestion().strip();
-        if (!advanced) {
-            if (request.getConversationId() != null) throw new RagUnavailableException();
-            return ragService.chat(question, request.getFilters());
-        }
-
         long account = owner();
         return conversations.chat(account, request.getConversationId(), question, request.getFilters());
     }

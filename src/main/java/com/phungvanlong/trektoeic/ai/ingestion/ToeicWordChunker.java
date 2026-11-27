@@ -55,7 +55,8 @@ final class ToeicWordChunker {
         List<DocumentParser.Passage> result = new ArrayList<>();
         String part = "";
         String group = "";
-        var block = new StringBuilder();
+        var groupContext = new StringBuilder();
+        var questionBlock = new StringBuilder();
         boolean hasQuestion = false;
         for (int i = 0; i < pages.getLength(); i++) {
             var paragraph = (Element) pages.item(i);
@@ -68,7 +69,9 @@ final class ToeicWordChunker {
             String style = styles.getLength() == 0 ? "" : ((Element) styles.item(0)).getAttributeNS(WORD, "val");
             if ("Heading2".equalsIgnoreCase(style) || "Heading3".equalsIgnoreCase(style)
                     || "--- CHUNK_END ---".equals(line)) {
-                flush(result, part, group, block);
+                flush(result, part, group, groupContext, questionBlock, hasQuestion);
+                groupContext.setLength(0);
+                questionBlock.setLength(0);
                 hasQuestion = false;
                 if ("Heading2".equalsIgnoreCase(style)) {
                     part = line;
@@ -82,21 +85,35 @@ final class ToeicWordChunker {
             }
             boolean question = QUESTION.matcher(line).find();
             if (hasQuestion && (question || line.startsWith("[METADATA]"))) {
-                flush(result, part, group, block);
+                flush(result, part, group, groupContext, questionBlock, true);
+                questionBlock.setLength(0);
                 hasQuestion = false;
             }
-            hasQuestion |= question;
-            block.append(line).append('\n');
-            if (block.length() > MAX_CHUNK) throw invalid();
+            if (line.startsWith("[METADATA]")) {
+                result.add(new DocumentParser.Passage(null, (part + "\n" + group + "\n" + line).strip()));
+                continue;
+            }
+            if (question) {
+                hasQuestion = true;
+                questionBlock.append(line).append('\n');
+            } else if (hasQuestion) {
+                questionBlock.append(line).append('\n');
+            } else {
+                groupContext.append(line).append('\n');
+            }
+            if (groupContext.length() + questionBlock.length() > MAX_CHUNK) throw invalid();
         }
-        flush(result, part, group, block);
+        flush(result, part, group, groupContext, questionBlock, hasQuestion);
         if (result.isEmpty()) throw invalid();
         return List.copyOf(result);
     }
 
-    private static void flush(List<DocumentParser.Passage> result, String part, String group, StringBuilder block) {
-        if (block.isEmpty()) return;
-        String text = (part + "\n" + group + "\n" + block).strip();
+    private static void flush(List<DocumentParser.Passage> result, String part, String group,
+                              StringBuilder context, StringBuilder block, boolean hasQuestion) {
+        if (block.isEmpty() && context.isEmpty()) return;
+        String completeMarker = hasQuestion && !group.isBlank() && !context.isEmpty()
+                && context.length() + block.length() <= 7_000 ? "\n[PASSAGE_CONTEXT_COMPLETE]" : "";
+        String text = (part + "\n" + group + "\n" + context + completeMarker + "\n" + block).strip();
         result.add(new DocumentParser.Passage(null, text));
         block.setLength(0);
     }

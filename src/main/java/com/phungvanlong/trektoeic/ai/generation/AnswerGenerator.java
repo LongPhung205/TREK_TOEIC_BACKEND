@@ -37,13 +37,23 @@ public class AnswerGenerator {
         JsonNode draft = call(PromptManager.GENERATE, Map.of("question", question, "history", history, "sources", context));
         var claims = GroundingValidator.validate(draft, context);
         if (claims.isEmpty()) return Optional.empty();
+        JsonNode explanationNode = draft.path("explanation");
+        AnswerExplanation explanation = null;
+        if (!explanationNode.isMissingNode() && !explanationNode.isNull()) {
+            var validatedExplanation = GroundingValidator.validateExplanation(explanationNode, context);
+            if (validatedExplanation.isEmpty()) return Optional.empty();
+            explanation = validatedExplanation.get();
+        } else if (GroundingValidator.hasAnswerableMultipleChoice(context)) {
+            return Optional.empty();
+        }
         JsonNode verdict = call(PromptManager.VERIFY, Map.of(
                 "question", question,
                 "history", history,
                 "sources", context,
-                "claims", claims.get()));
-        return GroundingValidator.supported(verdict, claims.get().size())
-                ? Optional.of(CitationBuilder.build(claims.get(), context)) : Optional.empty();
+                "claims", claims.get(),
+                "explanation", explanation == null ? "" : explanation));
+        return GroundingValidator.supported(verdict, claims.get().size(), explanation != null)
+                ? Optional.of(CitationBuilder.build(claims.get(), context, explanation)) : Optional.empty();
     }
 
     private JsonNode call(String prompt, Object data) {

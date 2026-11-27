@@ -15,4 +15,9 @@ public class RagChatResponse {
     private String answer;
     private List<CitationResponse> sources;
     private UUID conversationId;
+    private AnswerExplanationResponse explanation;
+
+    public RagChatResponse(String answer, List<CitationResponse> sources, UUID conversationId) {
+        this(answer, sources, conversationId, null);
+    }
 }

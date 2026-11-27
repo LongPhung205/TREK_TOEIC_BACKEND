@@ -30,9 +30,13 @@ public class DocumentIndexer {
     }
 
     public long ingest(String filename, byte[] bytes) {
+        return ingest(filename, bytes, false);
+    }
+
+    public long ingest(String filename, byte[] bytes, boolean reindex) {
         String sha = digest(bytes);
         Long existing = store.find(sha);
-        if (existing != null) {
+        if (existing != null && !reindex) {
             var contract = store.embeddingContract(existing);
             if (contract != null && cohere.modelName().equals(contract.model())
                     && contract.dimension() != null && contract.dimension() == CohereEmbeddings.DIMENSION) {

@@ -128,13 +128,24 @@ public class PgVectorStore implements VectorStore {
     public List<Hit> exactSearch(String sourceNamePattern, String query, MetadataFilter filter, int limit) {
         String category = filter == null ? null : filter.categoryName();
         return jdbc.query("""
+                WITH terms AS (SELECT websearch_to_tsquery('simple', ?) AS value),
+                matching AS (
+                    SELECT c.id, c.document_id, c.position, ts_rank_cd(c.search_terms, terms.value) AS rank
+                    FROM rag_chunk c JOIN rag_document d ON c.document_id = d.id CROSS JOIN terms
+                    WHERE regexp_replace(lower(d.source_name), '[^a-z0-9]+', ' ', 'g') ~ ?
+                      AND c.search_terms @@ terms.value
+                      AND (CAST(? AS text) IS NULL OR d.category = ?)
+                ), target AS (
+                    SELECT id, document_id, position FROM matching
+                    ORDER BY rank DESC, id LIMIT 1
+                )
                 SELECT c.id, d.source_name, c.page, c.content
-                FROM rag_chunk c JOIN rag_document d ON c.document_id = d.id
-                CROSS JOIN (SELECT websearch_to_tsquery('simple', ?) AS terms) q
-                WHERE regexp_replace(lower(d.source_name), '[^a-z0-9]+', ' ', 'g') ~ ?
-                  AND c.search_terms @@ q.terms
-                  AND (CAST(? AS text) IS NULL OR d.category = ?)
-                ORDER BY ts_rank_cd(c.search_terms, q.terms) DESC, c.id LIMIT ?
+                FROM target t
+                JOIN rag_chunk c ON c.document_id = t.document_id
+                JOIN rag_document d ON d.id = c.document_id
+                WHERE c.position BETWEEN t.position - 8 AND t.position + 2
+                ORDER BY (c.id = t.id) DESC, ABS(c.position - t.position), c.position
+                LIMIT ?
                 """, PgVectorStore::map, query, sourceNamePattern, category, category, limit);
     }
 

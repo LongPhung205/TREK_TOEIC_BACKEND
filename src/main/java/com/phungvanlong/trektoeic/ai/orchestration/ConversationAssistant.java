@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.phungvanlong.trektoeic.ai.context.ContextBuilder;
 import com.phungvanlong.trektoeic.ai.generation.AnswerGenerator;
+import com.phungvanlong.trektoeic.ai.generation.AnswerExplanation;
 import com.phungvanlong.trektoeic.ai.memory.ConversationMemoryService;
 import com.phungvanlong.trektoeic.ai.retrieval.MetadataFilter;
 import com.phungvanlong.trektoeic.ai.retrieval.RetrievalService;
@@ -19,7 +20,8 @@ import org.springframework.stereotype.Service;
 @Service
 @ConditionalOnProperty(name = "rag.enabled", havingValue = "true")
 public class ConversationAssistant {
-    public record Reply(String answer, List<VectorStore.Source> sources, UUID conversationId) {}
+    public record Reply(String answer, List<VectorStore.Source> sources, UUID conversationId,
+                        AnswerExplanation explanation) {}
 
     private final ConversationMemoryService memory;
     private final RetrievalService retrieval;
@@ -55,7 +57,8 @@ public class ConversationAssistant {
                 "Chưa đủ bằng chứng từ tài liệu TOEIC để trả lời.", List.of()));
         metrics.counter("rag.generation.outcome", "status",
                 result.isPresent() ? "accepted" : sources.isEmpty() ? "no_sources" : "rejected").increment();
-        return new Reply(answer.answer(), answer.sources(), memory.save(account, snapshot, question, answer));
+        return new Reply(answer.answer(), answer.sources(), memory.save(account, snapshot, question, answer),
+                answer.explanation());
     }
 
     private Optional<RagAssistant.Answer> generate(String question, String history, List<VectorStore.Hit> sources) {

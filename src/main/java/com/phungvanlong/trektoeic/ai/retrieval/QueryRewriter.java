@@ -18,17 +18,19 @@ public class QueryRewriter {
             Pattern.compile("[\\x22\u201c][^\\x22\u201d]+[\\x22\u201d]|(?m)^\\h*[A-D][.):]\\h*[^\\r\\n]+");
     private static final Pattern EXAM_IDENTIFIER = Pattern.compile(
             "(?iu)\\bETS\\b|\\b20\\d{2}\\b|\\bTEST\\s*\\d+\\b|\\bPART\\s*\\d+\\b"
-                    + "|\\bC(?:ÂU|AU)\\s*\\d+\\b|\\bQUESTION\\s*\\d+\\b");
+                    + "|\\bC\\u00E2u\\s*\\d+\\b|\\bQUESTION\\s*\\d+\\b");
     private static final Pattern ETS_TEST = Pattern.compile(
             "(?iu)\\bETS[\\s_-]*(20\\d{2})[\\s_-]*TEST[\\s_-]*(\\d+)\\b");
     private static final Pattern QUESTION_NUMBER = Pattern.compile(
-            "(?iu)\\b(?:C(?:ÂU|AU)|QUESTION)\\s*(\\d+)\\b");
+            "(?iu)\\b(?:C\\u00E2u|QUESTION)\\s*(\\d+)\\b");
+    private static final Pattern OPTION_FOLLOW_UP = Pattern.compile(
+            "(?iu).*(?:tai sao|vi sao|why|explain|giai thich|con|what about|"
+                    + "[ABCD]\\s+(?:sai|dung|incorrect|correct)|"
+                    + "(?:sai|dung|incorrect|correct).*\\b[ABCD]\\b).*");
+
     record Analysis(QueryClassifier.Classification classification, String query, boolean fallback) {}
     record ExactQuestion(String sourceNamePattern, String contentQuery) {}
-    private static final Pattern OPTION_FOLLOW_UP = Pattern.compile(
-            "(?iu).*(?:tại sao|vi sao|why|explain|giải thích|giai thich|còn|con|what about|"
-                    + "[ABCD]\\s+(?:sai|đúng|dung|incorrect|correct)|"
-                    + "(?:sai|đúng|dung|incorrect|correct).*\\b[ABCD]\\b).*");
+
     private final OpenAiChatModel contributor;
     private final ObjectMapper json;
 
@@ -59,7 +61,6 @@ public class QueryRewriter {
                         .allMatch(match -> query.asText().contains(match.group().strip()));
                 boolean identifiersPreserved = identifiers.isBlank()
                         || normalizeForComparison(query.asText()).contains(normalizeForComparison(identifiers));
-                // Keep the full original in rewrites of exam questions with explicit choices.
                 boolean examQuestion = original.matches("(?s).*(?:^|\\s)[A-D][.):]\\s+.+");
                 if (preserved && identifiersPreserved && (!examQuestion || query.asText().contains(original))) {
                     return new Analysis(classification, query.asText().strip(), false);
@@ -93,8 +94,12 @@ public class QueryRewriter {
 
     static ExactQuestion resolveFollowUp(String question, String history) {
         ExactQuestion direct = exactQuestion(question);
+        String normalizedQuestion = Normalizer.normalize(question, Normalizer.Form.NFD)
+                .replaceAll("\\p{M}+", "")
+                .replace(String.valueOf((char) 0x0111), "d")
+                .replace(String.valueOf((char) 0x0110), "d");
         if (direct != null || history == null || history.isBlank()
-                || !OPTION_FOLLOW_UP.matcher(question).matches()) return direct;
+                || !OPTION_FOLLOW_UP.matcher(normalizedQuestion).matches()) return direct;
         try {
             var turns = HISTORY_JSON.readTree(history);
             if (!turns.isArray()) return null;
@@ -114,5 +119,4 @@ public class QueryRewriter {
         return Normalizer.normalize(text, Normalizer.Form.NFC)
                 .replaceAll("\\s+", " ").strip().toLowerCase(Locale.ROOT);
     }
-
 }

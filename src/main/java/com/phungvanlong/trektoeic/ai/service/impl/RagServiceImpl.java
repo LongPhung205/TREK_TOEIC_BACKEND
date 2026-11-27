@@ -1,6 +1,7 @@
 package com.phungvanlong.trektoeic.ai.service.impl;
 
 import com.phungvanlong.trektoeic.ai.api.dto.response.CitationResponse;
+import com.phungvanlong.trektoeic.ai.api.dto.response.AnswerExplanationResponse;
 import com.phungvanlong.trektoeic.ai.api.dto.response.RagChatResponse;
 import com.phungvanlong.trektoeic.ai.infrastructure.vectorstore.VectorStore;
 import com.phungvanlong.trektoeic.ai.orchestration.RagAssistant;
@@ -22,7 +23,8 @@ public class RagServiceImpl implements RagService {
     @Override
     public RagChatResponse chat(String question, MetadataFilter filters) {
         var answer = assistant.answer(question, filters);
-        return new RagChatResponse(answer.answer(), mapSources(answer.sources()), null);
+        return new RagChatResponse(answer.answer(), mapSources(answer.sources()), null,
+                AnswerExplanationResponse.from(answer.explanation()));
     }
 
     private static List<CitationResponse> mapSources(List<VectorStore.Source> sources) {
