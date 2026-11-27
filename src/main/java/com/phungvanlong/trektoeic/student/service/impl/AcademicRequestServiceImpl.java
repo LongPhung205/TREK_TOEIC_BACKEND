@@ -111,7 +111,8 @@ public class AcademicRequestServiceImpl implements AcademicRequestService {
 
         CourseClass toClass = transfer.getToClass();
         if (toClass.getCurrentStudents() >= toClass.getMaxStudents()) {
-            throw new AppException(ErrorCode.CLASS_FULL, "Lớp muốn chuyển đến đã đủ sĩ số tối đa (" + toClass.getMaxStudents() + " học viên)");
+            throw new AppException(ErrorCode.CLASS_FULL,
+                    "Lớp muốn chuyển đến đã đủ sĩ số tối đa (" + toClass.getMaxStudents() + " học viên)");
         }
 
         CourseClass fromClass = transfer.getFromClass();
@@ -196,8 +197,7 @@ public class AcademicRequestServiceImpl implements AcademicRequestService {
 
         // Count completed sessions before suspension
         int completedSessions = (int) scheduledSessionRepository.countByCourseClassIdAndStatusAndIsDeletedFalse(
-                cls.getId(), SessionStatus.COMPLETED
-        );
+                cls.getId(), SessionStatus.COMPLETED);
 
         // Free up 1 seat in current class
         cls.setCurrentStudents(Math.max(0, cls.getCurrentStudents() - 1));
@@ -236,10 +236,12 @@ public class AcademicRequestServiceImpl implements AcademicRequestService {
                 .orElseThrow(() -> new AppException(ErrorCode.SUSPENSION_REQUEST_NOT_FOUND));
 
         Course course = suspension.getCourseClass().getCourse();
-        int studentProgress = suspension.getCompletedSessionsCount() != null ? suspension.getCompletedSessionsCount() : 0;
+        int studentProgress = suspension.getCompletedSessionsCount() != null ? suspension.getCompletedSessionsCount()
+                : 0;
 
         // Query active candidate classes of the same course
-        List<CourseClass> candidateClasses = classRepository.findByCourseIdAndIsDeletedFalseOrderByStartDateAsc(course.getId()).stream()
+        List<CourseClass> candidateClasses = classRepository
+                .findByCourseIdAndIsDeletedFalseOrderByStartDateAsc(course.getId()).stream()
                 .filter(c -> c.getStatus() == ClassStatus.OPEN || c.getStatus() == ClassStatus.IN_PROGRESS)
                 .filter(c -> c.getCurrentStudents() < c.getMaxStudents())
                 .collect(Collectors.toList());
@@ -248,8 +250,7 @@ public class AcademicRequestServiceImpl implements AcademicRequestService {
 
         for (CourseClass c : candidateClasses) {
             int classCompleted = (int) scheduledSessionRepository.countByCourseClassIdAndStatusAndIsDeletedFalse(
-                    c.getId(), SessionStatus.COMPLETED
-            );
+                    c.getId(), SessionStatus.COMPLETED);
             int delta = Math.abs(classCompleted - studentProgress);
 
             suggestions.add(SuggestedClassForResumeDto.builder()
@@ -259,7 +260,9 @@ public class AcademicRequestServiceImpl implements AcademicRequestService {
                     .currentStudents(c.getCurrentStudents())
                     .maxStudents(c.getMaxStudents())
                     .completedSessions(classCompleted)
-                    .totalSessions(c.getCourse() != null && c.getCourse().getTotalSessions() != null ? c.getCourse().getTotalSessions() : 24)
+                    .totalSessions(c.getCourse() != null && c.getCourse().getTotalSessions() != null
+                            ? c.getCourse().getTotalSessions()
+                            : 24)
                     .startDate(c.getStartDate())
                     .endDate(c.getEndDate())
                     .scheduleText(c.getScheduleText())
@@ -286,7 +289,8 @@ public class AcademicRequestServiceImpl implements AcademicRequestService {
         if (LocalDate.now().isAfter(suspension.getExpiredDate())) {
             suspension.setStatus(SuspensionStatus.EXPIRED);
             suspensionRepository.save(suspension);
-            throw new AppException(ErrorCode.VALIDATION_FAILED, "Hồ sơ bảo lưu đã hết hạn 6 tháng, không thể kích hoạt học lại");
+            throw new AppException(ErrorCode.VALIDATION_FAILED,
+                    "Hồ sơ bảo lưu đã hết hạn 6 tháng, không thể kích hoạt học lại");
         }
 
         CourseClass targetClass = classRepository.findById(request.getResumedClassId())
@@ -294,7 +298,8 @@ public class AcademicRequestServiceImpl implements AcademicRequestService {
                 .orElseThrow(() -> new AppException(ErrorCode.CLASS_NOT_FOUND));
 
         if (targetClass.getCurrentStudents() >= targetClass.getMaxStudents()) {
-            throw new AppException(ErrorCode.CLASS_FULL, "Lớp tiếp nhận đã đủ sĩ số tối đa (" + targetClass.getMaxStudents() + " học viên)");
+            throw new AppException(ErrorCode.CLASS_FULL,
+                    "Lớp tiếp nhận đã đủ sĩ số tối đa (" + targetClass.getMaxStudents() + " học viên)");
         }
 
         // Increment targetClass students

@@ -28,7 +28,8 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Centralized exception handling across all controllers with internationalization (i18n).
+ * Centralized exception handling across all controllers with
+ * internationalization (i18n).
  */
 @Slf4j
 @Hidden
@@ -73,12 +74,14 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(errorCode.getHttpStatus()).body(response);
     }
 
-    public ResponseEntity<ApiResponse<Map<String, String>>> handleValidationException(MethodArgumentNotValidException ex) {
+    public ResponseEntity<ApiResponse<Map<String, String>>> handleValidationException(
+            MethodArgumentNotValidException ex) {
         return handleValidationException(ex, LocaleContextHolder.getLocale());
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<ApiResponse<Map<String, String>>> handleValidationException(MethodArgumentNotValidException ex, Locale locale) {
+    public ResponseEntity<ApiResponse<Map<String, String>>> handleValidationException(
+            MethodArgumentNotValidException ex, Locale locale) {
         Map<String, String> errors = new HashMap<>();
         ex.getBindingResult().getAllErrors().forEach(error -> {
             String fieldName = (error instanceof FieldError fieldError) ? fieldError.getField() : error.getObjectName();
@@ -115,26 +118,26 @@ public class GlobalExceptionHandler {
                 if (attributes.containsKey("min") && attributes.containsKey("max")) {
                     return extractMinMaxArgs(fieldLabel, attributes);
                 } else if (attributes.containsKey("value")) {
-                    return new Object[]{fieldLabel, attributes.get("value")};
+                    return new Object[] { fieldLabel, attributes.get("value") };
                 }
             } catch (Exception ignored) {
                 // Fallback using single argument {fieldLabel}
             }
         }
-        return new Object[]{fieldLabel};
+        return new Object[] { fieldLabel };
     }
 
     private Object[] extractMinMaxArgs(String fieldLabel, Map<String, Object> attributes) {
         int min = ((Number) attributes.get("min")).intValue();
         long max = ((Number) attributes.get("max")).longValue();
         if (min > 0 && max < Integer.MAX_VALUE) {
-            return new Object[]{fieldLabel, min, max};
+            return new Object[] { fieldLabel, min, max };
         } else if (max < Integer.MAX_VALUE) {
-            return new Object[]{fieldLabel, max};
+            return new Object[] { fieldLabel, max };
         } else if (min > 0) {
-            return new Object[]{fieldLabel, min};
+            return new Object[] { fieldLabel, min };
         }
-        return new Object[]{fieldLabel, min, max};
+        return new Object[] { fieldLabel, min, max };
     }
 
     private String resolveValidationErrorMessage(String defaultMessage, Object[] args, Locale locale) {
@@ -175,7 +178,8 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)
-    public ResponseEntity<ApiResponse<Void>> handleMaxUploadSizeExceeded(MaxUploadSizeExceededException ex, Locale locale) {
+    public ResponseEntity<ApiResponse<Void>> handleMaxUploadSizeExceeded(MaxUploadSizeExceededException ex,
+            Locale locale) {
         log.warn("Max upload size exceeded: {}", ex.getMessage());
         ErrorCode errorCode = ErrorCode.FILE_TOO_LARGE;
         String msg = resolveMessage(ERROR_PREFIX + errorCode.getCode(), null, errorCode.getMessage(), locale);
@@ -186,14 +190,16 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(NoResourceFoundException.class)
     public ResponseEntity<ApiResponse<Void>> handleNoResourceFound(NoResourceFoundException ex) {
         log.warn("Static or endpoint resource not found: {}", ex.getMessage());
-        ApiResponse<Void> response = ApiResponse.error(404, "Không tìm thấy tài nguyên hoặc endpoint yêu cầu: " + ex.getResourcePath());
+        ApiResponse<Void> response = ApiResponse.error(404,
+                "Không tìm thấy tài nguyên hoặc endpoint yêu cầu: " + ex.getResourcePath());
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
     }
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
     public ResponseEntity<ApiResponse<Void>> handleMethodNotSupported(HttpRequestMethodNotSupportedException ex) {
         log.warn("HTTP method not supported: {}", ex.getMessage());
-        ApiResponse<Void> response = ApiResponse.error(HttpStatus.METHOD_NOT_ALLOWED.value(), "Phương thức HTTP không được hỗ trợ: " + ex.getMethod());
+        ApiResponse<Void> response = ApiResponse.error(HttpStatus.METHOD_NOT_ALLOWED.value(),
+                "Phương thức HTTP không được hỗ trợ: " + ex.getMethod());
         return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED).body(response);
     }
 

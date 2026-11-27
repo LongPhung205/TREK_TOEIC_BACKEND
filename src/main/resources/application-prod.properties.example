@@ -34,3 +34,4 @@ jwt.secret=${JWT_SECRET}
 springdoc.api-docs.enabled=false
 springdoc.swagger-ui.enabled=false
 
+rag.retrieval.advanced-enabled=${RAG_ADVANCED_RETRIEVAL_ENABLED:false}

@@ -5,7 +5,6 @@ import com.phungvanlong.trektoeic.account.repository.AccountRepository;
 import com.phungvanlong.trektoeic.common.exception.AppException;
 import com.phungvanlong.trektoeic.common.exception.ErrorCode;
 import com.phungvanlong.trektoeic.question.dto.request.AddTestQuestionsRequest;
-import com.phungvanlong.trektoeic.question.dto.request.CreateRandomTestRequest;
 import com.phungvanlong.trektoeic.question.dto.request.CreateToeicTestRequest;
 import com.phungvanlong.trektoeic.question.dto.request.QuestionOrderItem;
 import com.phungvanlong.trektoeic.question.dto.request.RandomTestGenerateRequest;
@@ -19,7 +18,6 @@ import com.phungvanlong.trektoeic.question.entity.QuestionPassage;
 import com.phungvanlong.trektoeic.question.entity.TestQuestion;
 import com.phungvanlong.trektoeic.question.entity.ToeicTest;
 import com.phungvanlong.trektoeic.question.enums.DifficultyLevel;
-import com.phungvanlong.trektoeic.question.enums.PassageType;
 import com.phungvanlong.trektoeic.question.enums.TestStatus;
 import com.phungvanlong.trektoeic.question.enums.TestType;
 import com.phungvanlong.trektoeic.question.mapper.QuestionMapper;
@@ -50,7 +48,6 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -166,9 +163,12 @@ class ToeicTestServiceTest {
         when(questionRepository.findByPartNumberAndIsDeletedFalse((short) 1)).thenReturn(List.of(qPart1));
 
         QuestionPassage p3 = QuestionPassage.builder().id(30L).partNumber((short) 3).passageCode("PAS-P3").build();
-        Question q3a = Question.builder().id(31L).partNumber((short) 3).passage(p3).questionNumberInPart((short) 1).build();
-        Question q3b = Question.builder().id(32L).partNumber((short) 3).passage(p3).questionNumberInPart((short) 2).build();
-        Question q3c = Question.builder().id(33L).partNumber((short) 3).passage(p3).questionNumberInPart((short) 3).build();
+        Question q3a = Question.builder().id(31L).partNumber((short) 3).passage(p3).questionNumberInPart((short) 1)
+                .build();
+        Question q3b = Question.builder().id(32L).partNumber((short) 3).passage(p3).questionNumberInPart((short) 2)
+                .build();
+        Question q3c = Question.builder().id(33L).partNumber((short) 3).passage(p3).questionNumberInPart((short) 3)
+                .build();
 
         when(passageRepository.findByPartNumberAndIsDeletedFalse((short) 3)).thenReturn(List.of(p3));
         when(questionRepository.findByPassageIdAndIsDeletedFalseOrderByQuestionNumberInPartAsc(30L))
@@ -201,7 +201,8 @@ class ToeicTestServiceTest {
     @DisplayName("Should add questions to test and update display order")
     void testAddQuestionsToTest_Success() {
         when(testRepository.findById(1L)).thenReturn(Optional.of(testEntity));
-        when(testQuestionRepository.findFirstByTestIdOrderByDisplayOrderDesc(1L)).thenReturn(Optional.of(testQuestionItem));
+        when(testQuestionRepository.findFirstByTestIdOrderByDisplayOrderDesc(1L))
+                .thenReturn(Optional.of(testQuestionItem));
         when(testQuestionRepository.existsByTestIdAndQuestionId(1L, 102L)).thenReturn(false);
 
         Question q2 = Question.builder().id(102L).partNumber((short) 5).build();

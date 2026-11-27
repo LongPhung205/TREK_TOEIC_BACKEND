@@ -169,31 +169,27 @@ public class AdminAttendanceServiceImpl implements AdminAttendanceService {
                 toTime);
         List<AttendanceRecord> records = attendanceRecordRepository.findAll(spec,
                 Sort.by(Sort.Direction.DESC, CHECK_IN_TIME));
-        
 
-        Sheet sheet = workbook.createSheet("Báo cáo Chấm côn
+        try (Workbook workbook = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            Sheet sheet = workbook.createSheet("Báo cáo Chấm công ");
 
-        
+            CellStyle headerStyle = createHeaderStyle(workbook);
+            CellStyle dataStyle = createDataStyle(workbook);
 
-        CellStyle dataStyle 
-                
-                 columns = {
-                "STT", "Mã ca dạy", "Giảng viên", "Email", "Cơ sở",
-          
+            String[] columns = {
+                    "STT", "Mã ca dạy", "Giảng viên", "Email", "Cơ sở",
+                    "Check-in", "Khoảng cách GPS (m)", "IP Check-in",
+                    "Check-out", "Tổng giờ dạy", "Trạng thái", "Ghi chú"
+            };
 
-        };
-        
-        fillHeaderRow(sheet, headerStyle, colum
+            fillHeaderRow(sheet, headerStyle, columns);
+            fillDataRows(sheet, records, dataStyle, columns.length);
+            autoSizeColumns(sheet, columns.length);
 
-        autoSizeColumns(shee
-        
-       worb
-
-    ook.write(out)
-    
-        return out.toByteArray();
-        tch (IOException e) {
-        log.error("Failed to generate Excel attendance report", e);
+            workbook.write(out);
+            return out.toByteArray();
+        } catch (IOException e) {
+            log.error("Failed to generate Excel attendance report", e);
             throw new AppException(ErrorCode.EXPORT_FAILED);
         }
     }
@@ -237,26 +233,26 @@ public class AdminAttendanceServiceImpl implements AdminAttendanceService {
         for (AttendanceRecord r : records) {
             Row row = sheet.createRow(rowIdx++);
             row.setHeightInPoints(20);
-                    
-                            
-                            eacherName = (r.getTeacher().getUserProfile() != null && r.getTeacher().getUserProfile().getFullName() != null)
-                    ? r.getTeacher().getUserProfile().getFullName()
-                    : r.getTeacher().getEmail();
+
+            String teacherName = (r.getTeacher().getUserProfile() != null
+                    && r.getTeacher().getUserProfile().getFullName() != null)
+                            ? r.getTeacher().getUserProfile().getFullName()
+                            : r.getTeacher().getEmail();
 
             row.createCell(0).setCellValue(rowIdx - 1);
             row.createCell(1).setCellValue(r.getShift().getShiftCode());
             row.createCell(2).setCellValue(teacherName);
-            row.createCell(3)
-                    .setCellValue(r.getTeacher().getEmail());
-            row.createCell(4)
-                    .setCellValue(r.getCampus().getName());
-            row.createCell(5).setCellValue(r.getCheckInTime() != null ? r.getCheckInTime().format(DATE_TIME_FORMATTER) : "-");
+            row.createCell(3).setCellValue(r.getTeacher().getEmail());
+            row.createCell(4).setCellValue(r.getCampus().getName());
+            row.createCell(5)
+                    .setCellValue(r.getCheckInTime() != null ? r.getCheckInTime().format(DATE_TIME_FORMATTER) : "-");
             row.createCell(6)
                     .setCellValue(r.getCheckInDistanceMeters() != null ? r.getCheckInDistanceMeters() + "m" : "-");
-            row.createCell(7)
-                    .setCellValue(r.getCheckInIp() != null ? r.getCheckInIp() : "-");
-            row.createCell(8).setCellValue(r.getCheckOutTime() != null ? r.getCheckOutTime().format(DATE_TIME_FORMATTER) : "-");
-            row.createCell(9).setCellValue(r.getActualTeachingHours() != null ? r.getActualTeachingHours().doubleValue() : 0.0);
+            row.createCell(7).setCellValue(r.getCheckInIp() != null ? r.getCheckInIp() : "-");
+            row.createCell(8)
+                    .setCellValue(r.getCheckOutTime() != null ? r.getCheckOutTime().format(DATE_TIME_FORMATTER) : "-");
+            row.createCell(9)
+                    .setCellValue(r.getActualTeachingHours() != null ? r.getActualTeachingHours().doubleValue() : 0.0);
             row.createCell(10).setCellValue(r.getAttendanceStatus() != null ? r.getAttendanceStatus().name() : "-");
             row.createCell(11).setCellValue(r.getNote() != null ? r.getNote() : "");
 
