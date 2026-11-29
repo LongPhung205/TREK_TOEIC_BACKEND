@@ -318,7 +318,9 @@ class ClassSessionSchedulerServiceTest {
         int transitioned = schedulerService.autoTransitionStartedClasses();
 
         assertEquals(3, transitioned);
-        verify(courseClassRepository).autoTransitionClassesToStatus(any(LocalDate.class), any(), eq(ClassStatus.IN_PROGRESS));
+        org.mockito.ArgumentCaptor<List<ClassStatus>> statuses = org.mockito.ArgumentCaptor.forClass(List.class);
+        verify(courseClassRepository).autoTransitionClassesToStatus(any(LocalDate.class), statuses.capture(), eq(ClassStatus.IN_PROGRESS));
+        assertTrue(statuses.getValue().contains(ClassStatus.REGISTRATION_CLOSED));
     }
 
     @Test

@@ -5,11 +5,13 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import com.fasterxml.jackson.annotation.JsonInclude;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Data
+@JsonInclude(JsonInclude.Include.NON_NULL)
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
@@ -27,6 +29,11 @@ public class PaymentTransactionResponse {
     private String referenceCode;
     private String gatewayTransactionId;
     private PaymentStatus status;
+    private String methodCode;
+    private String methodName;
+    private String reconciliationType;
+    private String reconciledByName;
+    private LocalDateTime reconciledAt;
     private String checkoutUrl;
     private String receiptCode;
     private LocalDateTime expiresAt;

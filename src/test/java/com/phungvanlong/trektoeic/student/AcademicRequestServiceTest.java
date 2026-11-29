@@ -8,6 +8,7 @@ import com.phungvanlong.trektoeic.course.entity.Course;
 import com.phungvanlong.trektoeic.course.entity.CourseClass;
 import com.phungvanlong.trektoeic.course.enums.ClassStatus;
 import com.phungvanlong.trektoeic.course.repository.CourseClassRepository;
+import com.phungvanlong.trektoeic.course.service.ClassRegistrationWindow;
 import com.phungvanlong.trektoeic.enrollment.entity.CourseEnrollment;
 import com.phungvanlong.trektoeic.enrollment.enums.EnrollmentStatus;
 import com.phungvanlong.trektoeic.enrollment.repository.CourseEnrollmentRepository;
@@ -60,6 +61,9 @@ class AcademicRequestServiceTest {
     private CourseClassRepository classRepository;
 
     @Mock
+    private ClassRegistrationWindow registrationWindow;
+
+    @Mock
     private AccountRepository accountRepository;
 
     @Mock
@@ -73,6 +77,14 @@ class AcademicRequestServiceTest {
 
     @InjectMocks
     private AcademicRequestServiceImpl service;
+
+    @BeforeEach
+    void setUpRegistrationWindow() {
+        lenient().when(registrationWindow.statusAfterSeatRelease(any(), any())).thenAnswer(invocation -> {
+            ClassStatus status = invocation.getArgument(0);
+            return status == ClassStatus.FULL ? ClassStatus.OPEN : status;
+        });
+    }
 
     private Account student;
     private Account admin;

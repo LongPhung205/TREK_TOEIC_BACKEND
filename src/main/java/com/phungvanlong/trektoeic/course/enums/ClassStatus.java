@@ -6,6 +6,7 @@ package com.phungvanlong.trektoeic.course.enums;
 public enum ClassStatus {
     OPEN,
     FULL,
+    REGISTRATION_CLOSED,
     IN_PROGRESS,
     CLOSED
 }

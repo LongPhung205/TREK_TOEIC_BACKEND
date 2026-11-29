@@ -21,6 +21,7 @@ import com.phungvanlong.trektoeic.classroom.entity.CampusEntity;
 import com.phungvanlong.trektoeic.classroom.repository.CampusRepository;
 import com.phungvanlong.trektoeic.common.exception.AppException;
 import com.phungvanlong.trektoeic.common.exception.ErrorCode;
+import com.phungvanlong.trektoeic.common.util.IpAddressUtils;
 import com.phungvanlong.trektoeic.schedule.entity.ScheduledSession;
 import com.phungvanlong.trektoeic.schedule.enums.SessionStatus;
 import com.phungvanlong.trektoeic.schedule.repository.ScheduledSessionRepository;
@@ -378,13 +379,9 @@ public class TeacherAttendanceAuthServiceImpl implements TeacherAttendanceAuthSe
         if (clientIp == null || allowedRanges == null) {
             return false;
         }
-        // Cho phep loopback / localhost khi test tren moi truong dev
-        if ("127.0.0.1".equals(clientIp) || "0:0:0:0:0:0:0:1".equals(clientIp) || "::1".equals(clientIp) || "localhost".equalsIgnoreCase(clientIp)) {
-            return true;
-        }
         String[] ranges = allowedRanges.split(",");
         for (String r : ranges) {
-            if (r.trim().equalsIgnoreCase(clientIp.trim()) || clientIp.trim().startsWith(r.trim().replace("/24", ""))) {
+            if (IpAddressUtils.isInCidr(clientIp, r.trim())) {
                 return true;
             }
         }

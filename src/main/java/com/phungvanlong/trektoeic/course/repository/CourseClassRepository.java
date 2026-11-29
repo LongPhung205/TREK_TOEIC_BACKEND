@@ -61,6 +61,13 @@ public interface CourseClassRepository extends JpaRepository<CourseClass, Long>,
                                       @Param("eligibleStatuses") Collection<ClassStatus> eligibleStatuses,
                                       @Param("newStatus") ClassStatus newStatus);
 
+    @Modifying
+    @Query("UPDATE CourseClass c SET c.status = :closedStatus WHERE c.startDate > :today AND c.startDate <= :lastRegistrationDate AND c.status IN :eligibleStatuses AND c.isDeleted = false")
+    int closeRegistrationForUpcomingClasses(@Param("today") LocalDate today,
+                                            @Param("lastRegistrationDate") LocalDate lastRegistrationDate,
+                                            @Param("eligibleStatuses") Collection<ClassStatus> eligibleStatuses,
+                                            @Param("closedStatus") ClassStatus closedStatus);
+
     @EntityGraph(attributePaths = {"teacher", "teacher.userProfile", "course"})
     List<CourseClass> findByIsDeletedFalseOrderByStartDateAsc();
 

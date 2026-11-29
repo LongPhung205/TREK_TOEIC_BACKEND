@@ -5,8 +5,10 @@ import com.phungvanlong.trektoeic.course.entity.CourseClass;
 import com.phungvanlong.trektoeic.enrollment.entity.CourseEnrollment;
 import com.phungvanlong.trektoeic.payment.dto.response.PaymentReceiptResponse;
 import com.phungvanlong.trektoeic.payment.dto.response.PaymentTransactionResponse;
+import com.phungvanlong.trektoeic.payment.entity.PaymentMethod;
 import com.phungvanlong.trektoeic.payment.entity.PaymentReceipt;
 import com.phungvanlong.trektoeic.payment.entity.PaymentTransaction;
+import com.phungvanlong.trektoeic.payment.enums.PaymentStatus;
 import org.springframework.stereotype.Component;
 
 /**
@@ -14,6 +16,23 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class PaymentMapper {
+
+    public PaymentTransactionResponse toStudentTransactionResponse(PaymentTransaction t, String receiptCode) {
+        if (t == null) return null;
+        CourseEnrollment enrollment = t.getEnrollment();
+        return PaymentTransactionResponse.builder()
+                .transactionCode(t.getTransactionCode())
+                .enrollmentCode(enrollment != null ? enrollment.getEnrollmentCode() : null)
+                .amount(t.getAmount())
+                .status(t.getStatus())
+                .methodCode(t.getMethod() != null ? t.getMethod().getMethodCode() : null)
+                .checkoutUrl(t.getCheckoutUrl())
+                .receiptCode(receiptCode)
+                .expiresAt(t.getExpiresAt())
+                .paidAt(t.getPaidAt())
+                .createdAt(t.getCreatedAt())
+                .build();
+    }
 
     public PaymentTransactionResponse toTransactionResponse(PaymentTransaction t, String receiptCode) {
         if (t == null) {
@@ -23,6 +42,28 @@ public class PaymentMapper {
         CourseEnrollment enr = t.getEnrollment();
         CourseClass cc = enr != null ? enr.getCourseClass() : null;
         Course course = cc != null ? cc.getCourse() : null;
+        PaymentMethod method = t.getMethod();
+
+        String methodCode = method != null ? method.getMethodCode() : null;
+        String methodName = method != null ? method.getMethodName() : null;
+
+        String reconciledByName = null;
+        if (t.getReconciledBy() != null) {
+            if (t.getReconciledBy().getUserProfile() != null && t.getReconciledBy().getUserProfile().getFullName() != null) {
+                reconciledByName = t.getReconciledBy().getUserProfile().getFullName();
+            } else {
+                reconciledByName = t.getReconciledBy().getEmail();
+            }
+        }
+
+        String reconciliationType = t.getReconciliationType() != null ? t.getReconciliationType().name() : null;
+        if (reconciliationType == null || "NONE".equals(reconciliationType)) {
+            if (t.getStatus() == PaymentStatus.SUCCESS) {
+                reconciliationType = "AUTO";
+            } else if ("CASH".equals(methodCode)) {
+                reconciliationType = "PENDING_MANUAL";
+            }
+        }
 
         return PaymentTransactionResponse.builder()
                 .id(t.getId())
@@ -37,6 +78,11 @@ public class PaymentMapper {
                 .referenceCode(t.getReferenceCode())
                 .gatewayTransactionId(t.getGatewayTransactionId())
                 .status(t.getStatus())
+                .methodCode(methodCode)
+                .methodName(methodName)
+                .reconciliationType(reconciliationType)
+                .reconciledByName(reconciledByName)
+                .reconciledAt(t.getReconciledAt())
                 .checkoutUrl(t.getCheckoutUrl())
                 .receiptCode(receiptCode)
                 .expiresAt(t.getExpiresAt())

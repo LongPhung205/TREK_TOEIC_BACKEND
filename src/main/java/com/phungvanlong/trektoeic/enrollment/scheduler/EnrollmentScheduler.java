@@ -3,6 +3,7 @@ package com.phungvanlong.trektoeic.enrollment.scheduler;
 import com.phungvanlong.trektoeic.course.entity.CourseClass;
 import com.phungvanlong.trektoeic.course.enums.ClassStatus;
 import com.phungvanlong.trektoeic.course.repository.CourseClassRepository;
+import com.phungvanlong.trektoeic.course.service.ClassRegistrationWindow;
 import com.phungvanlong.trektoeic.enrollment.entity.CourseEnrollment;
 import com.phungvanlong.trektoeic.enrollment.entity.PromotionVoucher;
 import com.phungvanlong.trektoeic.enrollment.enums.EnrollmentStatus;
@@ -15,6 +16,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.time.LocalDate;
 import java.util.List;
 
 /**
@@ -29,6 +31,21 @@ public class EnrollmentScheduler {
     private final CourseEnrollmentRepository enrollmentRepository;
     private final CourseClassRepository courseClassRepository;
     private final PromotionVoucherRepository promotionVoucherRepository;
+    private final ClassRegistrationWindow registrationWindow;
+
+    @Scheduled(fixedRate = 300000)
+    @Transactional
+    public void closeRegistrationAtCutoff() {
+        LocalDate today = registrationWindow.currentTime().toLocalDate();
+        int closed = courseClassRepository.closeRegistrationForUpcomingClasses(
+                today,
+                today.plusDays(1),
+                List.of(ClassStatus.OPEN, ClassStatus.FULL),
+                ClassStatus.REGISTRATION_CLOSED);
+        if (closed > 0) {
+            log.info("Closed registration for {} classes reaching their cutoff.", closed);
+        }
+    }
 
     /**
      * Run every 5 minutes (300,000 ms) to sweep pending enrollments past their hold expiration.
@@ -82,9 +99,8 @@ public class EnrollmentScheduler {
         if (currentStudents > 0) {
             lockedClass.setCurrentStudents(currentStudents - 1);
         }
-        if (lockedClass.getStatus() == ClassStatus.FULL) {
-            lockedClass.setStatus(ClassStatus.OPEN);
-        }
+        lockedClass.setStatus(registrationWindow.statusAfterSeatRelease(
+                lockedClass.getStatus(), lockedClass.getStartDate()));
         courseClassRepository.save(lockedClass);
         log.info("Revoked seat in class {} (new current: {}/{}) for expired enrollment {}",
                 lockedClass.getClassCode(), lockedClass.getCurrentStudents(), lockedClass.getMaxStudents(),

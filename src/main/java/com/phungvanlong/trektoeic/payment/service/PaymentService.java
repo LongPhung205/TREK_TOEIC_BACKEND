@@ -15,6 +15,8 @@ public interface PaymentService {
 
     SepayInitResponse initSepayCheckout(Long currentUserId, InitSepayPaymentRequest request);
 
+    SepayInitResponse initCashCheckout(Long currentUserId, InitSepayPaymentRequest request);
+
     PaymentTransactionResponse getTransactionByCode(String transactionCode);
 
     PaymentTransactionResponse getTransactionByEnrollmentCode(String enrollmentCode);
@@ -25,9 +27,14 @@ public interface PaymentService {
 
     PageResponse<PaymentTransactionResponse> getMyPaymentHistory(Long currentUserId, Pageable pageable);
 
-    PageResponse<PaymentTransactionResponse> getAllTransactionsForAdmin(PaymentStatus status, Pageable pageable);
+    PageResponse<PaymentTransactionResponse> getAllTransactionsForAdmin(
+            PaymentStatus status,
+            String methodCode,
+            String reconciliationType,
+            Pageable pageable
+    );
 
     Map<String, Object> getAdminPaymentStats();
 
-    PaymentTransactionResponse manualConfirmTransaction(Long transactionId, String note);
+    PaymentTransactionResponse manualConfirmTransaction(Long transactionId, Long adminId, String note);
 }

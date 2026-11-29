@@ -9,6 +9,7 @@ import com.phungvanlong.trektoeic.course.entity.Course;
 import com.phungvanlong.trektoeic.course.entity.CourseClass;
 import com.phungvanlong.trektoeic.course.enums.ClassStatus;
 import com.phungvanlong.trektoeic.course.repository.CourseClassRepository;
+import com.phungvanlong.trektoeic.course.service.ClassRegistrationWindow;
 import com.phungvanlong.trektoeic.enrollment.dto.request.CreateEnrollmentRequest;
 import com.phungvanlong.trektoeic.enrollment.dto.response.EnrollmentResponse;
 import com.phungvanlong.trektoeic.enrollment.entity.CourseEnrollment;
@@ -52,6 +53,7 @@ public class EnrollmentServiceImpl implements EnrollmentService {
 
     private final CourseEnrollmentRepository enrollmentRepository;
     private final CourseClassRepository courseClassRepository;
+    private final ClassRegistrationWindow registrationWindow;
     private final PromotionVoucherRepository promotionVoucherRepository;
     private final VoucherService voucherService;
     private final EnrollmentMapper enrollmentMapper;
@@ -71,6 +73,10 @@ public class EnrollmentServiceImpl implements EnrollmentService {
         // Acquire Pessimistic Write Lock on CourseClass to serialize concurrent registrations for this class
         CourseClass courseClass = courseClassRepository.findByIdWithLock(request.getClassId())
                 .orElseThrow(() -> new AppException(ErrorCode.CLASS_NOT_FOUND));
+
+        if (courseClass.getStartDate() != null && registrationWindow.isClosed(courseClass.getStartDate())) {
+            throw new AppException(ErrorCode.CLASS_NOT_OPEN);
+        }
 
         if (courseClass.getStatus() != ClassStatus.OPEN) {
             throw new AppException(ErrorCode.CLASS_NOT_OPEN);
@@ -121,13 +127,8 @@ public class EnrollmentServiceImpl implements EnrollmentService {
 
         // Generate collision-safe unique enrollment code
         String enrollmentCode = generateUniqueEnrollmentCode();
-        LocalDateTime holdExpiresAt = LocalDateTime.now().plusHours(24);
-        if (courseClass.getStartDate() != null) {
-            LocalDateTime classStartDateTime = courseClass.getStartDate().atStartOfDay();
-            if (classStartDateTime.isBefore(holdExpiresAt)) {
-                holdExpiresAt = classStartDateTime;
-            }
-        }
+        LocalDateTime holdExpiresAt = registrationWindow.holdExpiresAt(
+                courseClass.getStartDate(), registrationWindow.currentTime());
 
         CourseEnrollment enrollment = CourseEnrollment.builder()
                 .enrollmentCode(enrollmentCode)
@@ -278,9 +279,8 @@ public class EnrollmentServiceImpl implements EnrollmentService {
                 if (current > 0) {
                     courseClass.setCurrentStudents(current - 1);
                 }
-                if (courseClass.getStatus() == ClassStatus.FULL) {
-                    courseClass.setStatus(ClassStatus.OPEN);
-                }
+                courseClass.setStatus(registrationWindow.statusAfterSeatRelease(
+                        courseClass.getStatus(), courseClass.getStartDate()));
                 courseClassRepository.save(courseClass);
             }
 
