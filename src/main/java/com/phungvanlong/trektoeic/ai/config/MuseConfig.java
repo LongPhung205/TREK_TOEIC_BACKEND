@@ -12,13 +12,19 @@ import org.springframework.core.env.Environment;
 class MuseConfig {
     @Bean
     OpenAiChatModel museStandard(Environment env) {
-        long timeoutSeconds = env.getProperty("MUSE_ANSWER_TIMEOUT_SECONDS", Long.class, 90L);
+        long timeoutSeconds = env.getProperty(
+                "muse.answer-timeout-seconds",
+                Long.class,
+                env.getProperty("MUSE_ANSWER_TIMEOUT_SECONDS", Long.class, 90L));
         return muse(env, "muse.api.model", Duration.ofSeconds(timeoutSeconds), true);
     }
 
     @Bean
     OpenAiChatModel museContributor(Environment env) {
-        long timeoutSeconds = env.getProperty("MUSE_CONTRIBUTOR_TIMEOUT_SECONDS", Long.class, 15L);
+        long timeoutSeconds = env.getProperty(
+                "muse.contributor-timeout-seconds",
+                Long.class,
+                env.getProperty("MUSE_CONTRIBUTOR_TIMEOUT_SECONDS", Long.class, 15L));
         return muse(env, "muse.api.contributor-model", Duration.ofSeconds(timeoutSeconds), false);
     }
 

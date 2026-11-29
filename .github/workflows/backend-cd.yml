@@ -1,8 +1,10 @@
 name: TrekToeic Backend CD
 
 on:
-  push:
-    branches: [ "main" ]
+  workflow_run:
+    workflows: [TrekToeic Backend CI]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
 
 concurrency:
@@ -10,36 +12,29 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build-and-deploy:
-    name: Build JAR, Docker Image & Deploy
+  build-push-deploy:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    name: Build, push and deploy tagged image
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
 
     steps:
-      - name: Checkout Source Code
+      - name: Checkout source
         uses: actions/checkout@v4
-
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
         with:
-          java-version: '17'
-          distribution: 'temurin'
-          cache: maven
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
 
-      - name: Grant execute permission for mvnw
-        run: chmod +x mvnw
+      - name: Set image tag
+        id: image-tag
+        shell: bash
+        run: |
+          TAG="$(git rev-parse --short=7 HEAD)"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
-      - name: Package JAR with Maven
-        run: ./mvnw clean package -DskipTests
-
-      - name: Upload JAR Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: trektoeic-backend-jar
-          path: target/*.jar
-          retention-days: 7
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
 
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@v3
@@ -48,38 +43,82 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Extract metadata for Docker
+      - name: Extract image metadata
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/${{ github.repository }}
+          images: ghcr.io/longphung205/trek_toeic_backend
           tags: |
             type=raw,value=latest
-            type=sha,format=short
+            type=raw,value=${{ steps.image-tag.outputs.tag }}
 
-      - name: Build and Push Docker Image
-        uses: docker/build-push-action@v5
+      - name: Build and push image
+        uses: docker/build-push-action@v6
         with:
           context: .
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
 
-      - name: Deploy to VPS via SSH
+      - name: Deploy tagged image to EC2
         if: env.DEPLOY_SSH_HOST != ''
         env:
           DEPLOY_SSH_HOST: ${{ secrets.SSH_HOST }}
+          GHCR_USERNAME: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE_TAG: ${{ steps.image-tag.outputs.tag }}
+          BACKEND_ENV_FILE: ${{ vars.BACKEND_ENV_FILE || '/opt/trektoeic/backend.env' }}
         uses: appleboy/ssh-action@v1.0.3
         with:
           host: ${{ secrets.SSH_HOST }}
-          username: ${{ secrets.SSH_USER }}
-          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          username: ${{ secrets.SSH_USERNAME }}
+          key: ${{ secrets.SSH_PRIVATEKEY }}
           port: ${{ secrets.SSH_PORT || 22 }}
+          command_timeout: 10m
+          envs: GHCR_USERNAME,GHCR_TOKEN,IMAGE_TAG,BACKEND_ENV_FILE
           script: |
-            echo "Pulling latest backend image..."
-            echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
-            docker pull ghcr.io/${{ github.repository }}:latest
-            docker stop trektoeic-backend || true
-            docker rm trektoeic-backend || true
-            docker run -d --name trektoeic-backend --restart unless-stopped -p 8080:8080 ghcr.io/${{ github.repository }}:latest
-            echo "Backend deployment completed successfully!"
+            set -eu
+            IMAGE="ghcr.io/longphung205/trek_toeic_backend:${IMAGE_TAG}"
+            test -f "$BACKEND_ENV_FILE" || { echo "Missing backend env file: $BACKEND_ENV_FILE"; exit 1; }
+            docker network create trektoeic-net >/dev/null 2>&1 || docker network inspect trektoeic-net >/dev/null
+            echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USERNAME" --password-stdin
+            docker pull "$IMAGE"
+            docker logout ghcr.io >/dev/null 2>&1 || true
+
+            PREVIOUS_IMAGE="$(docker inspect --format='{{.Config.Image}}' trektoeic-backend 2>/dev/null || true)"
+            docker rm -f trektoeic-backend >/dev/null 2>&1 || true
+            if ! docker run -d --name trektoeic-backend --restart unless-stopped \
+              --network trektoeic-net --network-alias backend \
+              --env-file "$BACKEND_ENV_FILE" -p 8080:8080 "$IMAGE"; then
+              echo "New backend container failed to start."
+              if [ -n "$PREVIOUS_IMAGE" ]; then
+                docker run -d --name trektoeic-backend --restart unless-stopped \
+                  --network trektoeic-net --network-alias backend \
+                  --env-file "$BACKEND_ENV_FILE" -p 8080:8080 "$PREVIOUS_IMAGE" || true
+              fi
+              exit 1
+            fi
+
+            ATTEMPT=0
+            HEALTH=starting
+            while [ "$ATTEMPT" -lt 90 ]; do
+              HEALTH="$(docker inspect --format='{{.State.Health.Status}}' trektoeic-backend 2>/dev/null || true)"
+              [ "$HEALTH" = healthy ] && break
+              [ "$HEALTH" = unhealthy ] && break
+              ATTEMPT=$((ATTEMPT + 1))
+              sleep 3
+            done
+            if [ "$HEALTH" != healthy ]; then
+              docker logs --tail 100 trektoeic-backend || true
+              docker rm -f trektoeic-backend >/dev/null 2>&1 || true
+              if [ -n "$PREVIOUS_IMAGE" ]; then
+                docker run -d --name trektoeic-backend --restart unless-stopped \
+                  --network trektoeic-net --network-alias backend \
+                  --env-file "$BACKEND_ENV_FILE" -p 8080:8080 "$PREVIOUS_IMAGE" || true
+              fi
+              echo "Backend health check failed; attempted rollback to ${PREVIOUS_IMAGE:-none}."
+              exit 1
+            fi
+            echo "Deployed backend image $IMAGE"
