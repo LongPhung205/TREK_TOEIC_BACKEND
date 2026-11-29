@@ -13,6 +13,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.validation.FieldError;
+import org.springframework.validation.ObjectError;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
@@ -27,12 +28,15 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Centralized exception handling across all controllers with internationalization (i18n).
+ * Centralized exception handling across all controllers with
+ * internationalization (i18n).
  */
 @Slf4j
 @Hidden
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    private static final String ERROR_PREFIX = "error.";
 
     private final MessageSource messageSource;
 
@@ -65,52 +69,33 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiResponse<Void>> handleAppException(AppException ex, Locale locale) {
         log.warn("AppException occurred: code={}, message={}", ex.getErrorCode().getCode(), ex.getMessage());
         ErrorCode errorCode = ex.getErrorCode();
-        String message = resolveMessage("error." + errorCode.getCode(), null, ex.getMessage(), locale);
+        String message = resolveMessage(ERROR_PREFIX + errorCode.getCode(), null, ex.getMessage(), locale);
         ApiResponse<Void> response = ApiResponse.error(errorCode.getCode(), message);
         return ResponseEntity.status(errorCode.getHttpStatus()).body(response);
     }
 
-    public ResponseEntity<ApiResponse<Map<String, String>>> handleValidationException(MethodArgumentNotValidException ex) {
+    public ResponseEntity<ApiResponse<Map<String, String>>> handleValidationException(
+            MethodArgumentNotValidException ex) {
         return handleValidationException(ex, LocaleContextHolder.getLocale());
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<ApiResponse<Map<String, String>>> handleValidationException(MethodArgumentNotValidException ex, Locale locale) {
+    public ResponseEntity<ApiResponse<Map<String, String>>> handleValidationException(
+            MethodArgumentNotValidException ex, Locale locale) {
         Map<String, String> errors = new HashMap<>();
         ex.getBindingResult().getAllErrors().forEach(error -> {
             String fieldName = (error instanceof FieldError fieldError) ? fieldError.getField() : error.getObjectName();
             String fieldLabel = resolveMessage("field." + fieldName, null, fieldName, locale);
 
-            Object[] args = new Object[]{fieldLabel};
-            if (error instanceof FieldError fieldError) {
-                try {
-                    var violation = fieldError.unwrap(ConstraintViolation.class);
-                    var attributes = violation.getConstraintDescriptor().getAttributes();
-                    if (attributes.containsKey("min") && attributes.containsKey("max")) {
-                        args = new Object[]{fieldLabel, attributes.get("min"), attributes.get("max")};
-                    } else if (attributes.containsKey("value")) {
-                        args = new Object[]{fieldLabel, attributes.get("value")};
-                    }
-                } catch (Exception ignored) {
-                    // Fallback using single argument {fieldLabel}
-                }
-            }
-
-            String defaultMessage = error.getDefaultMessage();
-            String resolvedMessage = defaultMessage;
-            if (defaultMessage != null && defaultMessage.startsWith("{") && defaultMessage.endsWith("}")) {
-                String code = defaultMessage.substring(1, defaultMessage.length() - 1);
-                resolvedMessage = resolveMessage(code, args, defaultMessage, locale);
-            } else if (defaultMessage != null) {
-                resolvedMessage = resolveMessage(defaultMessage, args, defaultMessage, locale);
-            }
+            Object[] args = extractValidationArgs(error, fieldLabel);
+            String resolvedMessage = resolveValidationErrorMessage(error.getDefaultMessage(), args, locale);
 
             errors.put(fieldName, resolvedMessage);
         });
 
         log.warn("Validation failed for request: {}", errors);
 
-        String mainMessage = resolveMessage("error." + ErrorCode.VALIDATION_FAILED.getCode(), null,
+        String mainMessage = resolveMessage(ERROR_PREFIX + ErrorCode.VALIDATION_FAILED.getCode(), null,
                 "Dữ liệu gửi lên không đúng định dạng", locale);
         if (!errors.isEmpty()) {
             mainMessage += ": " + errors.values().iterator().next();
@@ -125,10 +110,50 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
     }
 
+    private Object[] extractValidationArgs(ObjectError error, String fieldLabel) {
+        if (error instanceof FieldError fieldError) {
+            try {
+                ConstraintViolation<?> violation = fieldError.unwrap(ConstraintViolation.class);
+                Map<String, Object> attributes = violation.getConstraintDescriptor().getAttributes();
+                if (attributes.containsKey("min") && attributes.containsKey("max")) {
+                    return extractMinMaxArgs(fieldLabel, attributes);
+                } else if (attributes.containsKey("value")) {
+                    return new Object[] { fieldLabel, attributes.get("value") };
+                }
+            } catch (Exception ignored) {
+                // Fallback using single argument {fieldLabel}
+            }
+        }
+        return new Object[] { fieldLabel };
+    }
+
+    private Object[] extractMinMaxArgs(String fieldLabel, Map<String, Object> attributes) {
+        int min = ((Number) attributes.get("min")).intValue();
+        long max = ((Number) attributes.get("max")).longValue();
+        if (min > 0 && max < Integer.MAX_VALUE) {
+            return new Object[] { fieldLabel, min, max };
+        } else if (max < Integer.MAX_VALUE) {
+            return new Object[] { fieldLabel, max };
+        } else if (min > 0) {
+            return new Object[] { fieldLabel, min };
+        }
+        return new Object[] { fieldLabel, min, max };
+    }
+
+    private String resolveValidationErrorMessage(String defaultMessage, Object[] args, Locale locale) {
+        if (defaultMessage != null && defaultMessage.startsWith("{") && defaultMessage.endsWith("}")) {
+            String code = defaultMessage.substring(1, defaultMessage.length() - 1);
+            return resolveMessage(code, args, defaultMessage, locale);
+        } else if (defaultMessage != null) {
+            return resolveMessage(defaultMessage, args, defaultMessage, locale);
+        }
+        return defaultMessage;
+    }
+
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ApiResponse<Void>> handleNotReadable(HttpMessageNotReadableException ex, Locale locale) {
         log.warn("Payload not readable: {}", ex.getMessage());
-        String msg = resolveMessage("error." + ErrorCode.VALIDATION_FAILED.getCode(), null,
+        String msg = resolveMessage(ERROR_PREFIX + ErrorCode.VALIDATION_FAILED.getCode(), null,
                 "Dữ liệu JSON gửi lên không đúng định dạng hoặc thiếu trường bắt buộc", locale);
         ApiResponse<Void> response = ApiResponse.error(ErrorCode.VALIDATION_FAILED.getCode(), msg);
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
@@ -138,7 +163,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiResponse<Void>> handleBadCredentials(BadCredentialsException ex, Locale locale) {
         log.warn("Bad credentials error: {}", ex.getMessage());
         ErrorCode errorCode = ErrorCode.INVALID_CREDENTIALS;
-        String msg = resolveMessage("error." + errorCode.getCode(), null, errorCode.getMessage(), locale);
+        String msg = resolveMessage(ERROR_PREFIX + errorCode.getCode(), null, errorCode.getMessage(), locale);
         ApiResponse<Void> response = ApiResponse.error(errorCode.getCode(), msg);
         return ResponseEntity.status(errorCode.getHttpStatus()).body(response);
     }
@@ -147,16 +172,17 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiResponse<Void>> handleAccessDenied(AccessDeniedException ex, Locale locale) {
         log.warn("Access denied error: {}", ex.getMessage());
         ErrorCode errorCode = ErrorCode.ACCESS_DENIED;
-        String msg = resolveMessage("error." + errorCode.getCode(), null, errorCode.getMessage(), locale);
+        String msg = resolveMessage(ERROR_PREFIX + errorCode.getCode(), null, errorCode.getMessage(), locale);
         ApiResponse<Void> response = ApiResponse.error(errorCode.getCode(), msg);
         return ResponseEntity.status(errorCode.getHttpStatus()).body(response);
     }
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)
-    public ResponseEntity<ApiResponse<Void>> handleMaxUploadSizeExceeded(MaxUploadSizeExceededException ex, Locale locale) {
+    public ResponseEntity<ApiResponse<Void>> handleMaxUploadSizeExceeded(MaxUploadSizeExceededException ex,
+            Locale locale) {
         log.warn("Max upload size exceeded: {}", ex.getMessage());
         ErrorCode errorCode = ErrorCode.FILE_TOO_LARGE;
-        String msg = resolveMessage("error." + errorCode.getCode(), null, errorCode.getMessage(), locale);
+        String msg = resolveMessage(ERROR_PREFIX + errorCode.getCode(), null, errorCode.getMessage(), locale);
         ApiResponse<Void> response = ApiResponse.error(errorCode.getCode(), msg);
         return ResponseEntity.status(errorCode.getHttpStatus()).body(response);
     }
@@ -164,14 +190,16 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(NoResourceFoundException.class)
     public ResponseEntity<ApiResponse<Void>> handleNoResourceFound(NoResourceFoundException ex) {
         log.warn("Static or endpoint resource not found: {}", ex.getMessage());
-        ApiResponse<Void> response = ApiResponse.error(404, "Không tìm thấy tài nguyên hoặc endpoint yêu cầu: " + ex.getResourcePath());
+        ApiResponse<Void> response = ApiResponse.error(404,
+                "Không tìm thấy tài nguyên hoặc endpoint yêu cầu: " + ex.getResourcePath());
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
     }
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
     public ResponseEntity<ApiResponse<Void>> handleMethodNotSupported(HttpRequestMethodNotSupportedException ex) {
         log.warn("HTTP method not supported: {}", ex.getMessage());
-        ApiResponse<Void> response = ApiResponse.error(HttpStatus.METHOD_NOT_ALLOWED.value(), "Phương thức HTTP không được hỗ trợ: " + ex.getMethod());
+        ApiResponse<Void> response = ApiResponse.error(HttpStatus.METHOD_NOT_ALLOWED.value(),
+                "Phương thức HTTP không được hỗ trợ: " + ex.getMethod());
         return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED).body(response);
     }
 
@@ -200,7 +228,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiResponse<Void>> handleGeneralException(Exception ex, Locale locale) {
         log.error("Unhandled unexpected exception: ", ex);
         ErrorCode errorCode = ErrorCode.UNCATEGORIZED_EXCEPTION;
-        String msg = resolveMessage("error." + errorCode.getCode(), null, errorCode.getMessage(), locale);
+        String msg = resolveMessage(ERROR_PREFIX + errorCode.getCode(), null, errorCode.getMessage(), locale);
         ApiResponse<Void> response = ApiResponse.error(errorCode.getCode(), msg);
         return ResponseEntity.status(errorCode.getHttpStatus()).body(response);
     }

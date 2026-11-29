@@ -18,6 +18,7 @@ import com.phungvanlong.trektoeic.teacher.entity.StudentHomeworkSubmission;
 import com.phungvanlong.trektoeic.teacher.enums.AssignmentStatus;
 import com.phungvanlong.trektoeic.teacher.enums.AssignmentType;
 import com.phungvanlong.trektoeic.teacher.enums.SubmissionStatus;
+import com.phungvanlong.trektoeic.teacher.mapper.TeacherMapper;
 import com.phungvanlong.trektoeic.teacher.repository.HomeworkAssignmentRepository;
 import com.phungvanlong.trektoeic.teacher.repository.StudentHomeworkSubmissionRepository;
 import com.phungvanlong.trektoeic.teacher.service.impl.HomeworkServiceImpl;
@@ -26,6 +27,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDateTime;
@@ -58,6 +60,9 @@ class HomeworkServiceTest {
 
     @Mock
     private CurriculumLessonRepository curriculumLessonRepository;
+
+    @Spy
+    private TeacherMapper teacherMapper = new TeacherMapper();
 
     @InjectMocks
     private HomeworkServiceImpl homeworkService;

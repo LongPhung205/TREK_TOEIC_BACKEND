@@ -23,6 +23,11 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.LocalDate;
+import jakarta.persistence.CascadeType;
+import com.phungvanlong.trektoeic.schedule.entity.ClassSchedule;
+import com.phungvanlong.trektoeic.schedule.entity.ScheduledSession;
+import java.util.List;
+import java.util.ArrayList;
 
 /**
  * Specific scheduled class of a course.
@@ -93,11 +98,11 @@ public class CourseClass extends BaseAuditEntity {
     @Builder.Default
     private ClassStatus status = ClassStatus.OPEN;
 
-    @OneToMany(mappedBy = "courseClass", cascade = jakarta.persistence.CascadeType.ALL, orphanRemoval = true)
+    @OneToMany(mappedBy = "courseClass", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
-    private java.util.List<com.phungvanlong.trektoeic.schedule.entity.ClassSchedule> schedules = new java.util.ArrayList<>();
+    private List<ClassSchedule> schedules = new ArrayList<>();
 
     @OneToMany(mappedBy = "courseClass")
     @Builder.Default
-    private java.util.List<com.phungvanlong.trektoeic.schedule.entity.ScheduledSession> sessions = new java.util.ArrayList<>();
+    private List<ScheduledSession> sessions = new ArrayList<>();
 }

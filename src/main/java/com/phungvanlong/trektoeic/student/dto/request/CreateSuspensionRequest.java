@@ -13,17 +13,17 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class CreateSuspensionRequest {
-    @NotNull(message = "ID học viên không được để trống")
+    @NotNull(message = "{validation.not_null}")
     private Long studentAccountId;
 
-    @NotNull(message = "ID lớp học không được để trống")
+    @NotNull(message = "{validation.not_null}")
     private Long classId;
 
-    @NotNull(message = "Lý do bảo lưu không được để trống")
+    @NotNull(message = "{validation.not_null}")
     private String reason;
 
-    @Min(value = 1, message = "Thời hạn bảo lưu tối thiểu 1 tháng")
-    @Max(value = 6, message = "Thời hạn bảo lưu tối đa 6 tháng")
+    @Min(value = 1, message = "{validation.min_value}")
+    @Max(value = 6, message = "{validation.max_value}")
     @Builder.Default
     private Integer months = 6;
 }

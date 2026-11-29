@@ -14,7 +14,7 @@ import java.util.List;
 @AllArgsConstructor
 public class RecordAttendanceSessionRequest {
 
-    @NotNull(message = "Số thứ tự buổi học không được để trống")
+    @NotNull(message = "{validation.not_null}")
     private Integer sessionNumber;
 
     private List<RecordAttendanceItemRequest> attendances;

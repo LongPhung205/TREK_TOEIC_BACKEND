@@ -57,7 +57,6 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -65,6 +64,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
 
 @Service
 @RequiredArgsConstructor
@@ -119,8 +120,7 @@ public class StudentExamServiceImpl implements StudentExamService {
                         cb.equal(cb.lower(tsJoin.get("seriesCode")), rawLower),
                         cb.equal(cb.lower(tsJoin.get("seriesCode")), withUnderscore),
                         cb.equal(cb.lower(tsJoin.get("seriesName")), rawLower),
-                        cb.equal(cb.lower(tsJoin.get("seriesName")), withSpace)
-                ));
+                        cb.equal(cb.lower(tsJoin.get("seriesName")), withSpace)));
             }
 
             if (keyword != null && !keyword.trim().isEmpty()) {
@@ -129,26 +129,35 @@ public class StudentExamServiceImpl implements StudentExamService {
                         cb.like(cb.lower(root.get("title")), pattern),
                         cb.like(cb.lower(root.get("titleVi")), pattern),
                         cb.like(cb.lower(root.get("testCode")), pattern),
-                        cb.like(cb.lower(root.get("series")), pattern)
-                ));
+                        cb.like(cb.lower(root.get("series")), pattern)));
+            }
+
+            // Filter by student attempted / not attempted at SQL level
+            if (currentUserId != null && statusFilter != null) {
+                if ("ATTEMPTED".equalsIgnoreCase(statusFilter)) {
+                    Subquery<Long> subquery = query.subquery(Long.class);
+                    Root<ExamAttempt> attemptRoot = subquery.from(ExamAttempt.class);
+                    subquery.select(attemptRoot.get("test").get("id"))
+                            .where(
+                                    cb.equal(attemptRoot.get("account").get("id"), currentUserId),
+                                    cb.equal(attemptRoot.get("status"), AttemptStatus.COMPLETED));
+                    predicates.add(root.get("id").in(subquery));
+                } else if ("NOT_ATTEMPTED".equalsIgnoreCase(statusFilter)) {
+                    Subquery<Long> subquery = query.subquery(Long.class);
+                    Root<ExamAttempt> attemptRoot = subquery.from(ExamAttempt.class);
+                    subquery.select(attemptRoot.get("test").get("id"))
+                            .where(
+                                    cb.equal(attemptRoot.get("account").get("id"), currentUserId),
+                                    cb.equal(attemptRoot.get("status"), AttemptStatus.COMPLETED));
+                    predicates.add(cb.not(root.get("id").in(subquery)));
+                }
             }
 
             return cb.and(predicates.toArray(new Predicate[0]));
         };
 
         Page<ToeicTest> testPage = testRepository.findAll(spec, pageable);
-
-        List<StudentExamTestItemResponse> items = testPage.getContent().stream()
-                .map(test -> mapToStudentTestItem(test, currentUserId))
-                .filter(item -> {
-                    if ("ATTEMPTED".equalsIgnoreCase(statusFilter)) {
-                        return Boolean.TRUE.equals(item.getHasCompletedByMe());
-                    } else if ("NOT_ATTEMPTED".equalsIgnoreCase(statusFilter)) {
-                        return !Boolean.TRUE.equals(item.getHasCompletedByMe());
-                    }
-                    return true;
-                })
-                .collect(Collectors.toList());
+        List<StudentExamTestItemResponse> items = mapToStudentTestItemsBatch(testPage.getContent(), currentUserId);
 
         return new PageImpl<>(items, pageable, testPage.getTotalElements());
     }
@@ -181,7 +190,8 @@ public class StudentExamServiceImpl implements StudentExamService {
                 .orElseThrow(() -> new AppException(ErrorCode.TEST_NOT_FOUND));
 
         // Nếu người dùng chọn luyện theo từng Part
-        if (request != null && request.getMode() == AttemptMode.PRACTICE_PART && request.getParts() != null && !request.getParts().isEmpty()) {
+        if (request != null && request.getMode() == AttemptMode.PRACTICE_PART && request.getParts() != null
+                && !request.getParts().isEmpty()) {
             Set<Integer> partSet = new HashSet<>(request.getParts());
             List<TestQuestion> allQuestions = testQuestionRepository.findByTestIdOrderByDisplayOrderAsc(testId);
             List<TestQuestion> filteredQuestions = allQuestions.stream()
@@ -192,7 +202,8 @@ public class StudentExamServiceImpl implements StudentExamService {
                 throw new AppException(ErrorCode.QUESTION_NOT_FOUND);
             }
 
-            // Tính thời gian dựa trên các Part đã chọn (ước tính trung bình ~60s mỗi câu, tối thiểu 300s)
+            // Tính thời gian dựa trên các Part đã chọn (ước tính trung bình ~60s mỗi câu,
+            // tối thiểu 300s)
             int durationSeconds = Math.max(300, filteredQuestions.size() * 60);
 
             String questionIdsJson = filteredQuestions.stream()
@@ -215,7 +226,8 @@ public class StudentExamServiceImpl implements StudentExamService {
 
             examRedisService.saveProgress(partAttempt.getId(), Collections.emptyList());
 
-            String partsLabel = request.getParts().stream().sorted().map(p -> "Part " + p).collect(Collectors.joining(", "));
+            String partsLabel = request.getParts().stream().sorted().map(p -> "Part " + p)
+                    .collect(Collectors.joining(", "));
 
             return AttemptStartResponse.builder()
                     .attemptId(partAttempt.getId())
@@ -231,10 +243,10 @@ public class StudentExamServiceImpl implements StudentExamService {
                     .build();
         }
 
-        // Kiểm tra xem học viên có phiên làm bài IN_PROGRESS còn hạn không (chế độ FULL_TEST)
+        // Kiểm tra xem học viên có phiên làm bài IN_PROGRESS còn hạn không (chế độ
+        // FULL_TEST)
         Optional<ExamAttempt> existingAttemptOpt = attemptRepository.findFirstByAccountIdAndTestIdAndStatus(
-                currentUserId, testId, AttemptStatus.IN_PROGRESS
-        );
+                currentUserId, testId, AttemptStatus.IN_PROGRESS);
 
         int durationSeconds = (test.getDurationMinutes() != null ? test.getDurationMinutes() : 120) * 60;
 
@@ -312,7 +324,8 @@ public class StudentExamServiceImpl implements StudentExamService {
                 .orElseThrow(() -> new AppException(ErrorCode.TEST_NOT_FOUND));
 
         Set<Long> targetQIds = new HashSet<>(request.getQuestionIds());
-        List<TestQuestion> testQuestions = testQuestionRepository.findByTestIdOrderByDisplayOrderAsc(request.getTestId())
+        List<TestQuestion> testQuestions = testQuestionRepository
+                .findByTestIdOrderByDisplayOrderAsc(request.getTestId())
                 .stream()
                 .filter(tq -> targetQIds.contains(tq.getQuestion().getId()))
                 .collect(Collectors.toList());
@@ -445,18 +458,20 @@ public class StudentExamServiceImpl implements StudentExamService {
         }
 
         // Lấy danh sách đáp án từ client hoặc fallback sang Redis
-        List<StudentAnswerDto> submittedAnswers = (request != null && request.getAnswers() != null && !request.getAnswers().isEmpty())
-                ? request.getAnswers()
-                : examRedisService.getProgress(attemptId);
+        List<StudentAnswerDto> submittedAnswers = (request != null && request.getAnswers() != null
+                && !request.getAnswers().isEmpty())
+                        ? request.getAnswers()
+                        : examRedisService.getProgress(attemptId);
 
         Map<Long, StudentAnswerDto> answerMap = (submittedAnswers != null)
                 ? submittedAnswers.stream()
-                .filter(a -> a.getQuestionId() != null)
-                .collect(Collectors.toMap(StudentAnswerDto::getQuestionId, Function.identity(), (a, b) -> b))
+                        .filter(a -> a.getQuestionId() != null)
+                        .collect(Collectors.toMap(StudentAnswerDto::getQuestionId, Function.identity(), (a, b) -> b))
                 : Collections.emptyMap();
 
         // Lấy danh sách câu hỏi cần chấm
-        List<TestQuestion> testQuestions = testQuestionRepository.findByTestIdOrderByDisplayOrderAsc(attempt.getTest().getId());
+        List<TestQuestion> testQuestions = testQuestionRepository
+                .findByTestIdOrderByDisplayOrderAsc(attempt.getTest().getId());
         if ((attempt.getMode() == AttemptMode.PRACTICE_WRONG || attempt.getMode() == AttemptMode.PRACTICE_PART)
                 && attempt.getPracticeQuestionIds() != null) {
             Set<Long> practiceQIds = Arrays.stream(attempt.getPracticeQuestionIds().split(","))
@@ -506,7 +521,8 @@ public class StudentExamServiceImpl implements StudentExamService {
 
         // Tính điểm theo thang điểm TOEIC chuẩn
         ToeicScoreCalculator.ScoreResult scores = scoreCalculator.calculate(listeningCorrect, readingCorrect);
-        int timeSpentSeconds = (int) Math.max(0, Duration.between(attempt.getStartedAt(), LocalDateTime.now()).getSeconds());
+        int timeSpentSeconds = (int) Math.max(0,
+                Duration.between(attempt.getStartedAt(), LocalDateTime.now()).getSeconds());
 
         attempt.setSubmittedAt(LocalDateTime.now());
         attempt.setTimeSpentSeconds(timeSpentSeconds);
@@ -593,9 +609,11 @@ public class StudentExamServiceImpl implements StudentExamService {
         }
 
         List<ExamAnswer> answers = answerRepository.findByAttemptId(attemptId);
-        List<TestQuestion> testQuestions = testQuestionRepository.findByTestIdOrderByDisplayOrderAsc(attempt.getTest().getId());
+        List<TestQuestion> testQuestions = testQuestionRepository
+                .findByTestIdOrderByDisplayOrderAsc(attempt.getTest().getId());
         Map<Long, Integer> displayOrderMap = testQuestions.stream()
-                .collect(Collectors.toMap(tq -> tq.getQuestion().getId(), tq -> (int) tq.getDisplayOrder(), (a, b) -> a));
+                .collect(Collectors.toMap(tq -> tq.getQuestion().getId(), tq -> (int) tq.getDisplayOrder(),
+                        (a, b) -> a));
 
         List<QuestionReviewItemResponse> reviewQuestions = answers.stream()
                 .sorted(Comparator.comparingInt(a -> displayOrderMap.getOrDefault(a.getQuestion().getId(), 0)))
@@ -655,8 +673,7 @@ public class StudentExamServiceImpl implements StudentExamService {
     public Page<MyAttemptItemResponse> getMyAttempts(Pageable pageable) {
         Long currentUserId = SecurityUtils.getCurrentUserId();
         Page<ExamAttempt> attemptPage = attemptRepository.findByAccountIdAndStatusOrderBySubmittedAtDesc(
-                currentUserId, AttemptStatus.COMPLETED, pageable
-        );
+                currentUserId, AttemptStatus.COMPLETED, pageable);
 
         List<MyAttemptItemResponse> items = attemptPage.getContent().stream()
                 .map(a -> {
@@ -712,6 +729,76 @@ public class StudentExamServiceImpl implements StudentExamService {
         return attempt;
     }
 
+    private List<StudentExamTestItemResponse> mapToStudentTestItemsBatch(List<ToeicTest> tests, Long currentUserId) {
+        if (tests == null || tests.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        List<Long> testIds = tests.stream().map(ToeicTest::getId).collect(Collectors.toList());
+
+        // Batch query total completed counts
+        Map<Long, Long> completedCountsMap = new HashMap<>();
+        List<Object[]> countRows = attemptRepository.countCompletedAttemptsByTestIdsIn(testIds);
+        if (countRows != null) {
+            for (Object[] row : countRows) {
+                if (row != null && row.length >= 2) {
+                    Long testId = (Long) row[0];
+                    Long count = (Long) row[1];
+                    completedCountsMap.put(testId, count != null ? count : 0L);
+                }
+            }
+        }
+
+        // Batch query user's completed tests and in-progress attempts
+        Set<Long> userCompletedTestIds = Collections.emptySet();
+        Map<Long, Long> userInProgressMap = new HashMap<>();
+
+        if (currentUserId != null) {
+            userCompletedTestIds = attemptRepository.findCompletedTestIdsByAccountIdAndTestIdsIn(currentUserId,
+                    testIds);
+            List<ExamAttempt> inProgressList = attemptRepository
+                    .findInProgressAttemptsByAccountIdAndTestIdsIn(currentUserId, testIds);
+            if (inProgressList != null) {
+                for (ExamAttempt a : inProgressList) {
+                    if (a.getTest() != null && a.getTest().getId() != null) {
+                        userInProgressMap.putIfAbsent(a.getTest().getId(), a.getId());
+                    }
+                }
+            }
+        }
+
+        final Set<Long> finalUserCompleted = userCompletedTestIds != null ? userCompletedTestIds
+                : Collections.emptySet();
+
+        return tests.stream().map(test -> {
+            boolean hasCompleted = finalUserCompleted.contains(test.getId());
+            Long inProgressId = userInProgressMap.get(test.getId());
+            boolean hasInProgress = inProgressId != null;
+            long completedCount = completedCountsMap.getOrDefault(test.getId(), 0L);
+
+            return StudentExamTestItemResponse.builder()
+                    .id(test.getId())
+                    .testCode(test.getTestCode())
+                    .title(test.getTitle())
+                    .titleVi(test.getTitleVi())
+                    .testType(test.getTestType())
+                    .targetPart(test.getTargetPart())
+                    .totalQuestions(test.getTotalQuestions())
+                    .durationMinutes(test.getDurationMinutes())
+                    .targetScore(test.getTargetScore())
+                    .series(test.getSeries())
+                    .seriesId(test.getTestSeries() != null ? test.getTestSeries().getId() : null)
+                    .imageUrl(test.getImageUrl())
+                    .testNumber(test.getTestNumber())
+                    .totalCompletedAttempts(completedCount)
+                    .hasCompletedByMe(hasCompleted)
+                    .hasInProgressByMe(hasInProgress)
+                    .inProgressAttemptId(inProgressId)
+                    .createdAt(test.getCreatedAt())
+                    .build();
+        }).collect(Collectors.toList());
+    }
+
     private StudentExamTestItemResponse mapToStudentTestItem(ToeicTest test, Long currentUserId) {
         boolean hasCompleted = false;
         boolean hasInProgress = false;
@@ -720,8 +807,7 @@ public class StudentExamServiceImpl implements StudentExamService {
         if (currentUserId != null) {
             hasCompleted = attemptRepository.hasCompletedAttempt(currentUserId, test.getId());
             Optional<ExamAttempt> inProgressOpt = attemptRepository.findFirstByAccountIdAndTestIdAndStatus(
-                    currentUserId, test.getId(), AttemptStatus.IN_PROGRESS
-            );
+                    currentUserId, test.getId(), AttemptStatus.IN_PROGRESS);
             if (inProgressOpt.isPresent()) {
                 hasInProgress = true;
                 inProgressId = inProgressOpt.get().getId();

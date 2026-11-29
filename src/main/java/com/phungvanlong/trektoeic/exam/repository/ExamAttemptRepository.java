@@ -11,6 +11,7 @@ import org.springframework.stereotype.Repository;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 @Repository
 public interface ExamAttemptRepository extends JpaRepository<ExamAttempt, Long> {
@@ -30,4 +31,13 @@ public interface ExamAttemptRepository extends JpaRepository<ExamAttempt, Long> 
 
     @Query("SELECT CASE WHEN COUNT(a) > 0 THEN true ELSE false END FROM ExamAttempt a WHERE a.account.id = :accountId AND a.test.id = :testId AND a.status = 'COMPLETED'")
     boolean hasCompletedAttempt(@Param("accountId") Long accountId, @Param("testId") Long testId);
+
+    @Query("SELECT a.test.id, COUNT(a.id) FROM ExamAttempt a WHERE a.test.id IN :testIds AND a.status = 'COMPLETED' GROUP BY a.test.id")
+    List<Object[]> countCompletedAttemptsByTestIdsIn(@Param("testIds") List<Long> testIds);
+
+    @Query("SELECT DISTINCT a.test.id FROM ExamAttempt a WHERE a.account.id = :accountId AND a.test.id IN :testIds AND a.status = 'COMPLETED'")
+    Set<Long> findCompletedTestIdsByAccountIdAndTestIdsIn(@Param("accountId") Long accountId, @Param("testIds") List<Long> testIds);
+
+    @Query("SELECT a FROM ExamAttempt a WHERE a.account.id = :accountId AND a.test.id IN :testIds AND a.status = 'IN_PROGRESS'")
+    List<ExamAttempt> findInProgressAttemptsByAccountIdAndTestIdsIn(@Param("accountId") Long accountId, @Param("testIds") List<Long> testIds);
 }

@@ -29,6 +29,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.ValueOperations;
 
 @ExtendWith(MockitoExtension.class)
 class RateLimiterAndMaskingTest {
@@ -73,6 +75,23 @@ class RateLimiterAndMaskingTest {
         // Different IP is still permitted
         boolean otherIp = rateLimiterService.tryAcquire("10.0.0.1", action, 15, 60);
         assertTrue(otherIp, "Client IP khác vẫn được phép request");
+    }
+
+    @Test
+    @DisplayName("RateLimiter: Redis-backed tryAcquire increments and checks limit")
+    void testRateLimiter_RedisBacked() {
+        StringRedisTemplate redisTemplate = org.mockito.Mockito.mock(StringRedisTemplate.class);
+        @SuppressWarnings("unchecked")
+        ValueOperations<String, String> valueOps = org.mockito.Mockito.mock(ValueOperations.class);
+        when(redisTemplate.opsForValue()).thenReturn(valueOps);
+
+        RateLimiterService redisRateLimiter = new RateLimiterService(redisTemplate);
+
+        when(valueOps.increment("ratelimit:apply-voucher:1.2.3.4")).thenReturn(1L);
+        assertTrue(redisRateLimiter.tryAcquire("1.2.3.4", "apply-voucher", 5, 60));
+
+        when(valueOps.increment("ratelimit:apply-voucher:1.2.3.4")).thenReturn(6L);
+        assertFalse(redisRateLimiter.tryAcquire("1.2.3.4", "apply-voucher", 5, 60));
     }
 
     @Test

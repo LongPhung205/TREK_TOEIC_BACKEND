@@ -15,6 +15,7 @@ import com.phungvanlong.trektoeic.schedule.entity.ScheduledSession;
 import com.phungvanlong.trektoeic.schedule.enums.SessionStatus;
 import com.phungvanlong.trektoeic.schedule.enums.SessionType;
 import com.phungvanlong.trektoeic.schedule.repository.ScheduledSessionRepository;
+import com.phungvanlong.trektoeic.schedule.mapper.ScheduleMapper;
 import com.phungvanlong.trektoeic.schedule.service.ScheduleConflictValidator;
 import com.phungvanlong.trektoeic.schedule.service.SessionNotificationService;
 import com.phungvanlong.trektoeic.schedule.service.impl.SessionCoordinationServiceImpl;
@@ -24,6 +25,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDate;
@@ -53,6 +55,9 @@ class SessionCoordinationServiceTest {
 
     @Mock
     private SessionNotificationService notificationService;
+
+    @Spy
+    private ScheduleMapper scheduleMapper = new ScheduleMapper();
 
     @InjectMocks
     private SessionCoordinationServiceImpl coordinationService;

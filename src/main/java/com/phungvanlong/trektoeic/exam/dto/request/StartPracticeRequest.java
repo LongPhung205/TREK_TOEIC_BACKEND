@@ -15,9 +15,9 @@ import java.util.List;
 @AllArgsConstructor
 public class StartPracticeRequest {
 
-    @NotNull(message = "testId không được để trống")
+    @NotNull(message = "{validation.not_null}")
     private Long testId;
 
-    @NotEmpty(message = "Danh sách câu hỏi luyện tập không được để trống")
+    @NotEmpty(message = "{validation.not_null}")
     private List<Long> questionIds;
 }

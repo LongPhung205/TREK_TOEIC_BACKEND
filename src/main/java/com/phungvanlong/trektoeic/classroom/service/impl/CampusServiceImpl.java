@@ -1,9 +1,11 @@
 package com.phungvanlong.trektoeic.classroom.service.impl;
 
 import com.phungvanlong.trektoeic.classroom.dto.request.CreateCampusRequest;
+import com.phungvanlong.trektoeic.classroom.dto.request.UpdateCampusGeofenceRequest;
 import com.phungvanlong.trektoeic.classroom.dto.request.UpdateCampusRequest;
 import com.phungvanlong.trektoeic.classroom.dto.response.CampusResponse;
 import com.phungvanlong.trektoeic.classroom.entity.CampusEntity;
+import com.phungvanlong.trektoeic.classroom.mapper.CampusMapper;
 import com.phungvanlong.trektoeic.classroom.repository.CampusRepository;
 import com.phungvanlong.trektoeic.classroom.repository.ClassroomRepository;
 import com.phungvanlong.trektoeic.classroom.service.CampusService;
@@ -24,6 +26,7 @@ public class CampusServiceImpl implements CampusService {
 
     private final CampusRepository campusRepository;
     private final ClassroomRepository classroomRepository;
+    private final CampusMapper campusMapper;
 
     @Override
     @Transactional(readOnly = true)
@@ -35,22 +38,26 @@ public class CampusServiceImpl implements CampusService {
                 ? status.trim().toUpperCase() : null;
 
         return campuses.stream()
-                .filter(c -> {
-                    if (kw != null) {
-                        boolean matchCode = c.getCode() != null && c.getCode().toLowerCase().contains(kw);
-                        boolean matchName = c.getName() != null && c.getName().toLowerCase().contains(kw);
-                        boolean matchAddress = c.getAddress() != null && c.getAddress().toLowerCase().contains(kw);
-                        if (!matchCode && !matchName && !matchAddress) {
-                            return false;
-                        }
-                    }
-                    if (st != null && !st.equalsIgnoreCase(c.getStatus())) {
-                        return false;
-                    }
-                    return true;
-                })
+                .filter(c -> matchesKeyword(c, kw) && matchesStatus(c, st))
                 .map(this::mapToResponse)
                 .collect(Collectors.toList());
+    }
+
+    private boolean matchesKeyword(CampusEntity c, String kw) {
+        if (kw == null) {
+            return true;
+        }
+        boolean matchCode = c.getCode() != null && c.getCode().toLowerCase().contains(kw);
+        boolean matchName = c.getName() != null && c.getName().toLowerCase().contains(kw);
+        boolean matchAddress = c.getAddress() != null && c.getAddress().toLowerCase().contains(kw);
+        return matchCode || matchName || matchAddress;
+    }
+
+    private boolean matchesStatus(CampusEntity c, String st) {
+        if (st == null) {
+            return true;
+        }
+        return st.equalsIgnoreCase(c.getStatus());
     }
 
     @Override
@@ -126,19 +133,32 @@ public class CampusServiceImpl implements CampusService {
         log.info("Đã xóa mềm cơ sở: id={}, code={}", id, campus.getCode());
     }
 
+    @Override
+    @Transactional
+    public CampusResponse updateCampusGeofence(Long id, UpdateCampusGeofenceRequest request) {
+        CampusEntity campus = campusRepository.findById(id)
+                .filter(c -> !c.isDeleted())
+                .orElseThrow(() -> new AppException(ErrorCode.CAMPUS_NOT_FOUND));
+
+        campus.setLatitude(request.getLatitude());
+        campus.setLongitude(request.getLongitude());
+        campus.setGeofenceRadiusMeters(request.getGeofenceRadiusMeters());
+        campus.setAllowedIpRanges(request.getAllowedIpRanges() != null ? request.getAllowedIpRanges().trim() : null);
+        campus.setAllowedWifiSsid(request.getAllowedWifiSsid() != null ? request.getAllowedWifiSsid().trim() : null);
+        if (request.getIsNetworkEnforced() != null) {
+            campus.setIsNetworkEnforced(request.getIsNetworkEnforced());
+        }
+
+        CampusEntity updated = campusRepository.save(campus);
+        log.info("Cập nhật Geofence & Network cơ sở thành công: id={}, code={}, lat={}, lng={}, radius={}",
+                updated.getId(), updated.getCode(), updated.getLatitude(), updated.getLongitude(), updated.getGeofenceRadiusMeters());
+
+        return mapToResponse(updated);
+    }
+
     private CampusResponse mapToResponse(CampusEntity campus) {
         long roomCount = classroomRepository.countByCampusAndIsDeletedFalse(campus.getCode());
-        return CampusResponse.builder()
-                .id(campus.getId())
-                .code(campus.getCode())
-                .name(campus.getName())
-                .address(campus.getAddress())
-                .phone(campus.getPhone())
-                .status(campus.getStatus())
-                .classroomCount(roomCount)
-                .createdAt(campus.getCreatedAt())
-                .updatedAt(campus.getUpdatedAt())
-                .build();
+        return campusMapper.toCampusResponse(campus, roomCount);
     }
 }
 

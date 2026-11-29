@@ -12,7 +12,7 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class StudentAnswerDto {
 
-    @NotNull(message = "questionId không được để trống")
+    @NotNull(message = "{validation.not_null}")
     private Long questionId;
 
     private String option;

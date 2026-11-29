@@ -18,25 +18,25 @@ import lombok.Setter;
 @Builder
 public class UpdateCurriculumLessonRequest {
 
-    @NotNull(message = "Số thứ tự buổi học không được để trống")
-    @Min(value = 1, message = "Buổi học bắt đầu từ 1")
-    @Max(value = 100, message = "Số buổi học không vượt quá 100")
+    @NotNull(message = "{validation.not_null}")
+    @Min(value = 1, message = "{validation.min_value}")
+    @Max(value = 100, message = "{validation.max_value}")
     private Integer sessionOrder;
 
-    @NotBlank(message = "Tiêu đề bài học không được để trống")
-    @Size(max = 255, message = "Tiêu đề bài học tối đa 255 ký tự")
+    @NotBlank(message = "{validation.not_blank}")
+    @Size(max = 255, message = "{validation.size_max}")
     private String lessonTitle;
 
-    @NotBlank(message = "Kỹ năng trọng tâm không được để trống")
-    @Size(max = 100, message = "Kỹ năng trọng tâm tối đa 100 ký tự")
+    @NotBlank(message = "{validation.not_blank}")
+    @Size(max = 100, message = "{validation.size_max}")
     private String targetSkills;
 
     private String lessonContent;
 
-    @Size(max = 500, message = "URL tài liệu tối đa 500 ký tự")
+    @Size(max = 500, message = "{validation.size_max}")
     private String materialsUrl;
 
-    @Size(max = 500, message = "URL audio tối đa 500 ký tự")
+    @Size(max = 500, message = "{validation.size_max}")
     private String audioMaterialsUrl;
 }
 

@@ -8,6 +8,7 @@ import com.phungvanlong.trektoeic.course.entity.Course;
 import com.phungvanlong.trektoeic.course.entity.CourseClass;
 import com.phungvanlong.trektoeic.course.enums.ClassStatus;
 import com.phungvanlong.trektoeic.course.repository.CourseClassRepository;
+import com.phungvanlong.trektoeic.course.service.ClassRegistrationWindow;
 import com.phungvanlong.trektoeic.enrollment.entity.CourseEnrollment;
 import com.phungvanlong.trektoeic.enrollment.enums.EnrollmentStatus;
 import com.phungvanlong.trektoeic.enrollment.repository.CourseEnrollmentRepository;
@@ -24,6 +25,7 @@ import com.phungvanlong.trektoeic.student.entity.StudentClassTransfer;
 import com.phungvanlong.trektoeic.student.entity.StudentSuspension;
 import com.phungvanlong.trektoeic.student.enums.SuspensionStatus;
 import com.phungvanlong.trektoeic.student.enums.TransferStatus;
+import com.phungvanlong.trektoeic.student.mapper.StudentMapper;
 import com.phungvanlong.trektoeic.student.repository.StudentClassTransferRepository;
 import com.phungvanlong.trektoeic.student.repository.StudentSuspensionRepository;
 import com.phungvanlong.trektoeic.student.service.impl.AcademicRequestServiceImpl;
@@ -33,6 +35,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDate;
@@ -58,6 +61,9 @@ class AcademicRequestServiceTest {
     private CourseClassRepository classRepository;
 
     @Mock
+    private ClassRegistrationWindow registrationWindow;
+
+    @Mock
     private AccountRepository accountRepository;
 
     @Mock
@@ -66,8 +72,19 @@ class AcademicRequestServiceTest {
     @Mock
     private ScheduledSessionRepository scheduledSessionRepository;
 
+    @Spy
+    private StudentMapper studentMapper = new StudentMapper();
+
     @InjectMocks
     private AcademicRequestServiceImpl service;
+
+    @BeforeEach
+    void setUpRegistrationWindow() {
+        lenient().when(registrationWindow.statusAfterSeatRelease(any(), any())).thenAnswer(invocation -> {
+            ClassStatus status = invocation.getArgument(0);
+            return status == ClassStatus.FULL ? ClassStatus.OPEN : status;
+        });
+    }
 
     private Account student;
     private Account admin;

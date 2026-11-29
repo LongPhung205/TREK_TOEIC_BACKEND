@@ -14,11 +14,13 @@ import com.phungvanlong.trektoeic.course.repository.CourseClassRepository;
 import com.phungvanlong.trektoeic.schedule.dto.response.ScheduledSessionResponse;
 import com.phungvanlong.trektoeic.schedule.entity.ScheduledSession;
 import com.phungvanlong.trektoeic.schedule.enums.SessionStatus;
+import com.phungvanlong.trektoeic.schedule.mapper.ScheduleMapper;
 import com.phungvanlong.trektoeic.schedule.repository.ScheduledSessionRepository;
 import com.phungvanlong.trektoeic.teacher.dto.response.TeacherClassSummaryResponse;
 import com.phungvanlong.trektoeic.teacher.dto.response.TeacherDashboardOverviewResponse;
 import com.phungvanlong.trektoeic.teacher.dto.response.TeacherKpiStatsResponse;
 import com.phungvanlong.trektoeic.teacher.dto.response.TeacherProfileSummaryResponse;
+import com.phungvanlong.trektoeic.teacher.mapper.TeacherMapper;
 import com.phungvanlong.trektoeic.teacher.service.TeacherDashboardService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -40,6 +42,8 @@ public class TeacherDashboardServiceImpl implements TeacherDashboardService {
     private final TeacherProfileRepository teacherProfileRepository;
     private final CourseClassRepository courseClassRepository;
     private final ScheduledSessionRepository scheduledSessionRepository;
+    private final TeacherMapper teacherMapper;
+    private final ScheduleMapper scheduleMapper;
 
     @Override
     public TeacherDashboardOverviewResponse getTeacherOverview(Long teacherAccountId) {
@@ -141,104 +145,17 @@ public class TeacherDashboardServiceImpl implements TeacherDashboardService {
     }
 
     private TeacherProfileSummaryResponse buildProfileSummary(Account account) {
-        UserProfile up = account.getUserProfile();
         Optional<TeacherProfile> tpOpt = teacherProfileRepository.findById(account.getId());
-
-        TeacherProfile tp = tpOpt.orElse(null);
-
-        return TeacherProfileSummaryResponse.builder()
-                .accountId(account.getId())
-                .email(account.getEmail())
-                .fullName(up != null ? up.getFullName() : account.getEmail())
-                .avatarUrl(up != null ? up.getAvatarUrl() : null)
-                .phoneNumber(account.getPhoneNumber())
-                .teacherCode(tp != null ? tp.getTeacherCode() : null)
-                .specialization(tp != null ? tp.getSpecialization() : null)
-                .toeicScore(tp != null ? tp.getToeicScore() : null)
-                .experienceYears(tp != null ? tp.getExperienceYears() : null)
-                .certificateDetails(tp != null ? tp.getCertificateDetails() : null)
-                .build();
+        return teacherMapper.toTeacherProfileSummary(account, tpOpt.orElse(null));
     }
 
     private TeacherClassSummaryResponse mapClassToTeacherSummary(CourseClass c) {
-        int max = c.getMaxStudents() != null ? c.getMaxStudents() : 0;
-        int current = c.getCurrentStudents() != null ? c.getCurrentStudents() : 0;
-        double capacityRate = max > 0 ? Math.round((current * 100.0 / max) * 10.0) / 10.0 : 0.0;
-
-        int totalSessions = (c.getCourse() != null && c.getCourse().getTotalSessions() != null)
-                ? c.getCourse().getTotalSessions()
-                : 24;
-
         long completedSessionsLong = scheduledSessionRepository.countByCourseClassIdAndStatusAndIsDeletedFalse(
                 c.getId(), SessionStatus.COMPLETED);
-        int completedSessions = (int) completedSessionsLong;
-        double progress = totalSessions > 0 ? Math.round((completedSessions * 100.0 / totalSessions) * 10.0) / 10.0 : 0.0;
-
-        String courseTitle = c.getCourse() != null ? c.getCourse().getCourseName() : null;
-        Integer targetScore = c.getCourse() != null ? c.getCourse().getTargetScore() : null;
-
-        return TeacherClassSummaryResponse.builder()
-                .classId(c.getId())
-                .classCode(c.getClassCode())
-                .className(c.getClassName())
-                .courseTitle(courseTitle)
-                .targetScore(targetScore)
-                .learningFormat(c.getLearningFormat())
-                .classroomName(c.getRoomOrLink())
-                .roomOrLink(c.getRoomOrLink())
-                .bannerUrl(c.getBannerUrl() != null && !c.getBannerUrl().isBlank() ? c.getBannerUrl() : (c.getCourse() != null ? c.getCourse().getBannerUrl() : null))
-                .currentStudents(current)
-                .maxStudents(max)
-                .capacityRatePercent(capacityRate)
-                .completedSessions(completedSessions)
-                .totalSessions(totalSessions)
-                .progressPercent(progress)
-                .startDate(c.getStartDate())
-                .endDate(c.getEndDate())
-                .status(c.getStatus())
-                .scheduleText(c.getScheduleText())
-                .build();
+        return teacherMapper.toTeacherClassSummary(c, (int) completedSessionsLong);
     }
 
     private ScheduledSessionResponse mapSessionToResponse(ScheduledSession session) {
-        String teacherName = null;
-        if (session.getTeacher() != null) {
-            teacherName = session.getTeacher().getUserProfile() != null
-                    ? session.getTeacher().getUserProfile().getFullName()
-                    : session.getTeacher().getEmail();
-        }
-
-        String originalTeacherName = null;
-        if (session.getOriginalTeacher() != null) {
-            originalTeacherName = session.getOriginalTeacher().getUserProfile() != null
-                    ? session.getOriginalTeacher().getUserProfile().getFullName()
-                    : session.getOriginalTeacher().getEmail();
-        }
-
-        return ScheduledSessionResponse.builder()
-                .id(session.getId())
-                .classId(session.getCourseClass() != null ? session.getCourseClass().getId() : null)
-                .classCode(session.getCourseClass() != null ? session.getCourseClass().getClassCode() : null)
-                .className(session.getCourseClass() != null ? session.getCourseClass().getClassName() : null)
-                .courseName(session.getCourseClass() != null && session.getCourseClass().getCourse() != null
-                        ? session.getCourseClass().getCourse().getCourseName() : null)
-                .learningFormat(session.getCourseClass() != null ? session.getCourseClass().getLearningFormat() : null)
-                .sessionNumber(session.getSessionNumber())
-                .sessionDate(session.getSessionDate())
-                .startTime(session.getStartTime())
-                .endTime(session.getEndTime())
-                .classroomId(session.getClassroom() != null ? session.getClassroom().getId() : null)
-                .classroomCode(session.getClassroom() != null ? session.getClassroom().getCode() : null)
-                .classroomCampus(session.getClassroom() != null ? session.getClassroom().getCampus() : null)
-                .teacherId(session.getTeacher() != null ? session.getTeacher().getId() : null)
-                .teacherName(teacherName)
-                .isSubstitute(session.getIsSubstitute())
-                .originalTeacherId(session.getOriginalTeacher() != null ? session.getOriginalTeacher().getId() : null)
-                .originalTeacherName(originalTeacherName)
-                .sessionType(session.getSessionType())
-                .status(session.getStatus())
-                .livekitRoomName(session.getLivekitRoomName())
-                .note(session.getNote())
-                .build();
+        return scheduleMapper.toSessionResponse(session);
     }
 }

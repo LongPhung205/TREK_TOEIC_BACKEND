@@ -9,12 +9,14 @@ import com.phungvanlong.trektoeic.classroom.repository.ClassroomRepository;
 import com.phungvanlong.trektoeic.classroom.service.impl.CampusServiceImpl;
 import com.phungvanlong.trektoeic.common.exception.AppException;
 import com.phungvanlong.trektoeic.common.exception.ErrorCode;
+import com.phungvanlong.trektoeic.classroom.mapper.CampusMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
@@ -32,6 +34,9 @@ class CampusServiceTest {
 
     @Mock
     private ClassroomRepository classroomRepository;
+
+    @Spy
+    private CampusMapper campusMapper = new CampusMapper();
 
     @InjectMocks
     private CampusServiceImpl campusService;

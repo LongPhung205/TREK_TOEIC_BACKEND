@@ -2,7 +2,9 @@ package com.phungvanlong.trektoeic.enrollment.entity;
 
 import com.phungvanlong.trektoeic.common.entity.BaseAuditEntity;
 import com.phungvanlong.trektoeic.course.entity.CourseClass;
+import com.phungvanlong.trektoeic.enrollment.enums.AcademicStatus;
 import com.phungvanlong.trektoeic.enrollment.enums.EnrollmentStatus;
+import com.phungvanlong.trektoeic.enrollment.enums.RiskWarningLevel;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -98,12 +100,12 @@ public class CourseEnrollment extends BaseAuditEntity {
     @Enumerated(EnumType.STRING)
     @Column(name = "academic_status", nullable = false, length = 30)
     @Builder.Default
-    private com.phungvanlong.trektoeic.enrollment.enums.AcademicStatus academicStatus = com.phungvanlong.trektoeic.enrollment.enums.AcademicStatus.ACTIVE;
+    private AcademicStatus academicStatus = AcademicStatus.ACTIVE;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "risk_warning_level", nullable = false, length = 30)
     @Builder.Default
-    private com.phungvanlong.trektoeic.enrollment.enums.RiskWarningLevel riskWarningLevel = com.phungvanlong.trektoeic.enrollment.enums.RiskWarningLevel.NORMAL;
+    private RiskWarningLevel riskWarningLevel = RiskWarningLevel.NORMAL;
 
     @Column(name = "risk_notes", columnDefinition = "TEXT")
     private String riskNotes;

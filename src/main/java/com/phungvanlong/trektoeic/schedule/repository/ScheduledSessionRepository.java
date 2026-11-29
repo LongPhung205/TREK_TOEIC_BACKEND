@@ -11,11 +11,14 @@ import org.springframework.stereotype.Repository;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface ScheduledSessionRepository extends JpaRepository<ScheduledSession, Long>, JpaSpecificationExecutor<ScheduledSession> {
 
     List<ScheduledSession> findByCourseClassIdAndIsDeletedFalseOrderBySessionNumberAsc(Long classId);
+
+    Optional<ScheduledSession> findFirstByCourseClassIdAndIsDeletedFalseOrderBySessionNumberAsc(Long classId);
 
     List<ScheduledSession> findByCourseClassIdAndSessionDateBetweenAndIsDeletedFalseOrderBySessionDateAscStartTimeAsc(
             Long classId, LocalDate startDate, LocalDate endDate);
@@ -27,7 +30,7 @@ public interface ScheduledSessionRepository extends JpaRepository<ScheduledSessi
         SELECT s FROM ScheduledSession s
         JOIN FETCH s.courseClass c
         JOIN FETCH c.course co
-        JOIN FETCH s.teacher t
+        LEFT JOIN FETCH s.teacher t
         LEFT JOIN FETCH t.userProfile up
         LEFT JOIN FETCH s.classroom r
         WHERE s.sessionDate BETWEEN :startDate AND :endDate
@@ -42,6 +45,12 @@ public interface ScheduledSessionRepository extends JpaRepository<ScheduledSessi
     );
 
     long countByCourseClassIdAndStatusAndIsDeletedFalse(Long classId, SessionStatus status);
+
+    @Query("SELECT s.courseClass.id, COUNT(s) FROM ScheduledSession s WHERE s.courseClass.id IN :classIds AND s.status = :status AND s.isDeleted = false GROUP BY s.courseClass.id")
+    List<Object[]> countSessionsByClassIdsAndStatus(@Param("classIds") List<Long> classIds, @Param("status") SessionStatus status);
+
+    @Query("SELECT s.courseClass.id, MIN(s.sessionDate) FROM ScheduledSession s WHERE s.courseClass.id IN :classIds AND s.isDeleted = false GROUP BY s.courseClass.id")
+    List<Object[]> findFirstSessionDatesByClassIds(@Param("classIds") List<Long> classIds);
 
     /**
      * Check for conflicting room bookings on a given date and time window.
@@ -89,7 +98,7 @@ public interface ScheduledSessionRepository extends JpaRepository<ScheduledSessi
         SELECT s FROM ScheduledSession s
         JOIN FETCH s.courseClass c
         JOIN FETCH c.course co
-        JOIN FETCH s.teacher t
+        LEFT JOIN FETCH s.teacher t
         LEFT JOIN FETCH t.userProfile up
         LEFT JOIN FETCH s.classroom r
         WHERE s.teacher.id = :teacherId

@@ -1,12 +1,16 @@
 package com.phungvanlong.trektoeic.classroom.controller;
 
 import com.phungvanlong.trektoeic.classroom.dto.request.CreateCampusRequest;
+import com.phungvanlong.trektoeic.classroom.dto.request.UpdateCampusGeofenceRequest;
 import com.phungvanlong.trektoeic.classroom.dto.request.UpdateCampusRequest;
 import com.phungvanlong.trektoeic.classroom.dto.response.CampusResponse;
+import com.phungvanlong.trektoeic.classroom.dto.response.PublicIpResponse;
 import com.phungvanlong.trektoeic.classroom.service.CampusService;
+import com.phungvanlong.trektoeic.classroom.service.PublicIpService;
 import com.phungvanlong.trektoeic.common.dto.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -24,6 +28,7 @@ import java.util.List;
 public class AdminCampusController {
 
     private final CampusService campusService;
+    private final PublicIpService publicIpService;
 
     @GetMapping
     @Operation(summary = "Lấy danh sách tất cả cơ sở đào tạo")
@@ -71,6 +76,31 @@ public class AdminCampusController {
         return ResponseEntity.ok(ApiResponse.<CampusResponse>builder()
                 .code(1000)
                 .message("Cập nhật cơ sở đào tạo thành công")
+                .data(response)
+                .build());
+    }
+
+    @PutMapping("/{id}/geofence")
+    @Operation(summary = "Cấu hình địa giới GPS Geofencing & Network IP cho cơ sở (CC05)")
+    public ResponseEntity<ApiResponse<CampusResponse>> updateCampusGeofence(
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateCampusGeofenceRequest request
+    ) {
+        CampusResponse response = campusService.updateCampusGeofence(id, request);
+        return ResponseEntity.ok(ApiResponse.<CampusResponse>builder()
+                .code(1000)
+                .message("Cập nhật cấu hình Geofencing & Network thành công")
+                .data(response)
+                .build());
+    }
+
+    @GetMapping("/my-ip")
+    @Operation(summary = "Lấy địa chỉ IP mạng công cộng của thiết bị Admin (CC05)")
+    public ResponseEntity<ApiResponse<PublicIpResponse>> getCurrentClientIp(HttpServletRequest request) {
+        PublicIpResponse response = publicIpService.resolvePublicIp(request);
+        return ResponseEntity.ok(ApiResponse.<PublicIpResponse>builder()
+                .code(1000)
+                .message("Lấy IP mạng công cộng thành công")
                 .data(response)
                 .build());
     }

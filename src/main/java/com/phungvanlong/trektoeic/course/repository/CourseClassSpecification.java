@@ -7,6 +7,9 @@ import org.springframework.data.jpa.domain.Specification;
 
 import java.util.ArrayList;
 import java.util.List;
+import com.phungvanlong.trektoeic.account.entity.Account;
+import jakarta.persistence.criteria.Fetch;
+import jakarta.persistence.criteria.JoinType;
 
 public final class CourseClassSpecification {
 
@@ -16,6 +19,12 @@ public final class CourseClassSpecification {
 
     public static Specification<CourseClass> filter(ClassFilterRequest filter) {
         return (root, query, cb) -> {
+            if (query != null && query.getResultType() != Long.class && query.getResultType() != long.class) {
+                root.fetch("course", JoinType.LEFT);
+                Fetch<CourseClass, Account> teacherFetch = root.fetch("teacher", JoinType.LEFT);
+                teacherFetch.fetch("userProfile", JoinType.LEFT);
+            }
+
             List<Predicate> predicates = new ArrayList<>();
 
             // 1. Soft delete filter

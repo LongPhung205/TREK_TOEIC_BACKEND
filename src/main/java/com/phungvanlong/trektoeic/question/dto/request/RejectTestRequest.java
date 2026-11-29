@@ -14,6 +14,6 @@ import lombok.Setter;
 @Builder
 public class RejectTestRequest {
 
-    @NotBlank(message = "Lý do từ chối không được để trống")
+    @NotBlank(message = "{validation.not_blank}")
     private String rejectionReason;
 }

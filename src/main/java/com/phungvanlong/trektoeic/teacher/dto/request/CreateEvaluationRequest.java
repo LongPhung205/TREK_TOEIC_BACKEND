@@ -16,26 +16,26 @@ import lombok.Setter;
 @Builder
 public class CreateEvaluationRequest {
 
-    @NotNull(message = "Mã lớp học không được để trống")
+    @NotNull(message = "{validation.not_null}")
     private Long classId;
 
-    @NotNull(message = "Mã học viên không được để trống")
+    @NotNull(message = "{validation.not_null}")
     private Long studentId;
 
-    @NotNull(message = "Kỳ đánh giá không được để trống")
+    @NotNull(message = "{validation.not_null}")
     @Builder.Default
     private EvaluationPeriod evaluationPeriod = EvaluationPeriod.MID_TERM;
 
-    @NotBlank(message = "Đánh giá kỹ năng Nghe không được để trống")
+    @NotBlank(message = "{validation.not_blank}")
     private String listeningAssessment;
 
-    @NotBlank(message = "Đánh giá kỹ năng Đọc không được để trống")
+    @NotBlank(message = "{validation.not_blank}")
     private String readingAssessment;
 
-    @NotBlank(message = "Đánh giá thái độ không được để trống")
+    @NotBlank(message = "{validation.not_blank}")
     private String attitudeAssessment;
 
-    @NotBlank(message = "Đề xuất lộ trình học tập không được để trống")
+    @NotBlank(message = "{validation.not_blank}")
     private String recommendedAction;
 }
 

@@ -8,6 +8,7 @@ import com.phungvanlong.trektoeic.common.exception.ErrorCode;
 import com.phungvanlong.trektoeic.course.entity.Course;
 import com.phungvanlong.trektoeic.course.entity.CourseClass;
 import com.phungvanlong.trektoeic.course.repository.CourseClassRepository;
+import com.phungvanlong.trektoeic.course.service.ClassRegistrationWindow;
 import com.phungvanlong.trektoeic.enrollment.entity.CourseEnrollment;
 import com.phungvanlong.trektoeic.enrollment.enums.EnrollmentStatus;
 import com.phungvanlong.trektoeic.enrollment.repository.CourseEnrollmentRepository;
@@ -24,6 +25,7 @@ import com.phungvanlong.trektoeic.student.entity.StudentClassTransfer;
 import com.phungvanlong.trektoeic.student.entity.StudentSuspension;
 import com.phungvanlong.trektoeic.student.enums.SuspensionStatus;
 import com.phungvanlong.trektoeic.student.enums.TransferStatus;
+import com.phungvanlong.trektoeic.student.mapper.StudentMapper;
 import com.phungvanlong.trektoeic.student.repository.StudentClassTransferRepository;
 import com.phungvanlong.trektoeic.student.repository.StudentSuspensionRepository;
 import com.phungvanlong.trektoeic.student.service.AcademicRequestService;
@@ -33,7 +35,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 @Service
@@ -44,9 +50,11 @@ public class AcademicRequestServiceImpl implements AcademicRequestService {
     private final StudentClassTransferRepository transferRepository;
     private final StudentSuspensionRepository suspensionRepository;
     private final CourseClassRepository classRepository;
+    private final ClassRegistrationWindow registrationWindow;
     private final AccountRepository accountRepository;
     private final CourseEnrollmentRepository enrollmentRepository;
     private final ScheduledSessionRepository scheduledSessionRepository;
+    private final StudentMapper studentMapper;
 
     @Override
     @Transactional(readOnly = true)
@@ -103,16 +111,16 @@ public class AcademicRequestServiceImpl implements AcademicRequestService {
 
         CourseClass toClass = transfer.getToClass();
         if (toClass.getCurrentStudents() >= toClass.getMaxStudents()) {
-            throw new AppException(ErrorCode.CLASS_FULL, "Lớp muốn chuyển đến đã đủ sĩ số tối đa (" + toClass.getMaxStudents() + " học viên)");
+            throw new AppException(ErrorCode.CLASS_FULL,
+                    "Lớp muốn chuyển đến đã đủ sĩ số tối đa (" + toClass.getMaxStudents() + " học viên)");
         }
 
         CourseClass fromClass = transfer.getFromClass();
 
         // Transactional balancing: decrement fromClass, increment toClass
         fromClass.setCurrentStudents(Math.max(0, fromClass.getCurrentStudents() - 1));
-        if (fromClass.getStatus() == ClassStatus.FULL) {
-            fromClass.setStatus(ClassStatus.OPEN);
-        }
+        fromClass.setStatus(registrationWindow.statusAfterSeatRelease(
+                fromClass.getStatus(), fromClass.getStartDate()));
         classRepository.save(fromClass);
 
         toClass.setCurrentStudents(toClass.getCurrentStudents() + 1);
@@ -189,14 +197,11 @@ public class AcademicRequestServiceImpl implements AcademicRequestService {
 
         // Count completed sessions before suspension
         int completedSessions = (int) scheduledSessionRepository.countByCourseClassIdAndStatusAndIsDeletedFalse(
-                cls.getId(), SessionStatus.COMPLETED
-        );
+                cls.getId(), SessionStatus.COMPLETED);
 
         // Free up 1 seat in current class
         cls.setCurrentStudents(Math.max(0, cls.getCurrentStudents() - 1));
-        if (cls.getStatus() == ClassStatus.FULL) {
-            cls.setStatus(ClassStatus.OPEN);
-        }
+        cls.setStatus(registrationWindow.statusAfterSeatRelease(cls.getStatus(), cls.getStartDate()));
         classRepository.save(cls);
 
         int months = (request.getMonths() != null && request.getMonths() >= 1 && request.getMonths() <= 6)
@@ -231,10 +236,12 @@ public class AcademicRequestServiceImpl implements AcademicRequestService {
                 .orElseThrow(() -> new AppException(ErrorCode.SUSPENSION_REQUEST_NOT_FOUND));
 
         Course course = suspension.getCourseClass().getCourse();
-        int studentProgress = suspension.getCompletedSessionsCount() != null ? suspension.getCompletedSessionsCount() : 0;
+        int studentProgress = suspension.getCompletedSessionsCount() != null ? suspension.getCompletedSessionsCount()
+                : 0;
 
         // Query active candidate classes of the same course
-        List<CourseClass> candidateClasses = classRepository.findByCourseIdAndIsDeletedFalseOrderByStartDateAsc(course.getId()).stream()
+        List<CourseClass> candidateClasses = classRepository
+                .findByCourseIdAndIsDeletedFalseOrderByStartDateAsc(course.getId()).stream()
                 .filter(c -> c.getStatus() == ClassStatus.OPEN || c.getStatus() == ClassStatus.IN_PROGRESS)
                 .filter(c -> c.getCurrentStudents() < c.getMaxStudents())
                 .collect(Collectors.toList());
@@ -243,8 +250,7 @@ public class AcademicRequestServiceImpl implements AcademicRequestService {
 
         for (CourseClass c : candidateClasses) {
             int classCompleted = (int) scheduledSessionRepository.countByCourseClassIdAndStatusAndIsDeletedFalse(
-                    c.getId(), SessionStatus.COMPLETED
-            );
+                    c.getId(), SessionStatus.COMPLETED);
             int delta = Math.abs(classCompleted - studentProgress);
 
             suggestions.add(SuggestedClassForResumeDto.builder()
@@ -254,7 +260,9 @@ public class AcademicRequestServiceImpl implements AcademicRequestService {
                     .currentStudents(c.getCurrentStudents())
                     .maxStudents(c.getMaxStudents())
                     .completedSessions(classCompleted)
-                    .totalSessions(c.getCourse() != null && c.getCourse().getTotalSessions() != null ? c.getCourse().getTotalSessions() : 24)
+                    .totalSessions(c.getCourse() != null && c.getCourse().getTotalSessions() != null
+                            ? c.getCourse().getTotalSessions()
+                            : 24)
                     .startDate(c.getStartDate())
                     .endDate(c.getEndDate())
                     .scheduleText(c.getScheduleText())
@@ -281,7 +289,8 @@ public class AcademicRequestServiceImpl implements AcademicRequestService {
         if (LocalDate.now().isAfter(suspension.getExpiredDate())) {
             suspension.setStatus(SuspensionStatus.EXPIRED);
             suspensionRepository.save(suspension);
-            throw new AppException(ErrorCode.VALIDATION_FAILED, "Hồ sơ bảo lưu đã hết hạn 6 tháng, không thể kích hoạt học lại");
+            throw new AppException(ErrorCode.VALIDATION_FAILED,
+                    "Hồ sơ bảo lưu đã hết hạn 6 tháng, không thể kích hoạt học lại");
         }
 
         CourseClass targetClass = classRepository.findById(request.getResumedClassId())
@@ -289,7 +298,8 @@ public class AcademicRequestServiceImpl implements AcademicRequestService {
                 .orElseThrow(() -> new AppException(ErrorCode.CLASS_NOT_FOUND));
 
         if (targetClass.getCurrentStudents() >= targetClass.getMaxStudents()) {
-            throw new AppException(ErrorCode.CLASS_FULL, "Lớp tiếp nhận đã đủ sĩ số tối đa (" + targetClass.getMaxStudents() + " học viên)");
+            throw new AppException(ErrorCode.CLASS_FULL,
+                    "Lớp tiếp nhận đã đủ sĩ số tối đa (" + targetClass.getMaxStudents() + " học viên)");
         }
 
         // Increment targetClass students
@@ -309,59 +319,10 @@ public class AcademicRequestServiceImpl implements AcademicRequestService {
     }
 
     private ClassTransferResponse mapTransferToResponse(StudentClassTransfer transfer) {
-        String studentName = transfer.getStudent().getUserProfile() != null
-                ? transfer.getStudent().getUserProfile().getFullName()
-                : transfer.getStudent().getEmail();
-
-        String approvedByName = transfer.getApprovedBy() != null && transfer.getApprovedBy().getUserProfile() != null
-                ? transfer.getApprovedBy().getUserProfile().getFullName()
-                : (transfer.getApprovedBy() != null ? transfer.getApprovedBy().getEmail() : null);
-
-        return ClassTransferResponse.builder()
-                .id(transfer.getId())
-                .studentAccountId(transfer.getStudent().getId())
-                .studentName(studentName)
-                .studentEmail(transfer.getStudent().getEmail())
-                .fromClassId(transfer.getFromClass().getId())
-                .fromClassCode(transfer.getFromClass().getClassCode())
-                .fromClassName(transfer.getFromClass().getClassName())
-                .toClassId(transfer.getToClass().getId())
-                .toClassCode(transfer.getToClass().getClassCode())
-                .toClassName(transfer.getToClass().getClassName())
-                .requestReason(transfer.getRequestReason())
-                .status(transfer.getStatus())
-                .approvedById(transfer.getApprovedBy() != null ? transfer.getApprovedBy().getId() : null)
-                .approvedByName(approvedByName)
-                .approvalNote(transfer.getApprovalNote())
-                .createdAt(transfer.getCreatedAt())
-                .build();
+        return studentMapper.toTransferResponse(transfer);
     }
 
     private StudentSuspensionResponse mapSuspensionToResponse(StudentSuspension suspension) {
-        String studentName = suspension.getStudent().getUserProfile() != null
-                ? suspension.getStudent().getUserProfile().getFullName()
-                : suspension.getStudent().getEmail();
-
-        return StudentSuspensionResponse.builder()
-                .id(suspension.getId())
-                .studentAccountId(suspension.getStudent().getId())
-                .studentName(studentName)
-                .studentEmail(suspension.getStudent().getEmail())
-                .classId(suspension.getCourseClass().getId())
-                .classCode(suspension.getCourseClass().getClassCode())
-                .className(suspension.getCourseClass().getClassName())
-                .courseName(suspension.getCourseClass().getCourse().getCourseName())
-                .completedSessionsCount(suspension.getCompletedSessionsCount())
-                .totalSessions(suspension.getCourseClass().getCourse() != null && suspension.getCourseClass().getCourse().getTotalSessions() != null
-                        ? suspension.getCourseClass().getCourse().getTotalSessions()
-                        : 24)
-                .suspendedAt(suspension.getSuspendedAt())
-                .expiredDate(suspension.getExpiredDate())
-                .status(suspension.getStatus())
-                .reason(suspension.getReason())
-                .resumedClassId(suspension.getResumedClass() != null ? suspension.getResumedClass().getId() : null)
-                .resumedClassCode(suspension.getResumedClass() != null ? suspension.getResumedClass().getClassCode() : null)
-                .resumedClassName(suspension.getResumedClass() != null ? suspension.getResumedClass().getClassName() : null)
-                .build();
+        return studentMapper.toSuspensionResponse(suspension);
     }
 }

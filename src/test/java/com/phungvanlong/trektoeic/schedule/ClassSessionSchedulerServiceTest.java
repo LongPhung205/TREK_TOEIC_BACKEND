@@ -6,6 +6,7 @@ import com.phungvanlong.trektoeic.classroom.entity.Classroom;
 import com.phungvanlong.trektoeic.classroom.enums.ClassroomStatus;
 import com.phungvanlong.trektoeic.classroom.enums.RoomType;
 import com.phungvanlong.trektoeic.classroom.repository.ClassroomRepository;
+import com.phungvanlong.trektoeic.course.dto.request.CreateClassRequest;
 import com.phungvanlong.trektoeic.course.entity.Course;
 import com.phungvanlong.trektoeic.course.entity.CourseClass;
 import com.phungvanlong.trektoeic.course.enums.ClassStatus;
@@ -13,8 +14,13 @@ import com.phungvanlong.trektoeic.course.enums.LearningFormat;
 import com.phungvanlong.trektoeic.course.repository.CourseClassRepository;
 import com.phungvanlong.trektoeic.course.repository.CourseRepository;
 import com.phungvanlong.trektoeic.course.service.VietnamHolidayService;
+import com.phungvanlong.trektoeic.schedule.dto.request.ClassScheduleItemRequest;
+import com.phungvanlong.trektoeic.schedule.dto.request.PreviewScheduleRequest;
+import com.phungvanlong.trektoeic.schedule.dto.response.ClassKpiStatsResponse;
+import com.phungvanlong.trektoeic.schedule.dto.response.PreviewScheduleResponse;
 import com.phungvanlong.trektoeic.schedule.entity.ClassSchedule;
 import com.phungvanlong.trektoeic.schedule.entity.ScheduledSession;
+import com.phungvanlong.trektoeic.schedule.mapper.ScheduleMapper;
 import com.phungvanlong.trektoeic.schedule.repository.ClassScheduleRepository;
 import com.phungvanlong.trektoeic.schedule.repository.ScheduledSessionRepository;
 import com.phungvanlong.trektoeic.schedule.service.ScheduleConflictValidator;
@@ -64,6 +70,9 @@ class ClassSessionSchedulerServiceTest {
 
     @Mock
     private ScheduleConflictValidator conflictValidator;
+
+    @Spy
+    private ScheduleMapper scheduleMapper = new ScheduleMapper();
 
     @InjectMocks
     private ClassSessionSchedulerServiceImpl schedulerService;
@@ -203,21 +212,21 @@ class ClassSessionSchedulerServiceTest {
     void testPreviewSchedule() {
         when(courseRepository.findByIdAndIsDeletedFalse(1L)).thenReturn(Optional.of(course));
 
-        com.phungvanlong.trektoeic.schedule.dto.request.PreviewScheduleRequest req =
-                com.phungvanlong.trektoeic.schedule.dto.request.PreviewScheduleRequest.builder()
+        PreviewScheduleRequest req =
+                PreviewScheduleRequest.builder()
                         .courseId(1L)
                         .startDate(LocalDate.of(2026, 2, 9))
                         .schedules(List.of(
-                                com.phungvanlong.trektoeic.schedule.dto.request.ClassScheduleItemRequest.builder()
+                                ClassScheduleItemRequest.builder()
                                         .dayOfWeek(2).startTime(LocalTime.of(18, 0)).endTime(LocalTime.of(20, 0)).build(),
-                                com.phungvanlong.trektoeic.schedule.dto.request.ClassScheduleItemRequest.builder()
+                                ClassScheduleItemRequest.builder()
                                         .dayOfWeek(4).startTime(LocalTime.of(18, 0)).endTime(LocalTime.of(20, 0)).build(),
-                                com.phungvanlong.trektoeic.schedule.dto.request.ClassScheduleItemRequest.builder()
+                                ClassScheduleItemRequest.builder()
                                         .dayOfWeek(6).startTime(LocalTime.of(18, 0)).endTime(LocalTime.of(20, 0)).build()
                         ))
                         .build();
 
-        com.phungvanlong.trektoeic.schedule.dto.response.PreviewScheduleResponse preview = schedulerService.previewSchedule(req);
+        PreviewScheduleResponse preview = schedulerService.previewSchedule(req);
 
         assertNotNull(preview);
         assertEquals(24, preview.getTotalSessions());
@@ -236,7 +245,7 @@ class ClassSessionSchedulerServiceTest {
         CourseClass c2 = CourseClass.builder().id(2L).currentStudents(25).build();
         when(courseClassRepository.findByIsDeletedFalseOrderByStartDateAsc()).thenReturn(List.of(c1, c2));
 
-        com.phungvanlong.trektoeic.schedule.dto.response.ClassKpiStatsResponse stats = schedulerService.getClassKpiStats();
+        ClassKpiStatsResponse stats = schedulerService.getClassKpiStats();
 
         assertNotNull(stats);
         assertEquals(10L, stats.getTotalClasses());
@@ -274,7 +283,7 @@ class ClassSessionSchedulerServiceTest {
         });
         when(classScheduleRepository.findByCourseClassIdAndIsDeletedFalseOrderByDayOfWeekAscStartTimeAsc(999L)).thenReturn(schedules);
 
-        com.phungvanlong.trektoeic.course.dto.request.CreateClassRequest req = com.phungvanlong.trektoeic.course.dto.request.CreateClassRequest.builder()
+        CreateClassRequest req = CreateClassRequest.builder()
                 .courseId(1L)
                 .classCode("TOEIC650-NEW")
                 .className("TOEIC 650 New")
@@ -284,11 +293,11 @@ class ClassSessionSchedulerServiceTest {
                 .maxStudents(25)
                 .teacherId(10L)
                 .schedules(List.of(
-                        com.phungvanlong.trektoeic.schedule.dto.request.ClassScheduleItemRequest.builder()
+                        ClassScheduleItemRequest.builder()
                                 .dayOfWeek(2).startTime(LocalTime.of(18, 0)).endTime(LocalTime.of(20, 0)).defaultClassroomId(100L).build(),
-                        com.phungvanlong.trektoeic.schedule.dto.request.ClassScheduleItemRequest.builder()
+                        ClassScheduleItemRequest.builder()
                                 .dayOfWeek(4).startTime(LocalTime.of(18, 0)).endTime(LocalTime.of(20, 0)).defaultClassroomId(100L).build(),
-                        com.phungvanlong.trektoeic.schedule.dto.request.ClassScheduleItemRequest.builder()
+                        ClassScheduleItemRequest.builder()
                                 .dayOfWeek(6).startTime(LocalTime.of(18, 0)).endTime(LocalTime.of(20, 0)).defaultClassroomId(100L).build()
                 ))
                 .build();
@@ -309,6 +318,31 @@ class ClassSessionSchedulerServiceTest {
         int transitioned = schedulerService.autoTransitionStartedClasses();
 
         assertEquals(3, transitioned);
-        verify(courseClassRepository).autoTransitionClassesToStatus(any(LocalDate.class), any(), eq(ClassStatus.IN_PROGRESS));
+        org.mockito.ArgumentCaptor<List<ClassStatus>> statuses = org.mockito.ArgumentCaptor.forClass(List.class);
+        verify(courseClassRepository).autoTransitionClassesToStatus(any(LocalDate.class), statuses.capture(), eq(ClassStatus.IN_PROGRESS));
+        assertTrue(statuses.getValue().contains(ClassStatus.REGISTRATION_CLOSED));
+    }
+
+    @Test
+    @DisplayName("parseScheduleTextToItems: Trích xuất lịch 2-4-6 và khung giờ chính xác từ chuỗi văn bản")
+    void testParseScheduleTextToItems() {
+        var items = schedulerService.parseScheduleTextToItems("T2-4-6 (19:30 - 21:00)", 100L);
+        assertEquals(3, items.size());
+        assertEquals(2, items.get(0).getDayOfWeek());
+        assertEquals(LocalTime.of(19, 30), items.get(0).getStartTime());
+        assertEquals(LocalTime.of(21, 0), items.get(0).getEndTime());
+        assertEquals(100L, items.get(0).getDefaultClassroomId());
+
+        assertEquals(4, items.get(1).getDayOfWeek());
+        assertEquals(6, items.get(2).getDayOfWeek());
+    }
+
+    @Test
+    @DisplayName("resolveDefaultClassroomId: Trả về phòng học khớp mã phòng hoặc phòng khả dụng đầu tiên")
+    void testResolveDefaultClassroomId() {
+        when(classroomRepository.findByCodeAndIsDeletedFalse("CG-P201")).thenReturn(Optional.of(classroom));
+
+        Long roomId = schedulerService.resolveDefaultClassroomId("CG-P201");
+        assertEquals(100L, roomId);
     }
 }

@@ -29,6 +29,7 @@ public class ClassSummaryResponse {
     private String roomOrLink;
     private String bannerUrl;
     private LocalDate startDate;
+    private LocalDate firstSessionDate;
     private LocalDate endDate;
     private int maxStudents;
     private int currentStudents;

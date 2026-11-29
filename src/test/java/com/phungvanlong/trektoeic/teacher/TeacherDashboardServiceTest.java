@@ -18,9 +18,11 @@ import com.phungvanlong.trektoeic.schedule.dto.response.ScheduledSessionResponse
 import com.phungvanlong.trektoeic.schedule.entity.ScheduledSession;
 import com.phungvanlong.trektoeic.schedule.enums.SessionStatus;
 import com.phungvanlong.trektoeic.schedule.enums.SessionType;
+import com.phungvanlong.trektoeic.schedule.mapper.ScheduleMapper;
 import com.phungvanlong.trektoeic.schedule.repository.ScheduledSessionRepository;
 import com.phungvanlong.trektoeic.teacher.dto.response.TeacherClassSummaryResponse;
 import com.phungvanlong.trektoeic.teacher.dto.response.TeacherDashboardOverviewResponse;
+import com.phungvanlong.trektoeic.teacher.mapper.TeacherMapper;
 import com.phungvanlong.trektoeic.teacher.service.impl.TeacherDashboardServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -28,6 +30,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDate;
@@ -56,6 +59,12 @@ class TeacherDashboardServiceTest {
 
     @Mock
     private ScheduledSessionRepository scheduledSessionRepository;
+
+    @Spy
+    private TeacherMapper teacherMapper = new TeacherMapper();
+
+    @Spy
+    private ScheduleMapper scheduleMapper = new ScheduleMapper();
 
     @InjectMocks
     private TeacherDashboardServiceImpl teacherDashboardService;

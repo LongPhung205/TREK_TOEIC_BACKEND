@@ -12,7 +12,7 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class SendChatMessageRequest {
 
-    @NotBlank(message = "Message content must not be blank")
+    @NotBlank(message = "{validation.not_blank}")
     private String content;
 
     @Builder.Default

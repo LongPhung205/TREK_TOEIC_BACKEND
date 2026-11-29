@@ -7,6 +7,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
@@ -62,37 +63,64 @@ public class SecurityConfig {
                         .accessDeniedHandler(jwtAccessDeniedHandler)
                 )
                 .authorizeHttpRequests(authorize -> authorize
+                        // 1. Authenticated user actions
                         .requestMatchers(
                                 "/auth/me",
                                 "/api/v1/auth/me",
                                 "/enrollments/my",
-                                "/api/v1/enrollments/my"
+                                "/api/v1/enrollments/my",
+                                "/exam/my-attempts",
+                                "/api/v1/exam/my-attempts",
+                                "/api/exam/my-attempts",
+                                "/exam/practice/start",
+                                "/api/v1/exam/practice/start",
+                                "/api/exam/practice/start",
+                                "/exam/attempts/**",
+                                "/api/v1/exam/attempts/**",
+                                "/api/exam/attempts/**"
                         ).authenticated()
+                        .requestMatchers(HttpMethod.POST,
+                                "/enrollments",
+                                "/api/v1/enrollments",
+                                "/exam/tests/*/start",
+                                "/api/v1/exam/tests/*/start",
+                                "/api/exam/tests/*/start"
+                        ).authenticated()
+
+                        // 2. Public common endpoints
                         .requestMatchers(
                                 "/auth/**",
                                 "/api/v1/auth/**",
+                                "/live/webhook",
+                                "/api/v1/live/webhook",
+                                "/payment/sepay/webhook",
+                                "/api/v1/payment/sepay/webhook",
+                                "/v3/api-docs/**",
+                                "/swagger-ui/**",
+                                "/swagger-ui.html",
+                                "/actuator/**"
+                        ).permitAll()
+                        .requestMatchers(HttpMethod.POST,
+                                "/enrollments/apply-voucher",
+                                "/api/v1/enrollments/apply-voucher"
+                        ).permitAll()
+                        .requestMatchers(HttpMethod.GET,
                                 "/courses/**",
                                 "/api/v1/courses/**",
-                                "/enrollments/**",
-                                "/api/v1/enrollments/**",
+                                "/enrollments/*",
+                                "/api/v1/enrollments/*",
                                 "/exam/tests",
                                 "/api/v1/exam/tests",
                                 "/api/exam/tests",
-                                "/exam/tests/**",
-                                "/api/v1/exam/tests/**",
-                                "/api/exam/tests/**",
+                                "/exam/tests/*",
+                                "/api/v1/exam/tests/*",
+                                "/api/exam/tests/*",
                                 "/exam/series",
                                 "/api/v1/exam/series",
                                 "/api/exam/series",
                                 "/exam/series/**",
                                 "/api/v1/exam/series/**",
-                                "/api/exam/series/**",
-                                "/live/webhook",
-                                "/api/v1/live/webhook",
-                                "/v3/api-docs/**",
-                                "/swagger-ui/**",
-                                "/swagger-ui.html",
-                                "/actuator/**"
+                                "/api/exam/series/**"
                         ).permitAll()
                         .anyRequest().authenticated()
                 )

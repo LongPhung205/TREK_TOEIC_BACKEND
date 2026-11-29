@@ -6,6 +6,7 @@ import com.phungvanlong.trektoeic.course.dto.request.UpdateClassRequest;
 import com.phungvanlong.trektoeic.course.entity.CourseClass;
 import com.phungvanlong.trektoeic.course.enums.ClassStatus;
 import com.phungvanlong.trektoeic.schedule.dto.request.ClassFilterRequest;
+import com.phungvanlong.trektoeic.schedule.dto.request.ClassScheduleItemRequest;
 import com.phungvanlong.trektoeic.schedule.dto.request.PreviewScheduleRequest;
 import com.phungvanlong.trektoeic.schedule.dto.response.ClassKpiStatsResponse;
 import com.phungvanlong.trektoeic.schedule.dto.response.ClassSummaryResponse;
@@ -37,6 +38,12 @@ public interface ClassSessionSchedulerService {
     ClassSummaryResponse getClassSummary(Long classId);
 
     ClassSummaryResponse createClassWithSchedule(CreateClassRequest request);
+
+    Long resolveDefaultClassroomId(String roomOrLink);
+
+    List<ClassScheduleItemRequest> parseScheduleTextToItems(String text, Long defaultClassroomId);
+
+    List<ScheduledSession> generateSessionsForClass(Long classId, List<ClassScheduleItemRequest> scheduleItems);
 
     ClassSummaryResponse updateClassWithSchedule(Long classId, UpdateClassRequest request);
 

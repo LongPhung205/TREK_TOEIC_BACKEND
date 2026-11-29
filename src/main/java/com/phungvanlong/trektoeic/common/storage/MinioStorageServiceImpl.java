@@ -108,7 +108,7 @@ public class MinioStorageServiceImpl implements FileStorageService {
                     PutObjectArgs.builder()
                             .bucket(bucketName)
                             .object(objectName)
-                            .stream(inputStream, file.getSize(), -1)
+                            .stream(inputStream, file.getSize(), -1L)
                             .contentType(file.getContentType() != null ? file.getContentType() : "application/octet-stream")
                             .build()
             );

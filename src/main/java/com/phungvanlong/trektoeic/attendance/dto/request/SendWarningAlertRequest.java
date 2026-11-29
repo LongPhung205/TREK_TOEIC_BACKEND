@@ -14,7 +14,7 @@ import lombok.Setter;
 @Builder
 public class SendWarningAlertRequest {
 
-    @NotBlank(message = "Loại cảnh báo không được để trống")
+    @NotBlank(message = "{validation.not_blank}")
     private String warningType;
 
     private String customMessage;

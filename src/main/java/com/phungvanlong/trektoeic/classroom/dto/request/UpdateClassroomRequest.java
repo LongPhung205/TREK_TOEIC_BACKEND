@@ -19,19 +19,19 @@ import java.util.List;
 @AllArgsConstructor
 public class UpdateClassroomRequest {
 
-    @NotBlank(message = "Cơ sở không được để trống")
+    @NotBlank(message = "{validation.not_blank}")
     private String campus;
 
-    @NotNull(message = "Loại phòng học không được để trống")
+    @NotNull(message = "{validation.not_null}")
     private RoomType roomType;
 
-    @NotNull(message = "Sức chứa không được để trống")
-    @Min(value = 1, message = "Sức chứa tối thiểu là 1")
-    @Max(value = 500, message = "Sức chứa tối đa là 500")
+    @NotNull(message = "{validation.not_null}")
+    @Min(value = 1, message = "{validation.min_value}")
+    @Max(value = 500, message = "{validation.max_value}")
     private Integer capacity;
 
     private List<String> equipmentTags;
 
-    @NotNull(message = "Trạng thái phòng học không được để trống")
+    @NotNull(message = "{validation.not_null}")
     private ClassroomStatus status;
 }

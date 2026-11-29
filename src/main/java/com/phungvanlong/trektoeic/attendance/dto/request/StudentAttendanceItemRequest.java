@@ -15,10 +15,10 @@ import lombok.Setter;
 @Builder
 public class StudentAttendanceItemRequest {
 
-    @NotNull(message = "Mã học viên không được để trống")
+    @NotNull(message = "{validation.not_null}")
     private Long studentId;
 
-    @NotNull(message = "Trạng thái điểm danh không được để trống")
+    @NotNull(message = "{validation.not_null}")
     private AttendanceStatus status;
 
     private String notes;

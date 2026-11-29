@@ -14,7 +14,7 @@ import lombok.Setter;
 @Builder
 public class SubmitHomeworkRequest {
 
-    @NotBlank(message = "Dữ liệu bài làm không được để trống")
+    @NotBlank(message = "{validation.not_blank}")
     private String submissionData;
 
     private Double score;

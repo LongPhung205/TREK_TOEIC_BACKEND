@@ -48,6 +48,7 @@ import org.springframework.util.StringUtils;
 import java.time.LocalDateTime;
 import java.util.Locale;
 import java.util.UUID;
+import java.time.Duration;
 
 @Slf4j
 @Service
@@ -203,7 +204,7 @@ public class AuthServiceImpl implements AuthService {
         // Kiểm tra xem tài khoản có đang bị khóa tạm thời không
         if (account.getLockUntil() != null) {
             if (account.getLockUntil().isAfter(LocalDateTime.now())) {
-                long remainingMinutes = java.time.Duration.between(LocalDateTime.now(), account.getLockUntil()).toMinutes() + 1;
+                long remainingMinutes = Duration.between(LocalDateTime.now(), account.getLockUntil()).toMinutes() + 1;
                 throw new AppException(ErrorCode.ACCOUNT_LOCKED,
                         MessageUtils.getMessage("auth.account_locked_attempts", maxFailedAttempts, remainingMinutes));
             } else {

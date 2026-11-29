@@ -13,9 +13,11 @@ target/
 
 # Profile configurations (Bảo mật - Chặn toàn bộ file dev, prod, local)
 application-*.properties
+!/src/main/resources/application-prod.properties
 application-*.yml
 application-*.yaml
-!application.properties
+/src/main/resources/application.properties
+!/src/main/resources/application.properties
 !application.yml
 !application.yaml
 !application-*.properties.example

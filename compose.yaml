@@ -2,7 +2,7 @@ name: trek_toeic
 
 services:
   postgres:
-    image: 'postgres:16-alpine'
+    image: 'pgvector/pgvector:pg16'
     container_name: trek_toeic_postgres
     environment:
       - 'POSTGRES_DB=trek_toeic_db'

@@ -11,17 +11,17 @@ import lombok.*;
 @Builder
 public class UpdateCampusRequest {
 
-    @NotBlank(message = "Tên cơ sở không được để trống")
-    @Size(max = 100, message = "Tên cơ sở tối đa 100 ký tự")
+    @NotBlank(message = "{validation.not_blank}")
+    @Size(max = 100, message = "{validation.size_max}")
     private String name;
 
-    @Size(max = 255, message = "Địa chỉ tối đa 255 ký tự")
+    @Size(max = 255, message = "{validation.size_max}")
     private String address;
 
-    @Size(max = 20, message = "Số điện thoại tối đa 20 ký tự")
+    @Size(max = 20, message = "{validation.size_max}")
     private String phone;
 
-    @NotBlank(message = "Trạng thái không được để trống")
+    @NotBlank(message = "{validation.not_blank}")
     private String status;
 }
 

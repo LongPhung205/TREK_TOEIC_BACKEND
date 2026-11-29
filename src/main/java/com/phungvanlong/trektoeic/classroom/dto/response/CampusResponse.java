@@ -17,6 +17,12 @@ public class CampusResponse {
     private String phone;
     private String status;
     private Long classroomCount;
+    private Double latitude;
+    private Double longitude;
+    private Integer geofenceRadiusMeters;
+    private String allowedIpRanges;
+    private String allowedWifiSsid;
+    private Boolean isNetworkEnforced;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }

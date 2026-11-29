@@ -16,6 +16,7 @@ import com.phungvanlong.trektoeic.schedule.dto.response.ScheduledSessionResponse
 import com.phungvanlong.trektoeic.schedule.entity.ScheduledSession;
 import com.phungvanlong.trektoeic.schedule.enums.SessionStatus;
 import com.phungvanlong.trektoeic.schedule.enums.SessionType;
+import com.phungvanlong.trektoeic.schedule.mapper.ScheduleMapper;
 import com.phungvanlong.trektoeic.schedule.repository.ScheduledSessionRepository;
 import com.phungvanlong.trektoeic.schedule.service.ScheduleConflictValidator;
 import com.phungvanlong.trektoeic.schedule.service.SessionCoordinationService;
@@ -41,6 +42,7 @@ public class SessionCoordinationServiceImpl implements SessionCoordinationServic
     private final ClassroomRepository classroomRepository;
     private final ScheduleConflictValidator conflictValidator;
     private final SessionNotificationService notificationService;
+    private final ScheduleMapper scheduleMapper;
 
     @Override
     @Transactional(readOnly = true)
@@ -251,44 +253,6 @@ public class SessionCoordinationServiceImpl implements SessionCoordinationServic
     }
 
     private ScheduledSessionResponse mapSessionToResponse(ScheduledSession session) {
-        String teacherName = null;
-        if (session.getTeacher() != null) {
-            teacherName = session.getTeacher().getUserProfile() != null
-                    ? session.getTeacher().getUserProfile().getFullName()
-                    : session.getTeacher().getEmail();
-        }
-
-        String originalTeacherName = null;
-        if (session.getOriginalTeacher() != null) {
-            originalTeacherName = session.getOriginalTeacher().getUserProfile() != null
-                    ? session.getOriginalTeacher().getUserProfile().getFullName()
-                    : session.getOriginalTeacher().getEmail();
-        }
-
-        return ScheduledSessionResponse.builder()
-                .id(session.getId())
-                .classId(session.getCourseClass() != null ? session.getCourseClass().getId() : null)
-                .classCode(session.getCourseClass() != null ? session.getCourseClass().getClassCode() : null)
-                .className(session.getCourseClass() != null ? session.getCourseClass().getClassName() : null)
-                .courseName(session.getCourseClass() != null && session.getCourseClass().getCourse() != null
-                        ? session.getCourseClass().getCourse().getCourseName() : null)
-                .learningFormat(session.getCourseClass() != null ? session.getCourseClass().getLearningFormat() : null)
-                .sessionNumber(session.getSessionNumber())
-                .sessionDate(session.getSessionDate())
-                .startTime(session.getStartTime())
-                .endTime(session.getEndTime())
-                .classroomId(session.getClassroom() != null ? session.getClassroom().getId() : null)
-                .classroomCode(session.getClassroom() != null ? session.getClassroom().getCode() : null)
-                .classroomCampus(session.getClassroom() != null ? session.getClassroom().getCampus() : null)
-                .teacherId(session.getTeacher() != null ? session.getTeacher().getId() : null)
-                .teacherName(teacherName)
-                .originalTeacherId(session.getOriginalTeacher() != null ? session.getOriginalTeacher().getId() : null)
-                .originalTeacherName(originalTeacherName)
-                .isSubstitute(session.getIsSubstitute())
-                .sessionType(session.getSessionType())
-                .status(session.getStatus())
-                .livekitRoomName(session.getLivekitRoomName())
-                .note(session.getNote())
-                .build();
+        return scheduleMapper.toSessionResponse(session);
     }
 }
