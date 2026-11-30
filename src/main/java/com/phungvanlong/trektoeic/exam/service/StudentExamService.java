@@ -5,6 +5,7 @@ import com.phungvanlong.trektoeic.exam.dto.request.StartPracticeRequest;
 import com.phungvanlong.trektoeic.exam.dto.request.StartTestRequest;
 import com.phungvanlong.trektoeic.exam.dto.request.SubmitAttemptRequest;
 import com.phungvanlong.trektoeic.exam.dto.response.AttemptProgressResponse;
+import com.phungvanlong.trektoeic.exam.dto.response.AttemptDiagnosticResponse;
 import com.phungvanlong.trektoeic.exam.dto.response.AttemptResultResponse;
 import com.phungvanlong.trektoeic.exam.dto.response.AttemptReviewResponse;
 import com.phungvanlong.trektoeic.exam.dto.response.AttemptStartResponse;
@@ -59,6 +60,9 @@ public interface StudentExamService {
      * TT04: Lấy bảng điểm tổng kết và phân tích tỷ lệ đúng theo từng Part (1 - 7).
      */
     AttemptResultResponse getAttemptResult(Long attemptId);
+
+    /** TT04: Detailed, evidence-based weakness statistics for a completed attempt. */
+    AttemptDiagnosticResponse getAttemptDiagnostic(Long attemptId);
 
     /**
      * TT05: Xem lại chi tiết từng câu hỏi, đáp án đã chọn, đáp án đúng, transcript và lời giải.
