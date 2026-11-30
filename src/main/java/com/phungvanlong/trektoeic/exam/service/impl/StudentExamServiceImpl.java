@@ -11,12 +11,15 @@ import com.phungvanlong.trektoeic.exam.dto.request.StartTestRequest;
 import com.phungvanlong.trektoeic.exam.dto.request.StudentAnswerDto;
 import com.phungvanlong.trektoeic.exam.dto.request.SubmitAttemptRequest;
 import com.phungvanlong.trektoeic.exam.dto.response.AttemptProgressResponse;
+import com.phungvanlong.trektoeic.exam.dto.response.AttemptDiagnosticResponse;
 import com.phungvanlong.trektoeic.exam.dto.response.AttemptResultResponse;
 import com.phungvanlong.trektoeic.exam.dto.response.AttemptReviewResponse;
 import com.phungvanlong.trektoeic.exam.dto.response.AttemptStartResponse;
 import com.phungvanlong.trektoeic.exam.dto.response.ExamQuestionItemResponse;
 import com.phungvanlong.trektoeic.exam.dto.response.MyAttemptItemResponse;
 import com.phungvanlong.trektoeic.exam.dto.response.PartStatDto;
+import com.phungvanlong.trektoeic.exam.dto.response.PartDiagnosticDto;
+import com.phungvanlong.trektoeic.exam.dto.response.DiagnosticGroupDto;
 import com.phungvanlong.trektoeic.exam.dto.response.QuestionReviewItemResponse;
 import com.phungvanlong.trektoeic.exam.dto.response.StudentExamTestItemResponse;
 import com.phungvanlong.trektoeic.exam.entity.ExamAnswer;
@@ -58,6 +61,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -596,6 +600,109 @@ public class StudentExamServiceImpl implements StudentExamService {
                 .overallAccuracyPercentage(Math.round(accuracy * 10.0) / 10.0)
                 .partStats(partStats)
                 .build();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public AttemptDiagnosticResponse getAttemptDiagnostic(Long attemptId) {
+        Long currentUserId = SecurityUtils.getCurrentUserId();
+        ExamAttempt attempt = getAttemptAndVerifyOwnership(attemptId, currentUserId);
+        if (attempt.getStatus() != AttemptStatus.COMPLETED) {
+            throw new AppException(ErrorCode.ATTEMPT_NOT_COMPLETED);
+        }
+
+        Map<Short, PartDiagnosticDto> parts = new HashMap<>();
+        for (short partNumber = 1; partNumber <= 7; partNumber++) {
+            parts.put(partNumber, PartDiagnosticDto.builder()
+                    .partNumber(partNumber)
+                    .partName(PART_NAMES[partNumber])
+                    .section(partNumber <= 4 ? "LISTENING" : "READING")
+                    .totalQuestions(0)
+                    .answeredCount(0)
+                    .correctCount(0)
+                    .wrongCount(0)
+                    .unattemptedCount(0)
+                    .wrongRate(0.0)
+                    .accuracyPercentage(0.0)
+                    .build());
+        }
+
+        Map<String, DiagnosticGroupDto> groups = new HashMap<>();
+        for (ExamAnswer answer : answerRepository.findByAttemptId(attemptId)) {
+            Question question = answer.getQuestion();
+            short partNumber = question.getPartNumber();
+            PartDiagnosticDto part = parts.computeIfAbsent(partNumber, number -> PartDiagnosticDto.builder()
+                    .partNumber(number)
+                    .partName(number >= 1 && number < PART_NAMES.length ? PART_NAMES[number] : "Part " + number)
+                    .section(number <= 4 ? "LISTENING" : "READING")
+                    .totalQuestions(0).answeredCount(0).correctCount(0).wrongCount(0).unattemptedCount(0)
+                    .wrongRate(0.0).accuracyPercentage(0.0).build());
+            part.setTotalQuestions(part.getTotalQuestions() + 1);
+
+            String selectedOption = answer.getSelectedOption();
+            if (selectedOption == null || selectedOption.isBlank()) {
+                part.setUnattemptedCount(part.getUnattemptedCount() + 1);
+                continue;
+            }
+
+            part.setAnsweredCount(part.getAnsweredCount() + 1);
+            if (Boolean.TRUE.equals(answer.getIsCorrect())) {
+                part.setCorrectCount(part.getCorrectCount() + 1);
+            } else {
+                part.setWrongCount(part.getWrongCount() + 1);
+            }
+
+            String questionType = cleanDiagnosticLabel(question.getQuestionType());
+            String topicTag = cleanDiagnosticLabel(question.getTopicTag());
+            String key = partNumber + "|" + normalizeDiagnosticLabel(questionType)
+                    + "|" + normalizeDiagnosticLabel(topicTag);
+            DiagnosticGroupDto group = groups.computeIfAbsent(key, ignored -> DiagnosticGroupDto.builder()
+                    .partNumber(partNumber)
+                    .questionType(questionType)
+                    .topicTag(topicTag)
+                    .label(questionType == null && topicTag == null ? "Chưa phân loại"
+                            : questionType != null && topicTag != null ? questionType + " · " + topicTag
+                            : questionType != null ? questionType : topicTag)
+                    .answeredCount(0)
+                    .wrongCount(0)
+                    .wrongRate(0.0)
+                    .build());
+            group.setAnsweredCount(group.getAnsweredCount() + 1);
+            if (!Boolean.TRUE.equals(answer.getIsCorrect())) {
+                group.setWrongCount(group.getWrongCount() + 1);
+            }
+        }
+
+        parts.values().forEach(part -> {
+            part.setWrongRate(percentage(part.getWrongCount(), part.getAnsweredCount()));
+            part.setAccuracyPercentage(percentage(part.getCorrectCount(), part.getAnsweredCount()));
+        });
+        List<DiagnosticGroupDto> wrongGroups = groups.values().stream()
+                .filter(group -> group.getWrongCount() > 0)
+                .peek(group -> group.setWrongRate(percentage(group.getWrongCount(), group.getAnsweredCount())))
+                .sorted(Comparator.comparing(DiagnosticGroupDto::getWrongRate).reversed()
+                        .thenComparing(DiagnosticGroupDto::getWrongCount, Comparator.reverseOrder())
+                        .thenComparing(DiagnosticGroupDto::getPartNumber))
+                .toList();
+
+        return AttemptDiagnosticResponse.builder()
+                .attemptId(attempt.getId())
+                .parts(parts.values().stream().sorted(Comparator.comparing(PartDiagnosticDto::getPartNumber)).toList())
+                .wrongGroups(wrongGroups)
+                .build();
+    }
+
+    private static String cleanDiagnosticLabel(String label) {
+        if (label == null || label.isBlank()) return null;
+        return label.trim().replaceAll("\\s+", " ");
+    }
+
+    private static String normalizeDiagnosticLabel(String label) {
+        return label == null ? "" : label.toLowerCase(Locale.ROOT);
+    }
+
+    private static double percentage(int numerator, int denominator) {
+        return denominator == 0 ? 0.0 : Math.round(numerator * 1000.0 / denominator) / 10.0;
     }
 
     @Override

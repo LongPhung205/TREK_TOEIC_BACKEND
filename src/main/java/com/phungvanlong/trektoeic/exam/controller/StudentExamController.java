@@ -7,6 +7,7 @@ import com.phungvanlong.trektoeic.exam.dto.request.StartPracticeRequest;
 import com.phungvanlong.trektoeic.exam.dto.request.StartTestRequest;
 import com.phungvanlong.trektoeic.exam.dto.request.SubmitAttemptRequest;
 import com.phungvanlong.trektoeic.exam.dto.response.AttemptProgressResponse;
+import com.phungvanlong.trektoeic.exam.dto.response.AttemptDiagnosticResponse;
 import com.phungvanlong.trektoeic.exam.dto.response.AttemptResultResponse;
 import com.phungvanlong.trektoeic.exam.dto.response.AttemptReviewResponse;
 import com.phungvanlong.trektoeic.exam.dto.response.AttemptStartResponse;
@@ -135,6 +136,14 @@ public class StudentExamController {
     @Operation(summary = "TT04: Lấy bảng điểm và thống kê đúng/sai theo Part")
     public ResponseEntity<ApiResponse<AttemptResultResponse>> getAttemptResult(@PathVariable Long attemptId) {
         AttemptResultResponse response = studentExamService.getAttemptResult(attemptId);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @GetMapping("/attempts/{attemptId}/diagnostic")
+    @Operation(summary = "TT04: Phân tích số câu sai theo Part và dạng câu")
+    public ResponseEntity<ApiResponse<AttemptDiagnosticResponse>> getAttemptDiagnostic(
+            @PathVariable Long attemptId) {
+        AttemptDiagnosticResponse response = studentExamService.getAttemptDiagnostic(attemptId);
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 
