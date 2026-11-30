@@ -187,7 +187,8 @@ class StudentExamServiceTest {
 
         when(testRepository.findById(1L)).thenReturn(Optional.of(test));
         when(attemptRepository.hasCompletedAttempt(100L, 1L)).thenReturn(true);
-        when(attemptRepository.findFirstByAccountIdAndTestIdAndStatus(100L, 1L, AttemptStatus.IN_PROGRESS))
+        when(attemptRepository.findFirstByAccountIdAndTestIdAndStatusAndMode(
+                100L, 1L, AttemptStatus.IN_PROGRESS, AttemptMode.FULL_TEST))
                 .thenReturn(Optional.empty());
         when(attemptRepository.countCompletedAttemptsByTestId(1L)).thenReturn(55L);
 

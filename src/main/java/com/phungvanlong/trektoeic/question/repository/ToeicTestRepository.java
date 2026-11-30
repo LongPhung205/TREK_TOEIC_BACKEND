@@ -2,6 +2,7 @@ package com.phungvanlong.trektoeic.question.repository;
 
 import com.phungvanlong.trektoeic.question.entity.ToeicTest;
 import com.phungvanlong.trektoeic.question.enums.TestStatus;
+import com.phungvanlong.trektoeic.question.enums.TestType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -31,4 +32,6 @@ public interface ToeicTestRepository extends JpaRepository<ToeicTest, Long>, Jpa
     List<ToeicTest> findByTestSeriesIdOrderByTestNumberAsc(Long seriesId);
 
     List<ToeicTest> findByStatusAndIsDeletedFalse(TestStatus status);
+
+    List<ToeicTest> findByStatusAndTestTypeAndIsDeletedFalseOrderByIdAsc(TestStatus status, TestType testType);
 }

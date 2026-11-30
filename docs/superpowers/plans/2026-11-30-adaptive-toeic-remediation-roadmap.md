@@ -107,11 +107,11 @@ Before phase 1, preserve unrelated dirty worktree changes and stage only this fe
 - Extend `StudentExamService` with `AttemptStartResponse startRemediationPractice(Long planId, Long dayId, List<Long> questionIds)`; validate current owner and that each selected question matches the day's Part/type/topic and belongs to a published test.
 - Add `PRACTICE_REMEDIATION` to `AttemptMode`; retain the baseline test FK for compatibility and store actual selected IDs in `practice_question_ids`.
 
-- [ ] Add repository query selecting eligible questions joined to a published test, filtered by Part/type/topic, ordered by question ID for deterministic fallback.
-- [ ] For study days choose up to 10 matching questions, excluding baseline and recent plan IDs when enough eligible questions remain; return the actual available count if fewer than 10 exist.
-- [ ] For day 7 select an unseen published `FULL_TEST`; if none remains, choose the least recently used published full test. If none is published, return a clear domain error without linking a fake attempt.
-- [ ] Start a remediation attempt with day question IDs and baseline test FK; link its attempt ID to the day only after successful creation.
-- [ ] Update resume, submit and review handling for `PRACTICE_REMEDIATION` so IDs resolve directly from selected library questions and preserve stored order, even across tests. Keep existing `PRACTICE_WRONG` and `PRACTICE_PART` behavior unchanged.
+- [x] Add repository query selecting eligible questions joined to a published test, filtered by Part/type/topic, ordered by question ID for deterministic fallback.
+- [x] For study days choose up to 10 matching questions, excluding baseline and recent plan IDs when enough eligible questions remain; return the actual available count if fewer than 10 exist.
+- [x] For day 7 select an unseen published `FULL_TEST`; if none remains, choose the least recently used published full test. If none is published, return a clear domain error without linking a fake attempt.
+- [x] Start a remediation attempt with day question IDs and baseline test FK; link its attempt ID to the day only after successful creation.
+- [x] Update resume, submit and review handling for `PRACTICE_REMEDIATION` so IDs resolve directly from selected library questions and preserve stored order, even across tests. Keep existing `PRACTICE_WRONG` and `PRACTICE_PART` behavior unchanged.
 - [ ] Manually walk one mixed-source practice attempt through start, resume, autosave, submit, result and review; confirm every response has the selected questions in order.
 
 ### Task 4: Adaptive progression and full-test refresh
@@ -126,11 +126,11 @@ Before phase 1, preserve unrelated dirty worktree changes and stage only this fe
 - `getPlan` derives session state from linked completed attempt answers; it never trusts a client-supplied score.
 - Study checkpoint passes when `correctCount * 100 >= totalAnswered * 70`; if no question was answered, it remains incomplete.
 
-- [ ] When a linked study attempt is completed, persist correct/answered counts and mark the focus mastered at `>=70%`; otherwise keep that focus current for the next study day.
-- [ ] After passing, focus the next study day on the next unmastered diagnostic group in baseline priority order.
-- [ ] If all groups pass before the plan ends, make remaining study days mixed review weighted by the latest diagnostic; do not create synthetic weakness labels.
-- [ ] On a completed day-7 full test, recalculate groups from that attempt and reorder only future study days; retain every seventh day as a full test.
-- [ ] Mark plan completed after the final day is completed; unsubmitted attempts do not advance it.
+- [x] When a linked study attempt is completed, persist correct/answered counts and mark the focus mastered at `>=70%`; otherwise keep that focus current for the next study day.
+- [x] After passing, focus the next study day on the next unmastered diagnostic group in baseline priority order.
+- [x] If all groups pass before the plan ends, make remaining study days mixed review weighted by the latest diagnostic; do not create synthetic weakness labels.
+- [x] On a completed day-7 full test, recalculate groups from that attempt and reorder only future study days; retain every seventh day as a full test.
+- [x] Mark plan completed after the final day is completed; unsubmitted attempts do not advance it.
 - [ ] Manually verify pass/fail transitions, day-7 refresh, final-day full test, all-domains-mastered review and an abandoned attempt.
 
 ### Task 5: Result-page diagnostics and create-plan flow

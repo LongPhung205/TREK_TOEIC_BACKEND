@@ -134,7 +134,9 @@ public enum ErrorCode {
     // Payment Management (FC_thanhtoan)
     ENROLLMENT_ALREADY_CONFIRMED(1043, "Đơn đăng ký đã được xác nhận thanh toán trước đó.", HttpStatus.BAD_REQUEST),
     TRANSACTION_NOT_FOUND(1160, "Không tìm thấy thông tin giao dịch thanh toán.", HttpStatus.NOT_FOUND),
-    RECEIPT_NOT_FOUND(1161, "Không tìm thấy biên lai thanh toán yêu cầu.", HttpStatus.NOT_FOUND);
+    RECEIPT_NOT_FOUND(1161, "Không tìm thấy biên lai thanh toán yêu cầu.", HttpStatus.NOT_FOUND),
+    REMEDIATION_SESSION_UNAVAILABLE(1162, "Buổi học không có câu hỏi hoặc đề thi đã xuất bản phù hợp.", HttpStatus.CONFLICT),
+    REMEDIATION_DAY_NOT_AVAILABLE(1163, "Buổi học này chưa đến lượt hoặc đã được hoàn thành.", HttpStatus.CONFLICT);
 
     private final int code;
     private final String message;

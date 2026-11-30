@@ -3,6 +3,7 @@ package com.phungvanlong.trektoeic.learning.controller;
 import com.phungvanlong.trektoeic.common.dto.ApiResponse;
 import com.phungvanlong.trektoeic.learning.dto.request.CreateRemediationPlanRequest;
 import com.phungvanlong.trektoeic.learning.dto.response.RemediationPlanResponse;
+import com.phungvanlong.trektoeic.learning.dto.response.PlanSessionStartResponse;
 import com.phungvanlong.trektoeic.learning.service.RemediationPlanService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -35,5 +36,12 @@ public class RemediationPlanController {
     @Operation(summary = "Lấy tiến độ lộ trình ôn tập TOEIC của học viên hiện tại")
     public ResponseEntity<ApiResponse<RemediationPlanResponse>> getPlan(@PathVariable Long planId) {
         return ResponseEntity.ok(ApiResponse.success(remediationPlanService.getPlan(planId)));
+    }
+
+    @PostMapping("/{planId}/days/{dayNumber}/start")
+    @Operation(summary = "Bắt đầu buổi học hoặc bài thi trong lộ trình")
+    public ResponseEntity<ApiResponse<PlanSessionStartResponse>> startDay(
+            @PathVariable Long planId, @PathVariable Integer dayNumber) {
+        return ResponseEntity.ok(ApiResponse.success(remediationPlanService.startDay(planId, dayNumber)));
     }
 }
