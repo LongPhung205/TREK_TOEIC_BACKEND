@@ -55,7 +55,8 @@ public class RetrievalService {
                         ? "NONE" : analysis.classification().categoryHint().name()).increment();
         if (analysis.fallback()) fallback("contributor");
 
-        boolean generalIntent = analysis.classification().intent() == QueryClassifier.Intent.OTHER
+        boolean generalIntent = !analysis.fallback()
+                && analysis.classification().intent() == QueryClassifier.Intent.OTHER
                 && QueryRewriter.identifierQuery(original).isBlank();
         if (generalIntent) {
             log.debug("RAG retrieval skipped for general chat intent");
