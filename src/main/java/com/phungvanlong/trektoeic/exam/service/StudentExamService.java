@@ -9,6 +9,7 @@ import com.phungvanlong.trektoeic.exam.dto.response.AttemptDiagnosticResponse;
 import com.phungvanlong.trektoeic.exam.dto.response.AttemptResultResponse;
 import com.phungvanlong.trektoeic.exam.dto.response.AttemptReviewResponse;
 import com.phungvanlong.trektoeic.exam.dto.response.AttemptStartResponse;
+import java.util.List;
 import com.phungvanlong.trektoeic.exam.dto.response.MyAttemptItemResponse;
 import com.phungvanlong.trektoeic.exam.dto.response.StudentExamTestItemResponse;
 import org.springframework.data.domain.Page;
@@ -40,6 +41,12 @@ public interface StudentExamService {
      * TT04 -> TT03: Bắt đầu chế độ "Luyện lại câu sai" cho một nhóm câu hỏi cụ thể.
      */
     AttemptStartResponse startPracticeAttempt(StartPracticeRequest request);
+
+    AttemptStartResponse startRemediationPractice(Long planId, Long dayId, List<Long> questionIds);
+
+    AttemptStartResponse startRemediationFullTest(Long planId, Long dayId, Long testId);
+
+    AttemptStartResponse getInProgressAttemptStart(Long attemptId);
 
     /**
      * TT03: Khôi phục tiến độ làm bài khi học viên reload trang (F5) hoặc đổi thiết bị.
