@@ -1,5 +1,6 @@
 package com.phungvanlong.trektoeic.ai.entity;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -10,6 +11,8 @@ import java.util.UUID;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 @Entity
 @Table(name = "rag_conversation")
@@ -31,4 +34,8 @@ public class Conversation {
 
     @Column(name = "expires_at", nullable = false, columnDefinition = "timestamptz")
     private Instant expiresAt;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "context_state", columnDefinition = "jsonb")
+    private JsonNode contextState;
 }

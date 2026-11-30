@@ -98,7 +98,7 @@ public class PgVectorStore implements VectorStore {
                             String embeddingModel, int embeddingDimension) {
         String category = filter == null ? null : filter.categoryName();
         return jdbc.query("""
-                SELECT c.id, d.source_name, c.page, c.content
+                SELECT c.id, d.source_name, d.category, c.page, c.content
                 FROM rag_chunk c JOIN rag_document d ON c.document_id = d.id
                 CROSS JOIN (SELECT CAST(? AS vector) AS embedding) q
                 WHERE c.embedding <=> q.embedding <= ?
@@ -114,7 +114,7 @@ public class PgVectorStore implements VectorStore {
                                    String embeddingModel, int embeddingDimension) {
         String category = filter == null ? null : filter.categoryName();
         return jdbc.query("""
-                SELECT c.id, d.source_name, c.page, c.content
+                SELECT c.id, d.source_name, d.category, c.page, c.content
                 FROM rag_chunk c JOIN rag_document d ON c.document_id = d.id
                 CROSS JOIN (SELECT websearch_to_tsquery('simple', ?) AS terms) q
                 WHERE c.search_terms @@ q.terms
@@ -125,8 +125,25 @@ public class PgVectorStore implements VectorStore {
                 """, PgVectorStore::map, question, category, category, embeddingModel, embeddingDimension, limit);
     }
 
+    public List<Hit> findByIds(List<Long> chunkIds) {
+        if (chunkIds == null || chunkIds.isEmpty()) return List.of();
+        List<Long> ids = chunkIds.stream().filter(id -> id != null && id > 0).distinct().limit(20).toList();
+        if (ids.isEmpty()) return List.of();
+        String placeholders = String.join(",", java.util.Collections.nCopies(ids.size(), "?"));
+        String sql = """
+                SELECT c.id, d.source_name, d.category, c.page, c.content
+                FROM rag_chunk c JOIN rag_document d ON c.document_id = d.id
+                WHERE c.id IN (%s)
+                ORDER BY c.id
+                """.formatted(placeholders);
+        return jdbc.query(sql, PgVectorStore::map, (Object[]) ids.toArray());
+    }
+
     private static Hit map(ResultSet row, int index) throws SQLException {
-        return new Hit(new Source(row.getLong("id"), row.getString("source_name"),
-                row.getObject("page", Integer.class)), row.getString("content"));
+        String document = row.getString("source_name");
+        String category = row.getString("category");
+        String text = row.getString("content");
+        return new Hit(SourceMetadataResolver.resolve(row.getLong("id"), document,
+                row.getObject("page", Integer.class), category, text), text);
     }
 }

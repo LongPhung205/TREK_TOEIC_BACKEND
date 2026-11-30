@@ -750,19 +750,6 @@ public class StudentExamServiceImpl implements StudentExamService {
                     .wrongRate(0.0).accuracyPercentage(0.0).build());
             part.setTotalQuestions(part.getTotalQuestions() + 1);
 
-            String selectedOption = answer.getSelectedOption();
-            if (selectedOption == null || selectedOption.isBlank()) {
-                part.setUnattemptedCount(part.getUnattemptedCount() + 1);
-                continue;
-            }
-
-            part.setAnsweredCount(part.getAnsweredCount() + 1);
-            if (Boolean.TRUE.equals(answer.getIsCorrect())) {
-                part.setCorrectCount(part.getCorrectCount() + 1);
-            } else {
-                part.setWrongCount(part.getWrongCount() + 1);
-            }
-
             String questionType = cleanDiagnosticLabel(question.getQuestionType());
             String topicTag = cleanDiagnosticLabel(question.getTopicTag());
             String key = partNumber + "|" + normalizeDiagnosticLabel(questionType)
@@ -774,12 +761,27 @@ public class StudentExamServiceImpl implements StudentExamService {
                     .label(questionType == null && topicTag == null ? "Chưa phân loại"
                             : questionType != null && topicTag != null ? questionType + " · " + topicTag
                             : questionType != null ? questionType : topicTag)
+                    .totalCount(0)
                     .answeredCount(0)
                     .wrongCount(0)
+                    .unattemptedCount(0)
                     .wrongRate(0.0)
                     .build());
+            group.setTotalCount(group.getTotalCount() + 1);
+
+            String selectedOption = answer.getSelectedOption();
+            if (selectedOption == null || selectedOption.isBlank()) {
+                part.setUnattemptedCount(part.getUnattemptedCount() + 1);
+                group.setUnattemptedCount(group.getUnattemptedCount() + 1);
+                continue;
+            }
+
+            part.setAnsweredCount(part.getAnsweredCount() + 1);
             group.setAnsweredCount(group.getAnsweredCount() + 1);
-            if (!Boolean.TRUE.equals(answer.getIsCorrect())) {
+            if (Boolean.TRUE.equals(answer.getIsCorrect())) {
+                part.setCorrectCount(part.getCorrectCount() + 1);
+            } else {
+                part.setWrongCount(part.getWrongCount() + 1);
                 group.setWrongCount(group.getWrongCount() + 1);
             }
         }
@@ -795,11 +797,19 @@ public class StudentExamServiceImpl implements StudentExamService {
                         .thenComparing(DiagnosticGroupDto::getWrongCount, Comparator.reverseOrder())
                         .thenComparing(DiagnosticGroupDto::getPartNumber))
                 .toList();
+        List<DiagnosticGroupDto> questionTypeGroups = groups.values().stream()
+                .filter(group -> group.getWrongCount() > 0 || group.getUnattemptedCount() > 0)
+                .peek(group -> group.setWrongRate(percentage(group.getWrongCount(), group.getAnsweredCount())))
+                .sorted(Comparator.comparingInt((DiagnosticGroupDto group) -> group.getWrongCount() + group.getUnattemptedCount()).reversed()
+                        .thenComparing(DiagnosticGroupDto::getPartNumber)
+                        .thenComparing(DiagnosticGroupDto::getLabel, String.CASE_INSENSITIVE_ORDER))
+                .toList();
 
         return AttemptDiagnosticResponse.builder()
                 .attemptId(attempt.getId())
                 .parts(parts.values().stream().sorted(Comparator.comparing(PartDiagnosticDto::getPartNumber)).toList())
                 .wrongGroups(wrongGroups)
+                .questionTypeGroups(questionTypeGroups)
                 .build();
     }
 

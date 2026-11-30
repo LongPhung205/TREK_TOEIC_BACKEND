@@ -15,7 +15,9 @@ public class DiagnosticGroupDto {
     private String questionType;
     private String topicTag;
     private String label;
+    private Integer totalCount;
     private Integer answeredCount;
     private Integer wrongCount;
+    private Integer unattemptedCount;
     private Double wrongRate;
 }

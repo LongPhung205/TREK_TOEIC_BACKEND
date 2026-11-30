@@ -1,0 +1,23 @@
+package com.phungvanlong.trektoeic.ai.orchestration;
+
+/** Learner's goal for a turn, independent from the routing strategy. */
+public enum ConversationIntent {
+    ANSWER_LOOKUP,
+    ANSWER_EXPLANATION,
+    OPTION_EXPLANATION,
+    OPTION_TRANSLATION,
+    OPTION_COMPARISON,
+    QUESTION_CLASSIFICATION,
+    QUESTION_COMPARISON,
+    QUESTION_TRANSLATION,
+    QUESTION_SUMMARY,
+    NEXT_QUESTION,
+    PREVIOUS_QUESTION,
+    SPECIFIC_QUESTION_REFERENCE,
+    TOEIC_KNOWLEDGE,
+    GRAMMAR_EXPLANATION,
+    VOCABULARY_EXPLANATION,
+    GENERAL_CHAT,
+    TOPIC_CHANGE,
+    CLARIFICATION
+}

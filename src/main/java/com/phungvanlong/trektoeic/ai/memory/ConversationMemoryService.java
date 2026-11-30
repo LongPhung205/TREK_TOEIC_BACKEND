@@ -24,12 +24,17 @@ import org.springframework.web.server.ResponseStatusException;
 @ConditionalOnProperty(name = "rag.enabled", havingValue = "true")
 public class ConversationMemoryService {
     public record PendingRequest(String originalQuestion, String missingField) {}
-    public record Turn(String question, String answer, List<VectorStore.Hit> sources, PendingRequest pendingRequest) {
+    public record Turn(String question, String answer, List<VectorStore.Hit> sources, PendingRequest pendingRequest,
+                       long position) {
         public Turn {
             sources = sources == null ? List.of() : List.copyOf(sources);
         }
+
+        public Turn(String question, String answer, List<VectorStore.Hit> sources, PendingRequest pendingRequest) {
+            this(question, answer, sources, pendingRequest, 0);
+        }
     }
-    public record Snapshot(UUID id, long version, List<Turn> turns) {}
+    public record Snapshot(UUID id, long version, List<Turn> turns, ConversationContextState contextState) {}
 
     private final ConversationRepository conversations;
     private final MessageRepository messages;
@@ -44,7 +49,7 @@ public class ConversationMemoryService {
 
     @Transactional(readOnly = true)
     public Snapshot load(long owner, UUID id) {
-        if (id == null) return new Snapshot(null, 0, List.of());
+        if (id == null) return new Snapshot(null, 0, List.of(), new ConversationContextState());
         Conversation conversation = conversations.findByIdAndAccountIdAndExpiresAtAfter(id, owner, Instant.now())
                 .orElseThrow(ConversationMemoryService::missing);
         List<ConversationMessage> recent = new ArrayList<>(
@@ -55,13 +60,18 @@ public class ConversationMemoryService {
                         : json.convertValue(message.getSourceContext(),
                                 new TypeReference<List<VectorStore.Hit>>() {}),
                 message.getRequestState() == null ? null
-                        : json.convertValue(message.getRequestState(), PendingRequest.class))).toList();
-        return new Snapshot(id, conversation.getVersion(), turns);
+                        : json.convertValue(message.getRequestState(), PendingRequest.class),
+                message.getPosition())).toList();
+        ConversationContextState persistedState = conversation.getContextState() == null ? null
+                : json.convertValue(conversation.getContextState(), ConversationContextState.class);
+        ConversationContextState contextState = ConversationContextStateTracker.rebuild(persistedState, turns);
+        return new Snapshot(id, conversation.getVersion(), turns, contextState);
     }
 
     @Transactional
     public UUID save(long owner, Snapshot snapshot, String question, RagAssistant.Answer answer,
-                     List<VectorStore.Hit> sourceContext, PendingRequest pendingRequest) {
+                     List<VectorStore.Hit> sourceContext, PendingRequest pendingRequest,
+                     ConversationContextState contextState) {
         Instant now = Instant.now();
         Conversation conversation;
         UUID id = snapshot.id();
@@ -72,6 +82,7 @@ public class ConversationMemoryService {
             conversation.setAccountId(owner);
             conversation.setUpdatedAt(now);
             conversation.setExpiresAt(now.plusSeconds(30L * 24 * 60 * 60));
+            conversation.setContextState(json.valueToTree(contextState));
             conversations.saveAndFlush(conversation);
             // Set changed timestamps after the initial flush so the first persisted turn has version 1.
             conversation.setUpdatedAt(Instant.now());
@@ -86,6 +97,7 @@ public class ConversationMemoryService {
             }
             conversation.setUpdatedAt(now);
             conversation.setExpiresAt(now.plusSeconds(30L * 24 * 60 * 60));
+            conversation.setContextState(json.valueToTree(contextState));
             conversations.flush();
         }
 

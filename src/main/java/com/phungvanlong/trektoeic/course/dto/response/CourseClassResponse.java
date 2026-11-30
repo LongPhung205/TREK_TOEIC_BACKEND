@@ -29,6 +29,7 @@ public class CourseClassResponse {
     private Long teacherId;
     private String teacherName;
     private String teacherAvatarUrl;
+    private String teacherBio;
     private String classCode;
     private String className;
     private String classNameEn;

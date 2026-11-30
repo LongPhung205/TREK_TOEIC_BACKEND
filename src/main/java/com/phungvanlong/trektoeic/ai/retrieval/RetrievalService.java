@@ -47,6 +47,10 @@ public class RetrievalService {
         return retrieveWithIntent(original, filters, history).chunks();
     }
 
+    public List<VectorStore.Hit> retrieveByChunkIds(List<Long> chunkIds) {
+        return store.findByIds(chunkIds);
+    }
+
     public RetrievalResult retrieveWithIntent(String original, MetadataFilter filters, String history) {
         log.debug("RAG chunk search started strategy={}", config.advancedEnabled() ? "hybrid" : "vector");
         var analysis = timed("contributor", () -> rewriter.analyze(original, history));

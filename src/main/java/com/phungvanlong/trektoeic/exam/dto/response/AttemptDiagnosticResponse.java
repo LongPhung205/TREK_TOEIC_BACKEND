@@ -16,4 +16,5 @@ public class AttemptDiagnosticResponse {
     private Long attemptId;
     private List<PartDiagnosticDto> parts;
     private List<DiagnosticGroupDto> wrongGroups;
+    private List<DiagnosticGroupDto> questionTypeGroups;
 }
