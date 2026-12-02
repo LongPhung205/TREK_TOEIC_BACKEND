@@ -11,8 +11,9 @@ import com.phungvanlong.trektoeic.ai.retrieval.RetrievalService;
 import com.phungvanlong.trektoeic.ai.retrieval.QueryRewriter;
 import com.phungvanlong.trektoeic.ai.infrastructure.vectorstore.VectorStore;
 import com.phungvanlong.trektoeic.ai.config.RagConfig;
+import com.phungvanlong.trektoeic.ai.generation.MuseAiService;
+import com.phungvanlong.trektoeic.ai.generation.MuseQueryRewriteResponse;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.langchain4j.model.openai.OpenAiChatModel;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -26,10 +27,11 @@ class RagServiceTest {
     private final CohereEmbeddings cohere = mock(CohereEmbeddings.class);
     private final AnswerGenerator generator = mock(AnswerGenerator.class);
     private final OpenAiChatModel contributor = mock(OpenAiChatModel.class);
+    private final MuseAiService queryRewriter = mock(MuseAiService.class);
     private final io.micrometer.core.instrument.simple.SimpleMeterRegistry metrics =
             new io.micrometer.core.instrument.simple.SimpleMeterRegistry();
     private final RagAssistant rag = new RagAssistant(new RetrievalService(
-            new QueryRewriter(contributor, new ObjectMapper()), cohere, store, new RagConfig.Retrieval(0.45, false, null),
+            new QueryRewriter(queryRewriter), cohere, store, new RagConfig.Retrieval(0.45, false, null),
             mock(com.phungvanlong.trektoeic.ai.reranking.RerankingService.class),
             new io.micrometer.core.instrument.simple.SimpleMeterRegistry()), generator, metrics);
     private final DocumentIndexer indexer = new DocumentIndexer(cohere, store, contributor);
@@ -57,6 +59,10 @@ class RagServiceTest {
         when(contributor.chat(anyString())).thenReturn("""
                 {"intent":"TOEIC_EXPLANATION","retrievalQuery":"invoice definition"}
                 """);
+        var rewritten = new MuseQueryRewriteResponse();
+        rewritten.setIntent("TOEIC_EXPLANATION");
+        rewritten.setRetrievalQuery("invoice definition");
+        when(queryRewriter.rewriteQuery(anyString(), anyString(), eq(question), any())).thenReturn(rewritten);
         when(cohere.query("invoice definition")).thenReturn(revised);
         when(cohere.query(question)).thenReturn(original);
         when(store.search(revised, 0.45, null, 5, null, CohereEmbeddings.DIMENSION)).thenReturn(List.of());
