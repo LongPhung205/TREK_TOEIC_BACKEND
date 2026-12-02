@@ -1,11 +1,11 @@
 package com.phungvanlong.trektoeic.ai.retrieval;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.phungvanlong.trektoeic.ai.generation.MuseAiService;
+import com.phungvanlong.trektoeic.ai.generation.MuseQueryRewriteResponse;
 import com.phungvanlong.trektoeic.ai.config.RagConfig;
 import com.phungvanlong.trektoeic.ai.embedding.CohereEmbeddings;
 import com.phungvanlong.trektoeic.ai.reranking.RerankingService;
 import com.phungvanlong.trektoeic.ai.infrastructure.vectorstore.VectorStore;
-import dev.langchain4j.model.openai.OpenAiChatModel;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -13,6 +13,14 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class AdvancedRetrievalTest {
+    private static MuseQueryRewriteResponse rewriteResponse(String intent, String category, String query) {
+        var response = new MuseQueryRewriteResponse();
+        response.setIntent(intent);
+        response.setCategoryHint(category);
+        response.setRetrievalQuery(query);
+        return response;
+    }
+
     private static VectorStore.Hit hit(long id) {
         return new VectorStore.Hit(new VectorStore.Source(id, "toeic.md", null), "text " + id);
     }
@@ -39,12 +47,11 @@ class AdvancedRetrievalTest {
     @Test
     void rewriteFallsBackToOriginalWhenItDropsExamIdentifiers() {
         String original = "Explain ETS 2026 Test 1 Part 7 Câu 200";
-        var model = mock(OpenAiChatModel.class);
-        when(model.chat(anyString())).thenReturn("""
-                {"intent":"TOEIC_EXPLANATION","categoryHint":"READING","retrievalQuery":"explain the reading passage"}
-                """);
+        var model = mock(MuseAiService.class);
+        when(model.rewriteQuery(anyString(), anyString(), eq(original), any()))
+                .thenReturn(rewriteResponse("TOEIC_EXPLANATION", "READING", "explain the reading passage"));
 
-        var analysis = new QueryRewriter(model, new ObjectMapper()).analyze(original, "[]");
+        var analysis = new QueryRewriter(model).analyze(original, "[]");
 
         assertEquals(original, analysis.query());
         assertTrue(analysis.fallback());
@@ -65,10 +72,9 @@ class AdvancedRetrievalTest {
     @Test
     void usesOriginalWhenRewriteDropsChoicesAndFallsBackToFilteredRrf() {
         String original = "Choose a verb. A. is B. are";
-        var model = mock(OpenAiChatModel.class);
-        when(model.chat(anyString())).thenReturn("""
-                {"intent":"TOEIC_EXPLANATION","categoryHint":"GRAMMAR","retrievalQuery":"choose verb"}
-                """);
+        var model = mock(MuseAiService.class);
+        when(model.rewriteQuery(anyString(), anyString(), eq(original), any()))
+                .thenReturn(rewriteResponse("TOEIC_EXPLANATION", "GRAMMAR", "choose verb"));
         var embeddings = mock(CohereEmbeddings.class);
         var store = mock(VectorStore.class);
         var rerank = mock(RerankingService.class);
@@ -81,14 +87,14 @@ class AdvancedRetrievalTest {
         when(rerank.rank(original, List.of(hit), null)).thenThrow(new IllegalStateException());
         var metrics = new SimpleMeterRegistry();
         try {
-            var service = new RetrievalService(new QueryRewriter(model, new ObjectMapper()), embeddings, store,
+            var service = new RetrievalService(new QueryRewriter(model), embeddings, store,
                     new RagConfig.Retrieval(0.45, true, null), rerank, metrics);
             assertEquals(List.of(hit), service.retrieve(original, filter));
             assertEquals(1, metrics.counter("rag.retrieval.fallback", "stage", "rerank").count());
         } finally {
             metrics.close();
         }
-        verify(model, times(1)).chat(anyString());
+        verify(model, times(1)).rewriteQuery(anyString(), anyString(), eq(original), any());
         verify(embeddings, never()).query("choose verb");
     }
 
@@ -96,10 +102,9 @@ class AdvancedRetrievalTest {
     void identifierKeywordBranchRetainsExactChunkWithoutAnotherEmbeddingCall() {
         String original = "Explain ETS 2026 Test 1 Part 7 Câu 200";
         String identifiers = "ETS 2026 Test 1 Part 7 Câu 200";
-        var model = mock(OpenAiChatModel.class);
-        when(model.chat(anyString())).thenReturn("""
-                {"intent":"TOEIC_EXPLANATION","categoryHint":"READING","retrievalQuery":"explain the passage"}
-                """);
+        var model = mock(MuseAiService.class);
+        when(model.rewriteQuery(anyString(), anyString(), eq(original), any()))
+                .thenReturn(rewriteResponse("TOEIC_EXPLANATION", "READING", "explain the passage"));
         var embeddings = mock(CohereEmbeddings.class);
         var store = mock(VectorStore.class);
         var rerank = mock(RerankingService.class);
@@ -117,7 +122,7 @@ class AdvancedRetrievalTest {
         });
         var metrics = new SimpleMeterRegistry();
         try {
-            var service = new RetrievalService(new QueryRewriter(model, new ObjectMapper()), embeddings, store,
+            var service = new RetrievalService(new QueryRewriter(model), embeddings, store,
                     new RagConfig.Retrieval(0.45, true, null), rerank, metrics);
 
             assertTrue(service.retrieve(original, null).contains(target));
