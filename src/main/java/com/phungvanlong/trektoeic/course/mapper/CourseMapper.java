@@ -43,9 +43,11 @@ public class CourseMapper {
 
         String teacherName = null;
         String teacherAvatarUrl = null;
+        String teacherBio = null;
         if (courseClass.getTeacher() != null && courseClass.getTeacher().getUserProfile() != null) {
             teacherName = courseClass.getTeacher().getUserProfile().getFullName();
             teacherAvatarUrl = courseClass.getTeacher().getUserProfile().getAvatarUrl();
+            teacherBio = courseClass.getTeacher().getUserProfile().getBio();
         }
 
         return CourseClassResponse.builder()
@@ -58,6 +60,7 @@ public class CourseMapper {
                 .teacherId(courseClass.getTeacherId())
                 .teacherName(teacherName)
                 .teacherAvatarUrl(teacherAvatarUrl)
+                .teacherBio(teacherBio)
                 .classCode(courseClass.getClassCode())
                 .className(courseClass.getClassName())
                 .classNameEn(courseClass.getClassNameEn())

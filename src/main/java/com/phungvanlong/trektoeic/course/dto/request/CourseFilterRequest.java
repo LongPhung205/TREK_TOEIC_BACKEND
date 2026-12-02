@@ -19,9 +19,12 @@ import lombok.Setter;
 public class CourseFilterRequest {
 
     private String keyword;
+    private Long courseId;
     private Integer targetScore;
     private Long categoryId;
     private LearningFormat learningFormat;
+
+    private boolean upcomingOnly;
 
     @Builder.Default
     private int page = PaginationConstants.DEFAULT_PAGE_NUMBER_INT;

@@ -182,7 +182,7 @@ Before phase 1, preserve unrelated dirty worktree changes and stage only this fe
 **Files:**
 - No code changes.
 
-- [ ] Start the approved local dev stack and confirm migration V32 completes against the intended local PostgreSQL database.
+- [x] Start the approved local dev stack and confirm migration V32 completes against the intended local PostgreSQL database (V32 and V33 are successful in `trek_toeic_db`; the local JDBC backend has active connections to that database).
 - [ ] Use an owned completed attempt to inspect diagnostic numbers and create a plan; confirm another account cannot read that plan or baseline.
 - [ ] Complete a failing then passing study checkpoint; verify the focus repeats then advances at 70%.
 - [ ] Complete day 7 full test and verify future study priorities refresh from its persisted answers.

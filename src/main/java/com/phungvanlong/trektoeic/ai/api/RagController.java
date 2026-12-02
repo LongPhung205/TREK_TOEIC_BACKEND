@@ -100,7 +100,7 @@ public class RagController {
         }
     }
 
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAnyRole('STUDENT', 'TEACHER', 'ADMIN')")
     @PostMapping("/rag/query")
     RagChatResponse query(@Valid @RequestBody RagChatRequest request) throws JsonProcessingException {
         String question = request.getQuestion().strip();
@@ -108,7 +108,7 @@ public class RagController {
         return conversations.chat(account, request.getConversationId(), question, request.getFilters());
     }
 
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAnyRole('STUDENT', 'TEACHER', 'ADMIN')")
     @DeleteMapping("/rag/conversations/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void deleteConversation(@PathVariable UUID id) {

@@ -4,6 +4,7 @@ import com.phungvanlong.trektoeic.account.entity.Account;
 import com.phungvanlong.trektoeic.account.repository.AccountRepository;
 import com.phungvanlong.trektoeic.classroom.entity.Classroom;
 import com.phungvanlong.trektoeic.classroom.enums.ClassroomStatus;
+import com.phungvanlong.trektoeic.classroom.enums.RoomType;
 import com.phungvanlong.trektoeic.classroom.repository.ClassroomRepository;
 import com.phungvanlong.trektoeic.common.dto.PageResponse;
 import com.phungvanlong.trektoeic.common.exception.AppException;
@@ -13,10 +14,12 @@ import com.phungvanlong.trektoeic.course.dto.request.UpdateClassRequest;
 import com.phungvanlong.trektoeic.course.entity.Course;
 import com.phungvanlong.trektoeic.course.entity.CourseClass;
 import com.phungvanlong.trektoeic.course.enums.ClassStatus;
+import com.phungvanlong.trektoeic.course.enums.LearningFormat;
 import com.phungvanlong.trektoeic.course.repository.CourseClassRepository;
 import com.phungvanlong.trektoeic.course.repository.CourseClassSpecification;
 import com.phungvanlong.trektoeic.course.repository.CourseRepository;
 import com.phungvanlong.trektoeic.course.service.VietnamHolidayService;
+import com.phungvanlong.trektoeic.course.service.ClassRegistrationWindow;
 import com.phungvanlong.trektoeic.schedule.dto.request.ClassFilterRequest;
 import com.phungvanlong.trektoeic.schedule.dto.request.ClassScheduleItemRequest;
 import com.phungvanlong.trektoeic.schedule.dto.request.PreviewScheduleRequest;
@@ -62,6 +65,7 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
     private final CourseRepository courseRepository;
     private final AccountRepository accountRepository;
     private final VietnamHolidayService holidayService;
+    private final ClassRegistrationWindow registrationWindow;
     private final ScheduleMapper scheduleMapper;
     private final ScheduleConflictValidator conflictValidator;
 
@@ -418,6 +422,9 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
         Course course = courseRepository.findByIdAndIsDeletedFalse(request.getCourseId())
                 .orElseThrow(() -> new AppException(ErrorCode.COURSE_NOT_FOUND));
 
+        List<ClassScheduleItemRequest> schedules = resolveCreateClassSchedules(request);
+        validateCreateClassRooms(request, schedules);
+
         Account teacher = resolveTeacher(request.getTeacherId());
         String classNameEn = (request.getClassNameEn() != null && !request.getClassNameEn().isBlank())
                 ? request.getClassNameEn().trim()
@@ -448,13 +455,66 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
         CourseClass savedClass = courseClassRepository.save(courseClass);
         log.info("Mở lớp học mới thành công: code={}, course={}", savedClass.getClassCode(), course.getCourseCode());
 
-        List<ClassScheduleItemRequest> schedules = resolveCreateClassSchedules(request);
         if (schedules != null && !schedules.isEmpty()) {
             List<ClassSchedule> scheduleEntities = mapScheduleItemsToEntities(savedClass, schedules);
             getSelf().generateAndPersistSessions(savedClass.getId(), scheduleEntities);
         }
 
         return getSelf().getClassSummary(savedClass.getId());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public String getNextClassCode(Long courseId) {
+        Course course = courseRepository.findByIdAndIsDeletedFalse(courseId)
+                .orElseThrow(() -> new AppException(ErrorCode.COURSE_NOT_FOUND));
+        String prefix = course.getCourseCode().trim().toUpperCase() + "-K";
+        Pattern pattern = Pattern.compile("^" + Pattern.quote(prefix) + "(\\d+)$", Pattern.CASE_INSENSITIVE);
+        int maxSequence = courseClassRepository.findByCourseIdOrderByStartDateAsc(courseId).stream()
+                .map(CourseClass::getClassCode)
+                .filter(Objects::nonNull)
+                .map(pattern::matcher)
+                .filter(Matcher::matches)
+                .mapToInt(matcher -> Integer.parseInt(matcher.group(1)))
+                .max()
+                .orElse(0);
+
+        int sequence = maxSequence + 1;
+        String candidate;
+        do {
+            candidate = prefix + String.format("%02d", sequence++);
+        } while (courseClassRepository.existsByClassCode(candidate));
+        return candidate;
+    }
+
+    private void validateCreateClassRooms(CreateClassRequest request, List<ClassScheduleItemRequest> schedules) {
+        if (request.getLearningFormat() == LearningFormat.ONLINE) {
+            return;
+        }
+        if (schedules == null || schedules.isEmpty()) {
+            throw new AppException(ErrorCode.VALIDATION_FAILED, "Lớp học trực tiếp cần ít nhất một ca và phòng học");
+        }
+
+        String selectedCampus = null;
+        for (ClassScheduleItemRequest schedule : schedules) {
+            if (schedule.getDefaultClassroomId() == null) {
+                throw new AppException(ErrorCode.VALIDATION_FAILED, "Vui lòng chọn phòng cho tất cả ca học trực tiếp");
+            }
+            Classroom room = classroomRepository.findById(schedule.getDefaultClassroomId())
+                    .filter(classroom -> !classroom.isDeleted() && classroom.getStatus() == ClassroomStatus.AVAILABLE)
+                    .orElseThrow(() -> new AppException(ErrorCode.VALIDATION_FAILED, "Phòng học không tồn tại hoặc không khả dụng"));
+            if (room.getRoomType() != RoomType.OFFLINE) {
+                throw new AppException(ErrorCode.VALIDATION_FAILED, "Vui lòng chọn phòng trực tiếp");
+            }
+            if (room.getCapacity() == null || room.getCapacity() < request.getMaxStudents()) {
+                throw new AppException(ErrorCode.VALIDATION_FAILED, "Sức chứa phòng học nhỏ hơn sĩ số tối đa của lớp");
+            }
+            if (selectedCampus == null) {
+                selectedCampus = room.getCampus();
+            } else if (!selectedCampus.equals(room.getCampus())) {
+                throw new AppException(ErrorCode.VALIDATION_FAILED, "Các ca học của lớp phải cùng một cơ sở");
+            }
+        }
     }
 
     private Account resolveTeacher(Long teacherId) {
@@ -515,6 +575,8 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
     }
 
     private void updateClassFields(CourseClass courseClass, UpdateClassRequest request) {
+        LocalDate previousStartDate = courseClass.getStartDate();
+        ClassStatus previousStatus = courseClass.getStatus();
         if (request.getTeacherId() != null) {
             Account teacher = accountRepository.findById(request.getTeacherId())
                     .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
@@ -535,8 +597,24 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
         courseClass.setMaxStudents(request.getMaxStudents());
 
         ClassStatus targetStatus = request.getStatus();
-        if ((targetStatus == null || targetStatus == ClassStatus.OPEN || targetStatus == ClassStatus.FULL)
-                && request.getStartDate() != null && !request.getStartDate().isAfter(LocalDate.now())) {
+        boolean startDateChanged = !Objects.equals(previousStartDate, request.getStartDate());
+        if (previousStatus == ClassStatus.CLOSED || targetStatus == ClassStatus.CLOSED) {
+            targetStatus = ClassStatus.CLOSED;
+        } else if (startDateChanged) {
+            LocalDate newStartDate = request.getStartDate();
+            if (newStartDate != null && !newStartDate.isAfter(registrationWindow.currentTime().toLocalDate())) {
+                targetStatus = ClassStatus.IN_PROGRESS;
+            } else if (newStartDate != null) {
+                int currentStudents = courseClass.getCurrentStudents() == null ? 0 : courseClass.getCurrentStudents();
+                int maxStudents = request.getMaxStudents();
+                targetStatus = currentStudents >= maxStudents
+                        ? ClassStatus.FULL
+                        : registrationWindow.isClosed(newStartDate)
+                                ? ClassStatus.REGISTRATION_CLOSED
+                                : ClassStatus.OPEN;
+            }
+        } else if ((targetStatus == null || targetStatus == ClassStatus.OPEN || targetStatus == ClassStatus.FULL)
+                && request.getStartDate() != null && !request.getStartDate().isAfter(registrationWindow.currentTime().toLocalDate())) {
             targetStatus = ClassStatus.IN_PROGRESS;
         }
         courseClass.setStatus(targetStatus != null ? targetStatus : courseClass.getStatus());

@@ -58,6 +58,7 @@ import java.security.MessageDigest;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.regex.Matcher;
@@ -617,7 +618,32 @@ public class PaymentServiceImpl implements PaymentService {
         stats.put("pendingCashAmount", pendingCashAmount != null ? pendingCashAmount : BigDecimal.ZERO);
         stats.put("manualReconciledCount", manualReconciledCount);
         stats.put("manualReconciledRevenue", manualReconciledRevenue != null ? manualReconciledRevenue : BigDecimal.ZERO);
+        stats.put("monthlyRevenue", getMonthlyRevenue());
         return stats;
+    }
+
+    private List<Map<String, Object>> getMonthlyRevenue() {
+        YearMonth currentMonth = YearMonth.now();
+        YearMonth firstMonth = currentMonth.minusMonths(11);
+        LocalDateTime start = firstMonth.atDay(1).atStartOfDay();
+        Map<String, BigDecimal> revenueByMonth = new HashMap<>();
+
+        for (Object[] row : transactionRepository.sumSuccessfulRevenueByMonthSince(start)) {
+            String month = String.valueOf(row[0]);
+            BigDecimal revenue = row[1] instanceof BigDecimal amount
+                    ? amount
+                    : new BigDecimal(String.valueOf(row[1]));
+            revenueByMonth.put(month, revenue);
+        }
+
+        List<Map<String, Object>> monthlyRevenue = new ArrayList<>(12);
+        for (int offset = 0; offset < 12; offset++) {
+            YearMonth month = firstMonth.plusMonths(offset);
+            monthlyRevenue.add(Map.of(
+                    "month", month.toString(),
+                    "revenue", revenueByMonth.getOrDefault(month.toString(), BigDecimal.ZERO)));
+        }
+        return monthlyRevenue;
     }
 
     @Override

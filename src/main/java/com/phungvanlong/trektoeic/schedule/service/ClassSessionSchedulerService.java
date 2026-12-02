@@ -39,6 +39,8 @@ public interface ClassSessionSchedulerService {
 
     ClassSummaryResponse createClassWithSchedule(CreateClassRequest request);
 
+    String getNextClassCode(Long courseId);
+
     Long resolveDefaultClassroomId(String roomOrLink);
 
     List<ClassScheduleItemRequest> parseScheduleTextToItems(String text, Long defaultClassroomId);

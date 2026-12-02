@@ -7,7 +7,12 @@ import java.util.List;
 public interface VectorStore {
     record DocumentSummary(long id, String sourceName, String category, long chunkCount) {}
     record EmbeddingContract(String model, Integer dimension) {}
-    record Source(long chunkId, String document, Integer page) {}
+    record Source(long chunkId, String document, Integer page, String category, String exam, Integer year,
+                  Integer testNumber, Integer partNumber, Integer questionNumber, String chunkType) {
+        public Source(long chunkId, String document, Integer page) {
+            this(chunkId, document, page, null, null, null, null, null, null, null);
+        }
+    }
     record Hit(Source source, String text) {}
 
     Long find(String sha);
@@ -32,5 +37,7 @@ public interface VectorStore {
 
     List<Hit> keywordSearch(String question, MetadataFilter filter, int limit,
                             String embeddingModel, int embeddingDimension);
+
+    List<Hit> findByIds(List<Long> chunkIds);
 
 }

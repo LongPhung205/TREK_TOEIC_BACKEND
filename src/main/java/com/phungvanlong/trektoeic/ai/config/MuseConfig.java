@@ -1,7 +1,11 @@
 package com.phungvanlong.trektoeic.ai.config;
 
+import com.phungvanlong.trektoeic.ai.generation.MuseAiService;
+import dev.langchain4j.model.chat.Capability;
 import dev.langchain4j.model.openai.OpenAiChatModel;
+import dev.langchain4j.service.AiServices;
 import java.time.Duration;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -16,7 +20,7 @@ class MuseConfig {
                 "muse.answer-timeout-seconds",
                 Long.class,
                 env.getProperty("MUSE_ANSWER_TIMEOUT_SECONDS", Long.class, 90L));
-        return muse(env, "muse.api.model", Duration.ofSeconds(timeoutSeconds), true);
+        return muse(env, "muse.api.model", Duration.ofSeconds(timeoutSeconds));
     }
 
     @Bean
@@ -25,18 +29,29 @@ class MuseConfig {
                 "muse.contributor-timeout-seconds",
                 Long.class,
                 env.getProperty("MUSE_CONTRIBUTOR_TIMEOUT_SECONDS", Long.class, 15L));
-        return muse(env, "muse.api.contributor-model", Duration.ofSeconds(timeoutSeconds), false);
+        return muse(env, "muse.api.contributor-model", Duration.ofSeconds(timeoutSeconds));
     }
 
-    private OpenAiChatModel muse(Environment env, String model, Duration timeout, boolean jsonOutput) {
-        var builder = OpenAiChatModel.builder()
+    @Bean("museStandardAiService")
+    MuseAiService museStandardAiService(@Qualifier("museStandard") OpenAiChatModel model) {
+        return AiServices.builder(MuseAiService.class).chatModel(model).build();
+    }
+
+    @Bean("museContributorAiService")
+    MuseAiService museContributorAiService(@Qualifier("museContributor") OpenAiChatModel model) {
+        return AiServices.builder(MuseAiService.class).chatModel(model).build();
+    }
+
+    private OpenAiChatModel muse(Environment env, String model, Duration timeout) {
+        return OpenAiChatModel.builder()
                 .baseUrl(RagConfig.required(env, "muse.api.base-url"))
                 .apiKey(RagConfig.required(env, "muse.api.key"))
                 .modelName(RagConfig.required(env, model))
                 .timeout(timeout)
-                .maxRetries(0);
-        if (jsonOutput) builder.responseFormat("json_object");
-        return builder.build();
+                .maxRetries(0)
+                .supportedCapabilities(Capability.RESPONSE_FORMAT_JSON_SCHEMA)
+                .strictJsonSchema(Boolean.TRUE)
+                .build();
     }
 
 }

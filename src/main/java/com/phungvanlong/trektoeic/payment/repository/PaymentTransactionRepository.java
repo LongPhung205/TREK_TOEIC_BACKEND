@@ -68,6 +68,16 @@ public interface PaymentTransactionRepository extends JpaRepository<PaymentTrans
     @Query("SELECT COALESCE(SUM(t.amount), 0) FROM PaymentTransaction t WHERE t.status = 'SUCCESS'")
     BigDecimal sumSuccessfulPaymentAmount();
 
+    @Query(value = """
+            SELECT TO_CHAR(DATE_TRUNC('month', paid_at), 'YYYY-MM') AS month,
+                   COALESCE(SUM(amount), 0) AS revenue
+            FROM payment_transaction
+            WHERE status = 'SUCCESS' AND paid_at >= :start
+            GROUP BY DATE_TRUNC('month', paid_at)
+            ORDER BY DATE_TRUNC('month', paid_at)
+            """, nativeQuery = true)
+    List<Object[]> sumSuccessfulRevenueByMonthSince(@Param("start") LocalDateTime start);
+
     long countByReconciliationType(ReconciliationType type);
 
     @Query("SELECT COALESCE(SUM(t.amount), 0) FROM PaymentTransaction t WHERE t.reconciliationType = :type")

@@ -12,7 +12,11 @@ public final class CitationBuilder {
     private CitationBuilder() {}
 
     public record Citation(long chunkId, String quote) {}
-    public record Claim(String text, List<Citation> citations) {}
+    public record Claim(String claimId, String text, String claimType, List<Citation> citations) {
+        public Claim(String text, List<Citation> citations) {
+            this(null, text, "SOURCE_FACT", citations);
+        }
+    }
 
     public static RagAssistant.Answer build(List<Claim> claims, List<VectorStore.Hit> hits) {
         return build(claims, hits, null);
@@ -30,9 +34,15 @@ public final class CitationBuilder {
             return claim.text() + " " + references;
         }).collect(Collectors.joining("\n\n"));
         if (explanation != null) {
-            explanation.correctExplanation().evidence().forEach(evidence -> register(evidence.chunkId(), hits, numbers, sources));
-            explanation.optionAnalysis().forEach(option -> option.evidence().forEach(
-                    evidence -> register(evidence.chunkId(), hits, numbers, sources)));
+            if (explanation.correctExplanation() != null && explanation.correctExplanation().evidence() != null) {
+                explanation.correctExplanation().evidence().forEach(
+                        evidence -> register(evidence.chunkId(), hits, numbers, sources));
+            }
+            if (explanation.optionAnalysis() != null) {
+                explanation.optionAnalysis().stream().filter(java.util.Objects::nonNull)
+                        .filter(option -> option.evidence() != null).forEach(option -> option.evidence().forEach(
+                                evidence -> register(evidence.chunkId(), hits, numbers, sources)));
+            }
         }
         return new RagAssistant.Answer(answer, List.copyOf(sources), explanation);
     }
