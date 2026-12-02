@@ -5,6 +5,6 @@ package com.phungvanlong.trektoeic.course.enums;
  */
 public enum LearningFormat {
     ONLINE,
-    OFFLINE
+    OFFLINE,
+    HYBRID
 }
-

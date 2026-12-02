@@ -23,7 +23,9 @@ public class AdminClassCapacityResponse {
     private Long id;
     private String classCode;
     private String className;
+    private String classNameEn;
     private String courseName;
+    private String courseNameEn;
     private String courseBannerUrl;
     private Long teacherId;
     private String teacherName;

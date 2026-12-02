@@ -41,7 +41,8 @@ public class EnrollmentEventListener {
                     event.getClassName(),
                     event.getScheduleText(),
                     event.getFinalFee(),
-                    event.getHoldExpiresAt()
+                    event.getHoldExpiresAt(),
+                    event.getLocale()
             );
             log.info("Successfully sent hold confirmation email for enrollment code: {}", event.getEnrollmentCode());
         } catch (Exception ex) {

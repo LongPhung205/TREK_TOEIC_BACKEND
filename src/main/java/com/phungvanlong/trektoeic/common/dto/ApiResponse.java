@@ -1,6 +1,5 @@
 package com.phungvanlong.trektoeic.common.dto;
 
-import com.phungvanlong.trektoeic.common.enums.ResponseMessage;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -49,10 +48,6 @@ public class ApiResponse<T> {
                 .build();
     }
 
-    public static <T> ApiResponse<T> success(ResponseMessage responseMessage, T data) {
-        return success(responseMessage != null ? responseMessage.getMessage() : "Success", data);
-    }
-
     public static <T> ApiResponse<T> error(int code, String message) {
         return ApiResponse.<T>builder()
                 .code(code)
@@ -62,4 +57,3 @@ public class ApiResponse<T> {
                 .build();
     }
 }
-

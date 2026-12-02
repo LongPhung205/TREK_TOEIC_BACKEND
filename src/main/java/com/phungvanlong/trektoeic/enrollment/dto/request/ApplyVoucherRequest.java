@@ -18,10 +18,10 @@ import lombok.Setter;
 @Builder
 public class ApplyVoucherRequest {
 
-    @NotBlank(message = "Mã giảm giá không được để trống")
+    @NotBlank(message = "{validation.not_blank}")
     private String voucherCode;
 
-    @NotNull(message = "Vui lòng chọn lớp học để áp dụng mã giảm giá")
+    @NotNull(message = "{validation.not_null}")
     private Long classId;
 }
 

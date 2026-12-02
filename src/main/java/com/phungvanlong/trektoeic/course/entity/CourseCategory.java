@@ -35,6 +35,9 @@ public class CourseCategory extends BaseAuditEntity {
     @Column(name = "category_name", nullable = false, length = 100)
     private String categoryName;
 
+    @Column(name = "category_name_en", length = 100)
+    private String categoryNameEn;
+
     @Column(name = "description", columnDefinition = "TEXT")
     private String description;
 }

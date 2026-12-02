@@ -28,6 +28,9 @@ import com.phungvanlong.trektoeic.course.repository.CourseClassRepository;
 import com.phungvanlong.trektoeic.course.repository.CourseRepository;
 import com.phungvanlong.trektoeic.course.repository.CourseSpecification;
 import com.phungvanlong.trektoeic.course.service.CourseService;
+import com.phungvanlong.trektoeic.schedule.dto.request.ClassScheduleItemRequest;
+import com.phungvanlong.trektoeic.schedule.entity.ScheduledSession;
+import com.phungvanlong.trektoeic.schedule.service.ClassSessionSchedulerService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -38,7 +41,10 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -53,6 +59,7 @@ import java.util.stream.Collectors;
 @Slf4j
 @Transactional(readOnly = true)
 public class CourseServiceImpl implements CourseService {
+    private static final ZoneId BUSINESS_TIME_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
 
     private final CourseRepository courseRepository;
     private final CourseCategoryRepository courseCategoryRepository;
@@ -60,6 +67,7 @@ public class CourseServiceImpl implements CourseService {
     private final CourseMapper courseMapper;
     private final AccountRepository accountRepository;
     private final TeacherProfileRepository teacherProfileRepository;
+    private final ClassSessionSchedulerService schedulerService;
 
     @Override
     public List<CourseCategoryResponse> getAllCategories() {
@@ -82,20 +90,44 @@ public class CourseServiceImpl implements CourseService {
 
         Page<Course> coursePage = courseRepository.findAll(spec, pageable);
 
-        // Batch fetch open class count for all courses on the current page in a single query (fixes N+1 problem)
+        // Batch fetch open class count and classes for all courses on the current page in single queries (fixes N+1 problem)
         List<Long> courseIds = coursePage.getContent().stream().map(Course::getId).toList();
         Map<Long, Integer> openClassCountMap = new HashMap<>();
+        Map<Long, List<CourseClassResponse>> courseClassesMap = new HashMap<>();
         if (!courseIds.isEmpty()) {
-            List<Object[]> counts = courseClassRepository.countOpenClassesByCourseIds(courseIds, ClassStatus.OPEN);
+            List<Object[]> counts = filter != null && filter.isUpcomingOnly()
+                    ? courseClassRepository.countUpcomingOpenClassesByCourseIds(
+                            courseIds, ClassStatus.OPEN, LocalDate.now(BUSINESS_TIME_ZONE))
+                    : courseClassRepository.countOpenClassesByCourseIds(courseIds, ClassStatus.OPEN);
             for (Object[] row : counts) {
                 Long cId = (Long) row[0];
                 Number count = (Number) row[1];
                 openClassCountMap.put(cId, count.intValue());
             }
+
+            List<CourseClass> classes = courseClassRepository.findByCourseIdInAndIsDeletedFalseOrderByStartDateAsc(courseIds);
+            for (CourseClass cc : classes) {
+                if (filter != null && filter.isUpcomingOnly()
+                        && (cc.getStartDate() == null
+                                || !cc.getStartDate().isAfter(LocalDate.now(BUSINESS_TIME_ZONE))
+                                || cc.getStatus() == ClassStatus.IN_PROGRESS
+                                || (filter.getLearningFormat() != null
+                                        && cc.getLearningFormat() != filter.getLearningFormat()))) {
+                    continue;
+                }
+                if (cc.getCourse() != null && cc.getCourse().getId() != null) {
+                    courseClassesMap.computeIfAbsent(cc.getCourse().getId(), k -> new ArrayList<>())
+                            .add(courseMapper.toClassResponse(cc));
+                }
+            }
         }
 
         List<CourseSummaryResponse> content = coursePage.getContent().stream()
-                .map(course -> courseMapper.toSummaryResponse(course, openClassCountMap.getOrDefault(course.getId(), 0)))
+                .map(course -> courseMapper.toSummaryResponse(
+                        course,
+                        openClassCountMap.getOrDefault(course.getId(), 0),
+                        courseClassesMap.getOrDefault(course.getId(), Collections.emptyList())
+                ))
                 .collect(Collectors.toList());
 
         return PageResponse.<CourseSummaryResponse>builder()
@@ -151,9 +183,14 @@ public class CourseServiceImpl implements CourseService {
         CourseCategory category = courseCategoryRepository.findById(request.getCategoryId())
                 .orElseThrow(() -> new AppException(ErrorCode.CATEGORY_NOT_FOUND));
 
+        String courseNameEn = (request.getCourseNameEn() != null && !request.getCourseNameEn().isBlank())
+                ? request.getCourseNameEn().trim()
+                : request.getCourseName().trim();
+
         Course course = Course.builder()
                 .courseCode(courseCode)
                 .courseName(request.getCourseName().trim())
+                .courseNameEn(courseNameEn)
                 .category(category)
                 .targetScore(request.getTargetScore())
                 .durationWeeks(request.getDurationWeeks())
@@ -182,24 +219,64 @@ public class CourseServiceImpl implements CourseService {
             throw new AppException(ErrorCode.CLASS_CODE_EXISTED);
         }
 
+        String classNameEn = (request.getClassNameEn() != null && !request.getClassNameEn().isBlank())
+                ? request.getClassNameEn().trim()
+                : request.getClassName().trim();
+
+        LocalDate endDate = request.getEndDate();
+        if (endDate == null) {
+            int durationWeeks = (course.getDurationWeeks() != null && course.getDurationWeeks() > 0)
+                    ? course.getDurationWeeks() : 12;
+            endDate = request.getStartDate().plusWeeks(durationWeeks);
+        }
+
+        String scheduleText = request.getScheduleText() != null ? request.getScheduleText().trim() : "";
+
+        Account teacher = null;
+        if (request.getTeacherId() != null) {
+            teacher = accountRepository.findById(request.getTeacherId()).orElse(null);
+        }
+
         CourseClass courseClass = CourseClass.builder()
                 .course(course)
+                .teacher(teacher)
+                .teacherId(teacher != null ? teacher.getId() : null)
                 .classCode(classCode)
                 .className(request.getClassName().trim())
+                .classNameEn(classNameEn)
                 .learningFormat(request.getLearningFormat())
-                .scheduleText(request.getScheduleText().trim())
+                .scheduleText(scheduleText)
                 .roomOrLink(request.getRoomOrLink())
                 .startDate(request.getStartDate())
-                .endDate(request.getEndDate())
+                .endDate(endDate)
                 .maxStudents(request.getMaxStudents())
                 .currentStudents(0)
-                .teacherId(request.getTeacherId())
-                .status(ClassStatus.OPEN)
+                .status(request.getStartDate() != null && !request.getStartDate().isAfter(LocalDate.now()) ? ClassStatus.IN_PROGRESS : ClassStatus.OPEN)
+                .bannerUrl(request.getBannerUrl() != null && !request.getBannerUrl().isBlank() ? request.getBannerUrl().trim() : null)
                 .build();
 
         CourseClass savedClass = courseClassRepository.save(courseClass);
+        courseClassRepository.flush();
         log.info("Scheduled new class: {} for course: {}", savedClass.getClassCode(), course.getCourseCode());
-        return courseMapper.toClassResponse(savedClass);
+
+        // Tu dong sinh class_schedules va scheduled_sessions de cap nhat vao Timetable
+        List<ClassScheduleItemRequest> schedules = request.getSchedules();
+        if ((schedules == null || schedules.isEmpty()) && request.getScheduleText() != null && !request.getScheduleText().isBlank()) {
+            Long defaultClassroomId = schedulerService.resolveDefaultClassroomId(request.getRoomOrLink());
+            schedules = schedulerService.parseScheduleTextToItems(request.getScheduleText(), defaultClassroomId);
+        }
+
+        LocalDate firstSessionDate = savedClass.getStartDate();
+        if (schedules != null && !schedules.isEmpty()) {
+            List<ScheduledSession> sessions = schedulerService.generateSessionsForClass(savedClass.getId(), schedules);
+            if (!sessions.isEmpty()) {
+                firstSessionDate = sessions.get(0).getSessionDate();
+            }
+        }
+
+        CourseClassResponse response = courseMapper.toClassResponse(savedClass);
+        response.setFirstSessionDate(firstSessionDate);
+        return response;
     }
 
     @Override
@@ -212,6 +289,9 @@ public class CourseServiceImpl implements CourseService {
                 .orElseThrow(() -> new AppException(ErrorCode.CATEGORY_NOT_FOUND));
 
         course.setCourseName(request.getCourseName().trim());
+        if (request.getCourseNameEn() != null && !request.getCourseNameEn().isBlank()) {
+            course.setCourseNameEn(request.getCourseNameEn().trim());
+        }
         course.setCategory(category);
         course.setTargetScore(request.getTargetScore());
         course.setDurationWeeks(request.getDurationWeeks());
@@ -271,20 +351,30 @@ public class CourseServiceImpl implements CourseService {
                     "Sĩ số tối đa (" + request.getMaxStudents() + " HV) không được nhỏ hơn số học viên hiện tại (" + current + " HV)");
         }
 
-        if (request.getEndDate().isBefore(request.getStartDate())) {
-            throw new AppException(ErrorCode.INVALID_KEY, "Ngày bế giảng không được diễn ra trước ngày khai giảng");
+        if (request.getEndDate() != null) {
+            if (request.getEndDate().isBefore(request.getStartDate())) {
+                throw new AppException(ErrorCode.INVALID_KEY, "Ngày bế giảng không được diễn ra trước ngày khai giảng");
+            }
+            courseClass.setEndDate(request.getEndDate());
         }
 
         courseClass.setClassName(request.getClassName().trim());
+        if (request.getClassNameEn() != null && !request.getClassNameEn().isBlank()) {
+            courseClass.setClassNameEn(request.getClassNameEn().trim());
+        }
         courseClass.setLearningFormat(request.getLearningFormat());
-        courseClass.setScheduleText(request.getScheduleText().trim());
+        if (request.getScheduleText() != null && !request.getScheduleText().isBlank()) {
+            courseClass.setScheduleText(request.getScheduleText().trim());
+        }
         courseClass.setRoomOrLink(request.getRoomOrLink() != null ? request.getRoomOrLink().trim() : null);
         courseClass.setStartDate(request.getStartDate());
-        courseClass.setEndDate(request.getEndDate());
         courseClass.setMaxStudents(request.getMaxStudents());
         courseClass.setStatus(request.getStatus());
         if (request.getTeacherId() != null) {
             courseClass.setTeacherId(request.getTeacherId());
+        }
+        if (request.getBannerUrl() != null) {
+            courseClass.setBannerUrl(request.getBannerUrl().trim().isEmpty() ? null : request.getBannerUrl().trim());
         }
 
         CourseClass updated = courseClassRepository.save(courseClass);

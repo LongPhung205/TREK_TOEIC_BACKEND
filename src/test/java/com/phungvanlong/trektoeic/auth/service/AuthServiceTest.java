@@ -10,7 +10,6 @@ import com.phungvanlong.trektoeic.account.repository.StudentProfileRepository;
 import com.phungvanlong.trektoeic.account.repository.UserProfileRepository;
 import com.phungvanlong.trektoeic.auth.dto.request.ForgotPasswordRequest;
 import com.phungvanlong.trektoeic.auth.dto.request.LoginRequest;
-import com.phungvanlong.trektoeic.auth.dto.request.RefreshTokenRequest;
 import com.phungvanlong.trektoeic.auth.dto.request.RegisterRequest;
 import com.phungvanlong.trektoeic.auth.dto.request.RegisterTempData;
 import com.phungvanlong.trektoeic.auth.dto.request.ResetPasswordRequest;
@@ -35,6 +34,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.LocalDateTime;
+import java.util.Locale;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -98,16 +98,18 @@ class AuthServiceTest {
     }
 
     @Test
-    void register_WhenPasswordMismatch_ShouldThrowException() {
+    void register_WhenEmailExists_ShouldThrowException() {
         RegisterRequest request = RegisterRequest.builder()
+                .fullName("Nguyen Van B")
                 .email("student@test.com")
                 .phoneNumber("0912345678")
                 .password("Password123@")
-                .rePassword("PasswordDifferent@")
                 .build();
 
+        when(accountRepository.existsByEmail("student@test.com")).thenReturn(true);
+
         AppException ex = assertThrows(AppException.class, () -> authService.register(request, "127.0.0.1"));
-        assertEquals(ErrorCode.PASSWORDS_DO_NOT_MATCH, ex.getErrorCode());
+        assertEquals(ErrorCode.EMAIL_EXISTED, ex.getErrorCode());
     }
 
     @Test
@@ -117,7 +119,6 @@ class AuthServiceTest {
                 .email("student@test.com")
                 .phoneNumber("0912345678")
                 .password("Password123@")
-                .rePassword("Password123@")
                 .targetScore(650)
                 .build();
 
@@ -131,7 +132,7 @@ class AuthServiceTest {
         assertNotNull(response);
         assertEquals("student@test.com", response.getEmail());
         verify(otpService).saveRegistrationData(eq("student@test.com"), any(RegisterTempData.class), eq(300L));
-        verify(emailService).sendOtpEmail("student@test.com", "Nguyen Van B", "123456");
+        verify(emailService).sendOtpEmail(eq("student@test.com"), eq("Nguyen Van B"), eq("123456"), any(Locale.class));
     }
 
     @Test
@@ -279,8 +280,8 @@ class AuthServiceTest {
 
     @Test
     void forgotPassword_WhenValidEmail_ShouldInvalidateOldTokensAndSendEmail() {
-        com.phungvanlong.trektoeic.auth.dto.request.ForgotPasswordRequest request = 
-                com.phungvanlong.trektoeic.auth.dto.request.ForgotPasswordRequest.builder()
+        ForgotPasswordRequest request = 
+                ForgotPasswordRequest.builder()
                 .email("student@test.com")
                 .build();
 
@@ -296,7 +297,7 @@ class AuthServiceTest {
 
         verify(passwordResetTokenRepository).invalidateActiveTokensByAccount(account);
         verify(passwordResetTokenRepository).save(any(PasswordResetToken.class));
-        verify(emailService).sendResetPasswordEmail(eq("student@test.com"), eq("Học viên"), anyString());
+        verify(emailService).sendResetPasswordEmail(eq("student@test.com"), eq("Học viên"), anyString(), any(Locale.class));
     }
 
     @Test

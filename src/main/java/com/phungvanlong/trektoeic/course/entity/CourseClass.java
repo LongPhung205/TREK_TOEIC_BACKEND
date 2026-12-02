@@ -14,6 +14,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -22,6 +23,11 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.LocalDate;
+import jakarta.persistence.CascadeType;
+import com.phungvanlong.trektoeic.schedule.entity.ClassSchedule;
+import com.phungvanlong.trektoeic.schedule.entity.ScheduledSession;
+import java.util.List;
+import java.util.ArrayList;
 
 /**
  * Specific scheduled class of a course.
@@ -56,6 +62,9 @@ public class CourseClass extends BaseAuditEntity {
     @Column(name = "class_name", nullable = false, length = 150)
     private String className;
 
+    @Column(name = "class_name_en", length = 150)
+    private String classNameEn;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "learning_format", nullable = false, length = 20)
     @Builder.Default
@@ -66,6 +75,9 @@ public class CourseClass extends BaseAuditEntity {
 
     @Column(name = "room_or_link", length = 255)
     private String roomOrLink;
+
+    @Column(name = "banner_url", length = 500)
+    private String bannerUrl;
 
     @Column(name = "start_date", nullable = false)
     private LocalDate startDate;
@@ -85,5 +97,12 @@ public class CourseClass extends BaseAuditEntity {
     @Column(name = "status", nullable = false, length = 20)
     @Builder.Default
     private ClassStatus status = ClassStatus.OPEN;
-}
 
+    @OneToMany(mappedBy = "courseClass", cascade = CascadeType.ALL, orphanRemoval = true)
+    @Builder.Default
+    private List<ClassSchedule> schedules = new ArrayList<>();
+
+    @OneToMany(mappedBy = "courseClass")
+    @Builder.Default
+    private List<ScheduledSession> sessions = new ArrayList<>();
+}

@@ -54,7 +54,6 @@ class AuthControllerTest {
                 .email("student@trektoeic.com")
                 .phoneNumber("0912345678")
                 .password("Password123@")
-                .rePassword("Password123@")
                 .targetScore(750)
                 .build();
 
@@ -81,7 +80,6 @@ class AuthControllerTest {
                 .email("not-an-email")
                 .phoneNumber("0912345678")
                 .password("Password123@")
-                .rePassword("Password123@")
                 .build();
 
         mockMvc.perform(post("/auth/register")

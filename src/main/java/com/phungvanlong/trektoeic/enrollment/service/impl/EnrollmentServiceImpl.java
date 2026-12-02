@@ -9,6 +9,7 @@ import com.phungvanlong.trektoeic.course.entity.Course;
 import com.phungvanlong.trektoeic.course.entity.CourseClass;
 import com.phungvanlong.trektoeic.course.enums.ClassStatus;
 import com.phungvanlong.trektoeic.course.repository.CourseClassRepository;
+import com.phungvanlong.trektoeic.course.service.ClassRegistrationWindow;
 import com.phungvanlong.trektoeic.enrollment.dto.request.CreateEnrollmentRequest;
 import com.phungvanlong.trektoeic.enrollment.dto.response.EnrollmentResponse;
 import com.phungvanlong.trektoeic.enrollment.entity.CourseEnrollment;
@@ -24,10 +25,13 @@ import com.phungvanlong.trektoeic.security.user.UserPrincipal;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Locale;
 
 import java.math.BigDecimal;
 import java.security.SecureRandom;
@@ -49,6 +53,7 @@ public class EnrollmentServiceImpl implements EnrollmentService {
 
     private final CourseEnrollmentRepository enrollmentRepository;
     private final CourseClassRepository courseClassRepository;
+    private final ClassRegistrationWindow registrationWindow;
     private final PromotionVoucherRepository promotionVoucherRepository;
     private final VoucherService voucherService;
     private final EnrollmentMapper enrollmentMapper;
@@ -68,6 +73,10 @@ public class EnrollmentServiceImpl implements EnrollmentService {
         // Acquire Pessimistic Write Lock on CourseClass to serialize concurrent registrations for this class
         CourseClass courseClass = courseClassRepository.findByIdWithLock(request.getClassId())
                 .orElseThrow(() -> new AppException(ErrorCode.CLASS_NOT_FOUND));
+
+        if (courseClass.getStartDate() != null && registrationWindow.isClosed(courseClass.getStartDate())) {
+            throw new AppException(ErrorCode.CLASS_NOT_OPEN);
+        }
 
         if (courseClass.getStatus() != ClassStatus.OPEN) {
             throw new AppException(ErrorCode.CLASS_NOT_OPEN);
@@ -118,13 +127,8 @@ public class EnrollmentServiceImpl implements EnrollmentService {
 
         // Generate collision-safe unique enrollment code
         String enrollmentCode = generateUniqueEnrollmentCode();
-        LocalDateTime holdExpiresAt = LocalDateTime.now().plusHours(24);
-        if (courseClass.getStartDate() != null) {
-            LocalDateTime classStartDateTime = courseClass.getStartDate().atStartOfDay();
-            if (classStartDateTime.isBefore(holdExpiresAt)) {
-                holdExpiresAt = classStartDateTime;
-            }
-        }
+        LocalDateTime holdExpiresAt = registrationWindow.holdExpiresAt(
+                courseClass.getStartDate(), registrationWindow.currentTime());
 
         CourseEnrollment enrollment = CourseEnrollment.builder()
                 .enrollmentCode(enrollmentCode)
@@ -144,6 +148,9 @@ public class EnrollmentServiceImpl implements EnrollmentService {
 
         CourseEnrollment savedEnrollment = enrollmentRepository.save(enrollment);
 
+        // Capture locale from HTTP thread before async event handling
+        Locale locale = LocaleContextHolder.getLocale();
+
         // Publish domain event for decoupled email notification
         eventPublisher.publishEvent(new EnrollmentCreatedEvent(
                 this,
@@ -154,7 +161,8 @@ public class EnrollmentServiceImpl implements EnrollmentService {
                 courseClass.getClassName(),
                 courseClass.getScheduleText(),
                 savedEnrollment.getFinalFee(),
-                savedEnrollment.getHoldExpiresAt()
+                savedEnrollment.getHoldExpiresAt(),
+                locale
         ));
 
         log.info("Created enrollment reservation code: {} for student: {} in class: {}",
@@ -271,9 +279,8 @@ public class EnrollmentServiceImpl implements EnrollmentService {
                 if (current > 0) {
                     courseClass.setCurrentStudents(current - 1);
                 }
-                if (courseClass.getStatus() == ClassStatus.FULL) {
-                    courseClass.setStatus(ClassStatus.OPEN);
-                }
+                courseClass.setStatus(registrationWindow.statusAfterSeatRelease(
+                        courseClass.getStatus(), courseClass.getStartDate()));
                 courseClassRepository.save(courseClass);
             }
 

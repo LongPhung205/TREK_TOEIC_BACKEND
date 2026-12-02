@@ -6,6 +6,8 @@ import com.phungvanlong.trektoeic.course.entity.Course;
 import com.phungvanlong.trektoeic.course.entity.CourseClass;
 import com.phungvanlong.trektoeic.course.repository.CourseClassRepository;
 import com.phungvanlong.trektoeic.enrollment.dto.request.ApplyVoucherRequest;
+import com.phungvanlong.trektoeic.enrollment.dto.request.UpdateVoucherRequest;
+import com.phungvanlong.trektoeic.enrollment.dto.response.AdminVoucherResponse;
 import com.phungvanlong.trektoeic.enrollment.dto.response.VoucherApplyResponse;
 import com.phungvanlong.trektoeic.enrollment.entity.PromotionVoucher;
 import com.phungvanlong.trektoeic.enrollment.enums.DiscountType;
@@ -26,6 +28,9 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -201,6 +206,68 @@ class VoucherServiceTest {
 
         AppException ex = assertThrows(AppException.class, () -> voucherService.applyVoucher(request));
         assertEquals(ErrorCode.VOUCHER_MIN_ORDER_NOT_MET, ex.getErrorCode());
+    }
+
+    @Test
+    void testUpdateVoucher_Success() {
+        when(promotionVoucherRepository.findByIdAndIsDeletedFalse(100L)).thenReturn(Optional.of(percentVoucher));
+        when(promotionVoucherRepository.save(any(PromotionVoucher.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        UpdateVoucherRequest updateRequest = UpdateVoucherRequest.builder()
+                .voucherName("Giảm 15% học phí siêu ưu đãi")
+                .discountType(DiscountType.PERCENT)
+                .discountValue(new BigDecimal("15.00"))
+                .maxDiscountAmount(new BigDecimal("600000.00"))
+                .minOrderValue(new BigDecimal("2000000.00"))
+                .startDate(LocalDateTime.now().minusDays(1))
+                .endDate(LocalDateTime.now().plusDays(20))
+                .usageLimit(150)
+                .build();
+
+        AdminVoucherResponse response = voucherService.updateVoucher(100L, updateRequest);
+
+        assertNotNull(response);
+        assertEquals("Giảm 15% học phí siêu ưu đãi", response.getVoucherName());
+        assertEquals(new BigDecimal("15.00"), response.getDiscountValue());
+        assertEquals(150, response.getUsageLimit());
+    }
+
+    @Test
+    void testUpdateVoucher_UsageLimitLessThanUsedCount_ThrowsException() {
+        percentVoucher.setUsedCount(25);
+        when(promotionVoucherRepository.findByIdAndIsDeletedFalse(100L)).thenReturn(Optional.of(percentVoucher));
+
+        UpdateVoucherRequest updateRequest = UpdateVoucherRequest.builder()
+                .voucherName("Cập nhật giảm giá")
+                .discountType(DiscountType.PERCENT)
+                .discountValue(new BigDecimal("10.00"))
+                .startDate(LocalDateTime.now().minusDays(1))
+                .endDate(LocalDateTime.now().plusDays(10))
+                .usageLimit(20) // 20 < 25 (usedCount)
+                .build();
+
+        AppException ex = assertThrows(AppException.class, () -> voucherService.updateVoucher(100L, updateRequest));
+        assertEquals(ErrorCode.VOUCHER_USAGE_LIMIT_INVALID, ex.getErrorCode());
+    }
+
+    @Test
+    void testDeleteVoucher_Success() {
+        when(promotionVoucherRepository.findByIdAndIsDeletedFalse(100L)).thenReturn(Optional.of(percentVoucher));
+        when(promotionVoucherRepository.save(any(PromotionVoucher.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        voucherService.deleteVoucher(100L);
+
+        assertTrue(percentVoucher.isDeleted());
+        assertEquals(VoucherStatus.DISABLED, percentVoucher.getStatus());
+        verify(promotionVoucherRepository).save(percentVoucher);
+    }
+
+    @Test
+    void testDeleteVoucher_NotFound_ThrowsException() {
+        when(promotionVoucherRepository.findByIdAndIsDeletedFalse(999L)).thenReturn(Optional.empty());
+
+        AppException ex = assertThrows(AppException.class, () -> voucherService.deleteVoucher(999L));
+        assertEquals(ErrorCode.VOUCHER_NOT_FOUND, ex.getErrorCode());
     }
 }
 

@@ -9,11 +9,11 @@ import com.phungvanlong.trektoeic.account.dto.response.AccountSessionResponse;
 import com.phungvanlong.trektoeic.account.dto.response.NotificationSettingResponse;
 import com.phungvanlong.trektoeic.account.enums.AuditActionType;
 import com.phungvanlong.trektoeic.account.service.AccountService;
-import com.phungvanlong.trektoeic.common.constant.MessageConstants;
 import com.phungvanlong.trektoeic.common.constant.PaginationConstants;
 import com.phungvanlong.trektoeic.common.dto.ApiResponse;
 import com.phungvanlong.trektoeic.common.dto.PageResponse;
 import com.phungvanlong.trektoeic.common.util.IpUtils;
+import com.phungvanlong.trektoeic.common.util.MessageUtils;
 import com.phungvanlong.trektoeic.common.util.SecurityUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -69,7 +69,7 @@ public class AccountController {
         String userAgent = IpUtils.getUserAgent(servletRequest);
 
         AccountProfileResponse response = accountService.updateProfile(accountId, request, clientIp, userAgent);
-        return ResponseEntity.ok(ApiResponse.success(MessageConstants.Account.UPDATE_PROFILE_SUCCESS, response));
+        return ResponseEntity.ok(ApiResponse.success(MessageUtils.getMessage("account.update_profile_success"), response));
     }
 
     @PostMapping(value = "/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -82,7 +82,7 @@ public class AccountController {
         String userAgent = IpUtils.getUserAgent(servletRequest);
 
         String avatarUrl = accountService.uploadAvatar(accountId, file, clientIp, userAgent);
-        return ResponseEntity.ok(ApiResponse.success(MessageConstants.Account.UPLOAD_AVATAR_SUCCESS, avatarUrl));
+        return ResponseEntity.ok(ApiResponse.success(MessageUtils.getMessage("account.upload_avatar_success"), avatarUrl));
     }
 
     @PostMapping("/change-password")
@@ -95,7 +95,7 @@ public class AccountController {
         String userAgent = IpUtils.getUserAgent(servletRequest);
 
         accountService.changePassword(accountId, request, clientIp, userAgent);
-        return ResponseEntity.ok(ApiResponse.success(MessageConstants.Account.CHANGE_PASSWORD_SUCCESS, null));
+        return ResponseEntity.ok(ApiResponse.success(MessageUtils.getMessage("account.change_password_success"), null));
     }
 
     @GetMapping("/sessions")
@@ -117,7 +117,7 @@ public class AccountController {
         String userAgent = IpUtils.getUserAgent(servletRequest);
 
         accountService.revokeSession(accountId, sessionId, clientIp, userAgent);
-        return ResponseEntity.ok(ApiResponse.success(MessageConstants.Account.REVOKE_SESSION_SUCCESS, null));
+        return ResponseEntity.ok(ApiResponse.success(MessageUtils.getMessage("account.revoke_session_success"), null));
     }
 
     @DeleteMapping("/sessions/other")
@@ -130,7 +130,7 @@ public class AccountController {
         String userAgent = IpUtils.getUserAgent(servletRequest);
 
         accountService.revokeOtherSessions(accountId, refreshToken, clientIp, userAgent);
-        return ResponseEntity.ok(ApiResponse.success(MessageConstants.Account.LOGOUT_ALL_SESSIONS_SUCCESS, null));
+        return ResponseEntity.ok(ApiResponse.success(MessageUtils.getMessage("account.logout_all_sessions_success"), null));
     }
 
     @GetMapping("/notification-settings")
@@ -152,7 +152,7 @@ public class AccountController {
 
         NotificationSettingResponse response = accountService.updateNotificationSettings(accountId, request, clientIp,
                 userAgent);
-        return ResponseEntity.ok(ApiResponse.success(MessageConstants.Account.UPDATE_NOTIFICATION_SUCCESS, response));
+        return ResponseEntity.ok(ApiResponse.success(MessageUtils.getMessage("account.update_notification_success"), response));
     }
 
     @GetMapping("/audit-logs")

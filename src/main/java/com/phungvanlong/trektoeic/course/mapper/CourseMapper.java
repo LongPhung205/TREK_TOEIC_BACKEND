@@ -7,10 +7,10 @@ import com.phungvanlong.trektoeic.course.dto.response.CourseSummaryResponse;
 import com.phungvanlong.trektoeic.course.entity.Course;
 import com.phungvanlong.trektoeic.course.entity.CourseCategory;
 import com.phungvanlong.trektoeic.course.entity.CourseClass;
-import com.phungvanlong.trektoeic.course.enums.ClassStatus;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -28,6 +28,7 @@ public class CourseMapper {
                 .id(category.getId())
                 .categoryCode(category.getCategoryCode())
                 .categoryName(category.getCategoryName())
+                .categoryNameEn(category.getCategoryNameEn() != null ? category.getCategoryNameEn() : category.getCategoryName())
                 .description(category.getDescription())
                 .build();
     }
@@ -41,23 +42,33 @@ public class CourseMapper {
         int remaining = Math.max(0, max - current);
 
         String teacherName = null;
+        String teacherAvatarUrl = null;
+        String teacherBio = null;
         if (courseClass.getTeacher() != null && courseClass.getTeacher().getUserProfile() != null) {
             teacherName = courseClass.getTeacher().getUserProfile().getFullName();
+            teacherAvatarUrl = courseClass.getTeacher().getUserProfile().getAvatarUrl();
+            teacherBio = courseClass.getTeacher().getUserProfile().getBio();
         }
 
         return CourseClassResponse.builder()
                 .id(courseClass.getId())
                 .courseId(courseClass.getCourse() != null ? courseClass.getCourse().getId() : null)
                 .courseName(courseClass.getCourse() != null ? courseClass.getCourse().getCourseName() : null)
+                .courseNameEn(courseClass.getCourse() != null ? courseClass.getCourse().getCourseNameEn() : null)
                 .courseBannerUrl(courseClass.getCourse() != null ? courseClass.getCourse().getBannerUrl() : null)
+                .bannerUrl(courseClass.getBannerUrl() != null && !courseClass.getBannerUrl().isBlank() ? courseClass.getBannerUrl() : (courseClass.getCourse() != null ? courseClass.getCourse().getBannerUrl() : null))
                 .teacherId(courseClass.getTeacherId())
                 .teacherName(teacherName)
+                .teacherAvatarUrl(teacherAvatarUrl)
+                .teacherBio(teacherBio)
                 .classCode(courseClass.getClassCode())
                 .className(courseClass.getClassName())
+                .classNameEn(courseClass.getClassNameEn())
                 .learningFormat(courseClass.getLearningFormat())
                 .scheduleText(courseClass.getScheduleText())
                 .roomOrLink(courseClass.getRoomOrLink())
                 .startDate(courseClass.getStartDate())
+                .firstSessionDate(courseClass.getStartDate())
                 .endDate(courseClass.getEndDate())
                 .maxStudents(max)
                 .currentStudents(current)
@@ -67,6 +78,10 @@ public class CourseMapper {
     }
 
     public CourseSummaryResponse toSummaryResponse(Course course, int openClassesCount) {
+        return toSummaryResponse(course, openClassesCount, Collections.emptyList());
+    }
+
+    public CourseSummaryResponse toSummaryResponse(Course course, int openClassesCount, List<CourseClassResponse> classes) {
         if (course == null) {
             return null;
         }
@@ -74,8 +89,10 @@ public class CourseMapper {
                 .id(course.getId())
                 .courseCode(course.getCourseCode())
                 .courseName(course.getCourseName())
+                .courseNameEn(course.getCourseNameEn())
                 .categoryId(course.getCategory() != null ? course.getCategory().getId() : null)
                 .categoryName(course.getCategory() != null ? course.getCategory().getCategoryName() : null)
+                .categoryNameEn(course.getCategory() != null ? (course.getCategory().getCategoryNameEn() != null ? course.getCategory().getCategoryNameEn() : course.getCategory().getCategoryName()) : null)
                 .targetScore(course.getTargetScore())
                 .durationWeeks(course.getDurationWeeks())
                 .totalSessions(course.getTotalSessions())
@@ -84,6 +101,7 @@ public class CourseMapper {
                 .bannerUrl(course.getBannerUrl())
                 .status(course.getStatus())
                 .openClassesCount(openClassesCount)
+                .classes(classes != null ? classes : Collections.emptyList())
                 .build();
     }
 
@@ -102,8 +120,10 @@ public class CourseMapper {
                 .id(course.getId())
                 .courseCode(course.getCourseCode())
                 .courseName(course.getCourseName())
+                .courseNameEn(course.getCourseNameEn())
                 .categoryId(course.getCategory() != null ? course.getCategory().getId() : null)
                 .categoryName(course.getCategory() != null ? course.getCategory().getCategoryName() : null)
+                .categoryNameEn(course.getCategory() != null ? (course.getCategory().getCategoryNameEn() != null ? course.getCategory().getCategoryNameEn() : course.getCategory().getCategoryName()) : null)
                 .targetScore(course.getTargetScore())
                 .durationWeeks(course.getDurationWeeks())
                 .totalSessions(course.getTotalSessions())

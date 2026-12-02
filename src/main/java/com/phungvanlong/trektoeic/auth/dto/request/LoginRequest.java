@@ -12,10 +12,10 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class LoginRequest {
 
-    @NotBlank(message = "Email hoặc Số điện thoại không được để trống")
+    @NotBlank(message = "{validation.not_blank}")
     private String identifier;
 
-    @NotBlank(message = "Mật khẩu không được để trống")
+    @NotBlank(message = "{validation.not_blank}")
     private String password;
 
     @Builder.Default

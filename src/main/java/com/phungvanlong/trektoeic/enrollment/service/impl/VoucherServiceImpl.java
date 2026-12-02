@@ -7,6 +7,7 @@ import com.phungvanlong.trektoeic.course.entity.CourseClass;
 import com.phungvanlong.trektoeic.course.repository.CourseClassRepository;
 import com.phungvanlong.trektoeic.enrollment.dto.request.ApplyVoucherRequest;
 import com.phungvanlong.trektoeic.enrollment.dto.request.CreateVoucherRequest;
+import com.phungvanlong.trektoeic.enrollment.dto.request.UpdateVoucherRequest;
 import com.phungvanlong.trektoeic.enrollment.dto.response.AdminVoucherResponse;
 import com.phungvanlong.trektoeic.enrollment.dto.response.VoucherApplyResponse;
 import com.phungvanlong.trektoeic.enrollment.entity.PromotionVoucher;
@@ -169,6 +170,46 @@ public class VoucherServiceImpl implements VoucherService {
         PromotionVoucher updated = promotionVoucherRepository.save(voucher);
         log.info("Toggled voucher {} status to {}", updated.getVoucherCode(), updated.getStatus());
         return toAdminVoucherResponse(updated);
+    }
+
+    @Override
+    @Transactional
+    public AdminVoucherResponse updateVoucher(Long voucherId, UpdateVoucherRequest request) {
+        PromotionVoucher voucher = promotionVoucherRepository.findByIdAndIsDeletedFalse(voucherId)
+                .orElseThrow(() -> new AppException(ErrorCode.VOUCHER_NOT_FOUND));
+
+        if (request.getEndDate().isBefore(request.getStartDate())) {
+            throw new AppException(ErrorCode.VOUCHER_DATE_INVALID);
+        }
+
+        if (request.getUsageLimit() < voucher.getUsedCount()) {
+            throw new AppException(ErrorCode.VOUCHER_USAGE_LIMIT_INVALID);
+        }
+
+        voucher.setVoucherName(request.getVoucherName());
+        voucher.setDiscountType(request.getDiscountType());
+        voucher.setDiscountValue(request.getDiscountValue());
+        voucher.setMaxDiscountAmount(request.getMaxDiscountAmount());
+        voucher.setMinOrderValue(request.getMinOrderValue());
+        voucher.setStartDate(request.getStartDate());
+        voucher.setEndDate(request.getEndDate());
+        voucher.setUsageLimit(request.getUsageLimit());
+
+        PromotionVoucher updated = promotionVoucherRepository.save(voucher);
+        log.info("Updated promotional voucher: {} - {}", updated.getVoucherCode(), updated.getVoucherName());
+        return toAdminVoucherResponse(updated);
+    }
+
+    @Override
+    @Transactional
+    public void deleteVoucher(Long voucherId) {
+        PromotionVoucher voucher = promotionVoucherRepository.findByIdAndIsDeletedFalse(voucherId)
+                .orElseThrow(() -> new AppException(ErrorCode.VOUCHER_NOT_FOUND));
+
+        voucher.setDeleted(true);
+        voucher.setStatus(VoucherStatus.DISABLED);
+        promotionVoucherRepository.save(voucher);
+        log.info("Soft deleted promotional voucher id: {}, code: {}", voucherId, voucher.getVoucherCode());
     }
 
     private AdminVoucherResponse toAdminVoucherResponse(PromotionVoucher v) {

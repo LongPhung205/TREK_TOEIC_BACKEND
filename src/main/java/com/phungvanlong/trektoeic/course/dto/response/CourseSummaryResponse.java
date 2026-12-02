@@ -8,6 +8,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 /**
  * Summary card response DTO for Course Catalog (DK01).
@@ -22,8 +23,10 @@ public class CourseSummaryResponse {
     private Long id;
     private String courseCode;
     private String courseName;
+    private String courseNameEn;
     private Long categoryId;
     private String categoryName;
+    private String categoryNameEn;
     private Integer targetScore;
     private Integer durationWeeks;
     private Integer totalSessions;
@@ -32,5 +35,6 @@ public class CourseSummaryResponse {
     private String bannerUrl;
     private CourseStatus status;
     private int openClassesCount;
+    private List<CourseClassResponse> classes;
 }
 

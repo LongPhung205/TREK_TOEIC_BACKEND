@@ -24,8 +24,10 @@ public class CourseDetailResponse {
     private Long id;
     private String courseCode;
     private String courseName;
+    private String courseNameEn;
     private Long categoryId;
     private String categoryName;
+    private String categoryNameEn;
     private Integer targetScore;
     private Integer durationWeeks;
     private Integer totalSessions;

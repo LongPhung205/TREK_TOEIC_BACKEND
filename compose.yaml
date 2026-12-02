@@ -2,7 +2,7 @@ name: trek_toeic
 
 services:
   postgres:
-    image: 'postgres:16-alpine'
+    image: 'pgvector/pgvector:pg16'
     container_name: trek_toeic_postgres
     environment:
       - 'POSTGRES_DB=trek_toeic_db'
@@ -20,6 +20,18 @@ services:
       - '6379:6379'
     volumes:
       - redis_data:/data
+
+  livekit-server:
+    image: livekit/livekit-server:latest
+    container_name: trek_toeic_livekit
+    ports:
+      - '7880:7880'
+      - '7881:7881'
+      - '7882:7882/udp'
+    volumes:
+      - ./livekit.yaml:/livekit.yaml
+    command: --config /livekit.yaml
+    restart: unless-stopped
 
 volumes:
   postgres_data:

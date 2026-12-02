@@ -2,6 +2,7 @@ package com.phungvanlong.trektoeic.course.controller;
 
 import com.phungvanlong.trektoeic.common.dto.ApiResponse;
 import com.phungvanlong.trektoeic.common.storage.FileStorageService;
+import com.phungvanlong.trektoeic.common.util.MessageUtils;
 import com.phungvanlong.trektoeic.course.dto.request.CreateClassRequest;
 import com.phungvanlong.trektoeic.course.dto.request.UpdateClassRequest;
 import com.phungvanlong.trektoeic.course.dto.request.CreateCourseRequest;
@@ -50,7 +51,7 @@ public class AdminCourseController {
     @Operation(summary = "Tải lên ảnh banner khóa học lên MinIO Storage", description = "Tải ảnh JPG/PNG/WEBP tối đa 5MB lên MinIO S3 bucket trek-toeic/courses")
     public ResponseEntity<ApiResponse<String>> uploadBanner(@RequestParam("file") MultipartFile file) {
         String bannerUrl = fileStorageService.uploadFile("courses", file);
-        return ResponseEntity.ok(ApiResponse.success("Tải ảnh banner lên MinIO thành công", bannerUrl));
+        return ResponseEntity.ok(ApiResponse.success(MessageUtils.getMessage("course.upload_banner_success"), bannerUrl));
     }
 
     @PostMapping
@@ -59,7 +60,7 @@ public class AdminCourseController {
             @Valid @RequestBody CreateCourseRequest request) {
         CourseDetailResponse response = courseService.createCourse(request);
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.success("Tạo khóa học mới thành công", response));
+                .body(ApiResponse.success(MessageUtils.getMessage("course.create_course_success"), response));
     }
 
     @PutMapping("/{id}")
@@ -68,14 +69,14 @@ public class AdminCourseController {
             @PathVariable Long id,
             @Valid @RequestBody UpdateCourseRequest request) {
         CourseDetailResponse response = courseService.updateCourse(id, request);
-        return ResponseEntity.ok(ApiResponse.success("Cập nhật thông tin khóa học thành công", response));
+        return ResponseEntity.ok(ApiResponse.success(MessageUtils.getMessage("course.update_course_success"), response));
     }
 
     @DeleteMapping("/{id}")
     @Operation(summary = "Xóa khóa học")
     public ResponseEntity<ApiResponse<Void>> deleteCourse(@PathVariable Long id) {
         courseService.deleteCourse(id);
-        return ResponseEntity.ok(ApiResponse.success("Xóa khóa học thành công", null));
+        return ResponseEntity.ok(ApiResponse.success(MessageUtils.getMessage("course.delete_course_success"), null));
     }
 
     @PostMapping("/{courseId}/classes")
@@ -85,7 +86,7 @@ public class AdminCourseController {
             @Valid @RequestBody CreateClassRequest request) {
         CourseClassResponse response = courseService.createClass(courseId, request);
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.success("Mở lớp học mới thành công", response));
+                .body(ApiResponse.success(MessageUtils.getMessage("course.create_class_success"), response));
     }
 
     @PutMapping("/classes/{classId}")
@@ -94,7 +95,7 @@ public class AdminCourseController {
             @PathVariable Long classId,
             @Valid @RequestBody UpdateClassRequest request) {
         CourseClassResponse response = courseService.updateClass(classId, request);
-        return ResponseEntity.ok(ApiResponse.success("Cập nhật thông tin lớp học thành công", response));
+        return ResponseEntity.ok(ApiResponse.success(MessageUtils.getMessage("course.update_class_success"), response));
     }
 
     @PatchMapping("/classes/{classId}/status")
@@ -103,14 +104,14 @@ public class AdminCourseController {
             @PathVariable Long classId,
             @RequestParam ClassStatus status) {
         CourseClassResponse response = courseService.updateClassStatus(classId, status);
-        return ResponseEntity.ok(ApiResponse.success("Cập nhật trạng thái lớp học thành công", response));
+        return ResponseEntity.ok(ApiResponse.success(MessageUtils.getMessage("course.update_class_status_success"), response));
     }
 
     @DeleteMapping("/classes/{classId}")
     @Operation(summary = "Xóa lớp học")
     public ResponseEntity<ApiResponse<Void>> deleteClass(@PathVariable Long classId) {
         courseService.deleteClass(classId);
-        return ResponseEntity.ok(ApiResponse.success("Xóa lớp học thành công", null));
+        return ResponseEntity.ok(ApiResponse.success(MessageUtils.getMessage("course.delete_class_success"), null));
     }
 
     @GetMapping("/teachers")

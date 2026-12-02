@@ -1,0 +1,10 @@
+.git
+.idea
+.vscode
+target
+.env
+.env.*
+*.log
+src/main/resources/application-dev.properties
+src/main/resources/application-local.properties
+src/main/resources/application-secret.properties

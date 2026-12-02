@@ -12,23 +12,37 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
+import java.time.LocalDate;
 import java.util.Optional;
+import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Modifying;
+import java.time.LocalDate;
+import java.util.Collection;
 
 /**
  * Spring Data JPA repository for CourseClass with Pessimistic Locking support.
  */
 @Repository
-public interface CourseClassRepository extends JpaRepository<CourseClass, Long> {
+public interface CourseClassRepository extends JpaRepository<CourseClass, Long>, JpaSpecificationExecutor<CourseClass> {
 
+    @EntityGraph(attributePaths = {"teacher", "teacher.userProfile", "course"})
     List<CourseClass> findByCourseIdAndIsDeletedFalseOrderByStartDateAsc(Long courseId);
 
+    List<CourseClass> findByCourseIdOrderByStartDateAsc(Long courseId);
+
+    @EntityGraph(attributePaths = {"teacher", "teacher.userProfile", "course"})
     List<CourseClass> findByCourseIdAndStatusAndIsDeletedFalseOrderByStartDateAsc(Long courseId, ClassStatus status);
 
+    @EntityGraph(attributePaths = {"teacher", "teacher.userProfile", "course"})
     Optional<CourseClass> findByIdAndIsDeletedFalse(Long id);
 
+    @EntityGraph(attributePaths = {"teacher", "teacher.userProfile", "course"})
     Optional<CourseClass> findByClassCodeAndIsDeletedFalse(String classCode);
 
     boolean existsByClassCodeAndIsDeletedFalse(String classCode);
+
+    boolean existsByClassCode(String classCode);
 
     /**
      * Fetch CourseClass using Pessimistic Write Lock (SELECT ... FOR UPDATE) to prevent
@@ -46,6 +60,20 @@ public interface CourseClassRepository extends JpaRepository<CourseClass, Long> 
 
     long countByIsDeletedFalse();
 
+    @Modifying
+    @Query("UPDATE CourseClass c SET c.status = :newStatus WHERE c.startDate <= :today AND c.status IN :eligibleStatuses AND c.isDeleted = false")
+    int autoTransitionClassesToStatus(@Param("today") LocalDate today,
+                                      @Param("eligibleStatuses") Collection<ClassStatus> eligibleStatuses,
+                                      @Param("newStatus") ClassStatus newStatus);
+
+    @Modifying
+    @Query("UPDATE CourseClass c SET c.status = :closedStatus WHERE c.startDate > :today AND c.startDate <= :lastRegistrationDate AND c.status IN :eligibleStatuses AND c.isDeleted = false")
+    int closeRegistrationForUpcomingClasses(@Param("today") LocalDate today,
+                                            @Param("lastRegistrationDate") LocalDate lastRegistrationDate,
+                                            @Param("eligibleStatuses") Collection<ClassStatus> eligibleStatuses,
+                                            @Param("closedStatus") ClassStatus closedStatus);
+
+    @EntityGraph(attributePaths = {"teacher", "teacher.userProfile", "course"})
     List<CourseClass> findByIsDeletedFalseOrderByStartDateAsc();
 
     /**
@@ -53,4 +81,19 @@ public interface CourseClassRepository extends JpaRepository<CourseClass, Long> 
      */
     @Query("SELECT c.course.id, COUNT(c) FROM CourseClass c WHERE c.course.id IN :courseIds AND c.status = :status AND c.isDeleted = false GROUP BY c.course.id")
     List<Object[]> countOpenClassesByCourseIds(@Param("courseIds") List<Long> courseIds, @Param("status") ClassStatus status);
+
+    @Query("SELECT c.course.id, COUNT(c) FROM CourseClass c WHERE c.course.id IN :courseIds AND c.status = :status AND c.startDate > :today AND c.isDeleted = false GROUP BY c.course.id")
+    List<Object[]> countUpcomingOpenClassesByCourseIds(@Param("courseIds") List<Long> courseIds,
+                                                        @Param("status") ClassStatus status,
+                                                        @Param("today") LocalDate today);
+
+    @EntityGraph(attributePaths = {"teacher", "teacher.userProfile", "course"})
+    List<CourseClass> findByCourseIdInAndIsDeletedFalseOrderByStartDateAsc(List<Long> courseIds);
+
+    @EntityGraph(attributePaths = {"teacher", "teacher.userProfile", "course"})
+    List<CourseClass> findByTeacherIdAndIsDeletedFalseOrderByStartDateAsc(Long teacherId);
+
+    long countByTeacherIdAndStatusAndIsDeletedFalse(Long teacherId, ClassStatus status);
+
+    long countByTeacherIdAndIsDeletedFalse(Long teacherId);
 }

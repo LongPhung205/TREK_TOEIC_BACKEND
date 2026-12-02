@@ -3,13 +3,9 @@ package com.phungvanlong.trektoeic.account.service;
 import com.phungvanlong.trektoeic.account.dto.request.ChangePasswordRequest;
 import com.phungvanlong.trektoeic.account.dto.request.UpdateProfileRequest;
 import com.phungvanlong.trektoeic.account.dto.response.AccountProfileResponse;
-import com.phungvanlong.trektoeic.account.dto.response.StudentProfileResponse;
 import com.phungvanlong.trektoeic.account.entity.Account;
-import com.phungvanlong.trektoeic.account.entity.AccountAuditLog;
 import com.phungvanlong.trektoeic.account.entity.Role;
 import com.phungvanlong.trektoeic.account.entity.StudentProfile;
-import com.phungvanlong.trektoeic.account.entity.TeacherProfile;
-import com.phungvanlong.trektoeic.account.entity.UserNotificationSetting;
 import com.phungvanlong.trektoeic.account.entity.UserProfile;
 import com.phungvanlong.trektoeic.account.enums.AccountStatus;
 import com.phungvanlong.trektoeic.account.enums.Gender;
@@ -38,6 +34,7 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.LocalDate;
+import java.util.Locale;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -173,7 +170,7 @@ class AccountServiceTest {
 
         assertEquals("hashedNewPassword", studentAccount.getPasswordHash());
         verify(accountRepository).save(studentAccount);
-        verify(emailService).sendPasswordChangedAlertEmail(eq("student@test.com"), eq("Nguyen Van A"), anyString(), eq("127.0.0.1"), eq("Chrome"));
+        verify(emailService).sendPasswordChangedAlertEmail(eq("student@test.com"), eq("Nguyen Van A"), anyString(), eq("127.0.0.1"), eq("Chrome"), any(Locale.class));
     }
 
     @Test

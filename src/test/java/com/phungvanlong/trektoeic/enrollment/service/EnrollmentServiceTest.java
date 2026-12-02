@@ -6,6 +6,7 @@ import com.phungvanlong.trektoeic.course.entity.Course;
 import com.phungvanlong.trektoeic.course.entity.CourseClass;
 import com.phungvanlong.trektoeic.course.enums.ClassStatus;
 import com.phungvanlong.trektoeic.course.repository.CourseClassRepository;
+import com.phungvanlong.trektoeic.course.service.ClassRegistrationWindow;
 import com.phungvanlong.trektoeic.enrollment.dto.request.CreateEnrollmentRequest;
 import com.phungvanlong.trektoeic.enrollment.dto.response.EnrollmentResponse;
 import com.phungvanlong.trektoeic.enrollment.entity.CourseEnrollment;
@@ -25,7 +26,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
 
 import java.math.BigDecimal;
-import java.util.List;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -34,6 +36,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -57,6 +61,9 @@ class EnrollmentServiceTest {
     @Mock
     private ApplicationEventPublisher eventPublisher;
 
+    @Mock
+    private ClassRegistrationWindow registrationWindow;
+
     @InjectMocks
     private EnrollmentServiceImpl enrollmentService;
 
@@ -66,6 +73,7 @@ class EnrollmentServiceTest {
 
     @BeforeEach
     void setUp() {
+        lenient().when(registrationWindow.isClosed(any())).thenReturn(false);
         testCourse = Course.builder()
                 .id(1L)
                 .courseName("Khóa TOEIC Chuyên Sâu 650+")
@@ -91,6 +99,40 @@ class EnrollmentServiceTest {
                 .studentEmail("nguyenvana@gmail.com")
                 .termsAgreed(true)
                 .build();
+    }
+
+    @Test
+    void createEnrollmentRejectsAtCutoff() {
+        testClass.setStartDate(LocalDate.of(2027, 1, 10));
+        when(courseClassRepository.findByIdWithLock(10L)).thenReturn(Optional.of(testClass));
+        when(registrationWindow.isClosed(testClass.getStartDate())).thenReturn(true);
+
+        AppException exception = assertThrows(AppException.class,
+                () -> enrollmentService.createEnrollment(1L, validRequest));
+
+        assertEquals(ErrorCode.CLASS_NOT_OPEN, exception.getErrorCode());
+        verify(enrollmentRepository, never()).save(any(CourseEnrollment.class));
+    }
+
+    @Test
+    void createEnrollmentUsesCutoffAsHoldExpiry() {
+        testClass.setStartDate(LocalDate.of(2027, 1, 10));
+        LocalDateTime expectedExpiry = LocalDateTime.of(2027, 1, 9, 0, 0);
+        when(registrationWindow.currentTime()).thenReturn(LocalDateTime.of(2027, 1, 8, 12, 0));
+        when(registrationWindow.holdExpiresAt(eq(testClass.getStartDate()), any())).thenReturn(expectedExpiry);
+        when(courseClassRepository.findByIdWithLock(10L)).thenReturn(Optional.of(testClass));
+        when(enrollmentRepository.existsActiveEnrollment(eq(10L), eq(1L), eq("nguyenvana@gmail.com"), eq("0987654321"), any()))
+                .thenReturn(false);
+        when(enrollmentRepository.existsByEnrollmentCode(any())).thenReturn(false);
+        when(enrollmentRepository.save(any(CourseEnrollment.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(enrollmentMapper.toResponse(any())).thenReturn(EnrollmentResponse.builder().build());
+
+        enrollmentService.createEnrollment(1L, validRequest);
+
+        org.mockito.ArgumentCaptor<CourseEnrollment> captor = org.mockito.ArgumentCaptor.forClass(CourseEnrollment.class);
+        verify(enrollmentRepository).save(captor.capture());
+        assertEquals(expectedExpiry, captor.getValue().getHoldExpiresAt());
+        verify(registrationWindow).holdExpiresAt(eq(testClass.getStartDate()), any());
     }
 
     @Test

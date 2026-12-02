@@ -19,6 +19,7 @@ public class CourseCategoryResponse {
     private Long id;
     private String categoryCode;
     private String categoryName;
+    private String categoryNameEn;
     private String description;
 }
 
