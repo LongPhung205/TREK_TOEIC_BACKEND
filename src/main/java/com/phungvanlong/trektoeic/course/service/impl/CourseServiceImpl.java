@@ -42,6 +42,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -58,6 +59,7 @@ import java.util.stream.Collectors;
 @Slf4j
 @Transactional(readOnly = true)
 public class CourseServiceImpl implements CourseService {
+    private static final ZoneId BUSINESS_TIME_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
 
     private final CourseRepository courseRepository;
     private final CourseCategoryRepository courseCategoryRepository;
@@ -93,7 +95,10 @@ public class CourseServiceImpl implements CourseService {
         Map<Long, Integer> openClassCountMap = new HashMap<>();
         Map<Long, List<CourseClassResponse>> courseClassesMap = new HashMap<>();
         if (!courseIds.isEmpty()) {
-            List<Object[]> counts = courseClassRepository.countOpenClassesByCourseIds(courseIds, ClassStatus.OPEN);
+            List<Object[]> counts = filter != null && filter.isUpcomingOnly()
+                    ? courseClassRepository.countUpcomingOpenClassesByCourseIds(
+                            courseIds, ClassStatus.OPEN, LocalDate.now(BUSINESS_TIME_ZONE))
+                    : courseClassRepository.countOpenClassesByCourseIds(courseIds, ClassStatus.OPEN);
             for (Object[] row : counts) {
                 Long cId = (Long) row[0];
                 Number count = (Number) row[1];
@@ -102,6 +107,14 @@ public class CourseServiceImpl implements CourseService {
 
             List<CourseClass> classes = courseClassRepository.findByCourseIdInAndIsDeletedFalseOrderByStartDateAsc(courseIds);
             for (CourseClass cc : classes) {
+                if (filter != null && filter.isUpcomingOnly()
+                        && (cc.getStartDate() == null
+                                || !cc.getStartDate().isAfter(LocalDate.now(BUSINESS_TIME_ZONE))
+                                || cc.getStatus() == ClassStatus.IN_PROGRESS
+                                || (filter.getLearningFormat() != null
+                                        && cc.getLearningFormat() != filter.getLearningFormat()))) {
+                    continue;
+                }
                 if (cc.getCourse() != null && cc.getCourse().getId() != null) {
                     courseClassesMap.computeIfAbsent(cc.getCourse().getId(), k -> new ArrayList<>())
                             .add(courseMapper.toClassResponse(cc));

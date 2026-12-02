@@ -19,7 +19,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
-
+import java.util.Collections;
 @Service
 @ConditionalOnProperty(name = "rag.enabled", havingValue = "true")
 public class ConversationMemoryService {
@@ -54,7 +54,7 @@ public class ConversationMemoryService {
                 .orElseThrow(ConversationMemoryService::missing);
         List<ConversationMessage> recent = new ArrayList<>(
                 messages.findTop6ByConversationIdOrderByPositionDesc(id));
-        java.util.Collections.reverse(recent);
+        Collections.reverse(recent);
         List<Turn> turns = recent.stream().map(message -> new Turn(message.getQuestion(), message.getAnswer(),
                 message.getSourceContext() == null ? List.of()
                         : json.convertValue(message.getSourceContext(),

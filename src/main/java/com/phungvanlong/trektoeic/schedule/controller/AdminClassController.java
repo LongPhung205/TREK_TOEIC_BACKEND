@@ -125,6 +125,17 @@ public class AdminClassController {
                 .build());
     }
 
+    @GetMapping("/next-code")
+    @Operation(summary = "Suggest the next class code for a course")
+    public ResponseEntity<ApiResponse<String>> getNextClassCode(@RequestParam Long courseId) {
+        String classCode = schedulerService.getNextClassCode(courseId);
+        return ResponseEntity.ok(ApiResponse.<String>builder()
+                .code(1000)
+                .message("Suggested next class code")
+                .data(classCode)
+                .build());
+    }
+
     @PutMapping("/{classId}")
     @Operation(summary = "Cập nhật thông tin lớp học và tái tạo lịch học")
     public ResponseEntity<ApiResponse<ClassSummaryResponse>> updateClass(

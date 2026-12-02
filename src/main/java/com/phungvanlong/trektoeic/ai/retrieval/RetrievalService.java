@@ -52,7 +52,7 @@ public class RetrievalService {
     }
 
     public RetrievalResult retrieveWithIntent(String original, MetadataFilter filters, String history) {
-        log.debug("RAG chunk search started strategy={}", config.advancedEnabled() ? "hybrid" : "vector");
+       
         var analysis = timed("contributor", () -> rewriter.analyze(original, history));
         metrics.counter("rag.retrieval.intent", "intent", analysis.classification().intent().name(),
                 "category", analysis.classification().categoryHint() == null
@@ -67,6 +67,7 @@ public class RetrievalService {
             metrics.counter("rag.retrieval.outcome", "sources", "skipped_general").increment();
             return new RetrievalResult(List.of(), true);
         }
+         log.debug("RAG chunk search started strategy={}", config.advancedEnabled() ? "hybrid" : "vector");
 
         int limit = config.advancedEnabled() ? HybridRetriever.MAX_RERANK_CANDIDATES : 5;
         List<VectorStore.Hit> lexical = config.advancedEnabled()

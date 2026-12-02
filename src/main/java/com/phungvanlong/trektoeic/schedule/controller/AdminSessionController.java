@@ -22,7 +22,7 @@ import java.time.LocalTime;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/v1/admin/sessions")
+@RequestMapping({"/api/v1/admin/sessions", "/admin/sessions"})
 @RequiredArgsConstructor
 @Tag(name = "Admin Sessions Coordination", description = "Endpoints for Teacher Substitution, Rescheduling and Make-up Sessions (LH-M02)")
 @PreAuthorize("hasRole('ADMIN')")

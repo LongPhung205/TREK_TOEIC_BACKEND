@@ -39,9 +39,11 @@ public class CourseController {
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<CourseSummaryResponse>>> getCourses(
             @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) Long courseId,
             @RequestParam(required = false) Integer targetScore,
             @RequestParam(required = false) Long categoryId,
             @RequestParam(required = false) LearningFormat learningFormat,
+            @RequestParam(defaultValue = "false") boolean upcomingOnly,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "15") int size,
             @RequestParam(defaultValue = "createdAt") String sortBy,
@@ -49,9 +51,11 @@ public class CourseController {
     ) {
         CourseFilterRequest filter = CourseFilterRequest.builder()
                 .keyword(keyword)
+                .courseId(courseId)
                 .targetScore(targetScore)
                 .categoryId(categoryId)
                 .learningFormat(learningFormat)
+                .upcomingOnly(upcomingOnly)
                 .page(page)
                 .size(size)
                 .sortBy(sortBy)

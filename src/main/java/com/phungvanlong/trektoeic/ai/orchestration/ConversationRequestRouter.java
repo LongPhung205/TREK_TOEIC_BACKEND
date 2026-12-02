@@ -101,7 +101,7 @@ public final class ConversationRequestRouter {
         return route(question, turns, null);
     }
 
-    public static Plan route(String question, List<ConversationMemoryService.Turn> turns,
+        public static Plan route(String question, List<ConversationMemoryService.Turn> turns,
                              ConversationContextState contextState) {
         String normalized = stripAccents(question);
         OptionReferenceResolver.Resolution optionReference = OptionReferenceResolver.resolve(question);
