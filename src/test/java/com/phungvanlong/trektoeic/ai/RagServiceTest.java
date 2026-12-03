@@ -14,7 +14,6 @@ import com.phungvanlong.trektoeic.ai.config.RagConfig;
 import com.phungvanlong.trektoeic.ai.generation.MuseAiService;
 import com.phungvanlong.trektoeic.ai.generation.MuseQueryRewriteResponse;
 
-import dev.langchain4j.model.openai.OpenAiChatModel;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Optional;
@@ -26,7 +25,7 @@ class RagServiceTest {
     private final VectorStore store = mock(VectorStore.class);
     private final CohereEmbeddings cohere = mock(CohereEmbeddings.class);
     private final AnswerGenerator generator = mock(AnswerGenerator.class);
-    private final OpenAiChatModel contributor = mock(OpenAiChatModel.class);
+    private final MuseAiService contributor = mock(MuseAiService.class);
     private final MuseAiService queryRewriter = mock(MuseAiService.class);
     private final io.micrometer.core.instrument.simple.SimpleMeterRegistry metrics =
             new io.micrometer.core.instrument.simple.SimpleMeterRegistry();
@@ -40,7 +39,7 @@ class RagServiceTest {
     void malformedContributorResponseFallsBackAndSkipsStandardWithoutSources() {
         String question = "What does 'invoice' mean?";
         float[] vector = {1};
-        when(contributor.chat(anyString())).thenReturn("not JSON");
+        when(contributor.completeText(anyString())).thenReturn("not JSON");
         when(cohere.query(question)).thenReturn(vector);
         when(store.search(vector, 0.45, null, 5, null, CohereEmbeddings.DIMENSION)).thenReturn(List.of());
 
@@ -56,7 +55,7 @@ class RagServiceTest {
         float[] revised = {1};
         float[] original = {2};
         var source = new VectorStore.Source(5, "vocabulary.md", null);
-        when(contributor.chat(anyString())).thenReturn("""
+        when(contributor.completeText(anyString())).thenReturn("""
                 {"intent":"TOEIC_EXPLANATION","retrievalQuery":"invoice definition"}
                 """);
         var rewritten = new MuseQueryRewriteResponse();
@@ -96,7 +95,7 @@ class RagServiceTest {
         when(store.find(anyString())).thenReturn(7L);
         when(store.embeddingContract(7L)).thenReturn(new VectorStore.EmbeddingContract("embed-v3.0", 1024));
         when(cohere.modelName()).thenReturn("embed-v4.0");
-        when(contributor.chat(anyString())).thenThrow(new IllegalStateException("optional classifier unavailable"));
+        when(contributor.completeText(anyString())).thenThrow(new IllegalStateException("optional classifier unavailable"));
         when(cohere.documents(anyList())).thenReturn(List.of(new float[CohereEmbeddings.DIMENSION]));
         when(store.save(anyString(), anyString(), anyString(), anyList(), anyList(), eq("embed-v4.0"), eq(1024)))
                 .thenReturn(7L);
