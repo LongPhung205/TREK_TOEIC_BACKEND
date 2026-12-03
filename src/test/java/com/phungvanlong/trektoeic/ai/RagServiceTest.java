@@ -108,7 +108,7 @@ class RagServiceTest {
     @Test
     void embeddingFailureDoesNotWriteDocument() {
         when(store.find(anyString())).thenReturn(null);
-        when(contributor.chat(anyString())).thenThrow(new RagUnavailableException());
+        when(contributor.completeText(anyString())).thenThrow(new RagUnavailableException());
         when(cohere.documents(anyList())).thenThrow(new RagUnavailableException());
         assertThrows(RagUnavailableException.class,
                 () -> indexer.ingest("grammar.txt", "Example text.".getBytes(StandardCharsets.UTF_8)));
