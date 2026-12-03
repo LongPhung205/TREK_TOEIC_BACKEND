@@ -30,6 +30,42 @@ services:
     networks:
       - trektoeic-staging-net
 
+  minio:
+    image: quay.io/minio/minio:RELEASE.2025-09-06T17-38-46Z
+    container_name: trektoeic-minio-staging
+    restart: unless-stopped
+    command: ["server", "/data", "--console-address", ":9001"]
+    env_file:
+      - ${MINIO_ENV_FILE:-/opt/trektoeic/minio.env}
+    volumes:
+      - trektoeic-staging-miniodata:/data
+    ports:
+      - "9000:9000"
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    networks:
+      - trektoeic-staging-net
+
+  livekit:
+    image: livekit/livekit-server:v1.13.11
+    container_name: trektoeic-livekit-staging
+    restart: unless-stopped
+    command: ["--config", "/etc/livekit.yaml"]
+    volumes:
+      - ${LIVEKIT_CONFIG_FILE:-/opt/trektoeic/livekit.yaml}:/etc/livekit.yaml:ro
+    ports:
+      - "7880:7880/tcp"
+      - "7881:7881/tcp"
+      - "7882:7882/udp"
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - trektoeic-staging-net
+
   backend:
     image: ghcr.io/longphung205/trek_toeic_backend:${BACKEND_IMAGE_TAG:-staging}
     container_name: trektoeic-backend-staging
@@ -39,11 +75,16 @@ services:
     environment:
       SPRING_PROFILES_ACTIVE: prod
       SPRING_DATA_REDIS_DATABASE: "1"
+      LIVEKIT_API_URL: http://livekit:7880
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
+      minio:
+        condition: service_healthy
+      livekit:
+        condition: service_started
     networks:
       trektoeic-staging-net:
         aliases:
@@ -69,3 +110,4 @@ networks:
 volumes:
   trektoeic-staging-pgdata:
   trektoeic-staging-redisdata:
+  trektoeic-staging-miniodata:
