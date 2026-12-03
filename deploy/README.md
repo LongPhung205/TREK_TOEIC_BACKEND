@@ -1,47 +1,49 @@
-# EC2 image deployment
+# AWS EC2 demo deployment
 
-The Backend and Frontend CD workflows start only after the matching CI workflow
-passes. They build images, push both `latest` and a short commit SHA to GHCR,
-then deploy the exact SHA tag to EC2. A failed image health check restores the
-container image that was running before deployment.
+The demo workflows deploy automatically on pushes to `main`. Backend CD runs
+Maven verification, publishes a short-SHA image to GHCR, and deploys it through
+SSM. Frontend CD runs Angular lint/build, publishes its image, verifies that the
+Backend is healthy, and then deploys the Frontend. The demo runs in separate
+containers and a separate Docker network; it does not replace the production
+containers.
 
-## GitHub configuration
+## Website
 
-Add these Actions repository secrets to **both** Backend and Frontend repos:
+The Frontend listens on EC2 port `8081` and proxies `/api/` to the demo Backend.
+Allow inbound TCP `8081` in the EC2 Security Group, then open
+`http://<EC2-public-IPv4>:8081`.
 
-- `SSH_HOST`: EC2 public DNS name or IP
-- `SSH_USER`: SSH account with permission to run Docker
-- `SSH_PRIVATE_KEY`: private key for that account
-- `SSH_PORT`: optional; defaults to 22
+## GitHub repository variables
 
-The workflow uses its short-lived `GITHUB_TOKEN` to push/pull GHCR images. Keep
-the GHCR packages private or public consistently; the EC2 deploy step logs in
-before pulling and logs out immediately afterward.
+Configure these variables in both repositories:
 
-The Backend workflow expects a production env file on EC2 at
-`/opt/trektoeic/backend.env`. Set the optional Actions variable
-`BACKEND_ENV_FILE` to use another path. Create the file from
-[`backend.env.example`](backend.env.example), then enter real production values
-on the EC2 instance. Do not upload the env file to the repository.
+- `AWS_REGION`, for example `ap-southeast-1`.
+- `AWS_ROLE_TO_ASSUME`, the ARN of `TrekToeicDeployRole`.
+- `EC2_INSTANCE_ID`, the EC2 instance ID.
+- `GHCR_PULL_SECRET_ARN`, a Secrets Manager ARN for a JSON secret with a
+  read-only GHCR username and token.
 
-## EC2 prerequisites
+The workflows keep the variable name `EC2_INSTANCE_ID`. They use
+`/opt/trektoeic/backend.env` by default; set `BACKEND_STAGING_ENV_FILE` in both
+repositories only if the demo env file is elsewhere. The env file must exist on
+EC2 before the first Backend demo deploy.
 
-1. Install Docker Engine and make sure the SSH account can run `docker` without
-   an interactive password prompt.
-2. Create `/opt/trektoeic/backend.env` and configure its database, Redis, JWT,
-   SMTP and provider credentials. `DB_HOST` and `REDIS_HOST` must be reachable
-   from EC2; do not use `localhost` for RDS or a separate Redis host.
-3. Set `CORS_ALLOWED_ORIGINS` to the exact public Frontend origin. Set the
-   WebAuthn and public storage/LiveKit URLs to the production host names.
-4. Allow inbound TCP 4200 for the Frontend. Restrict Backend TCP 8080 to trusted
-   sources; Frontend API requests go through Nginx on the shared Docker network.
-5. Ensure PostgreSQL schema migrations are compatible with the current release.
+## AWS and EC2 prerequisites
 
-Each workflow creates the shared Docker network `trektoeic-net`. The Backend
-container joins it with the network alias `backend`; the Frontend Nginx image
-proxies `/api/` to that alias. Frontend is published on host port 4200.
+The GitHub OIDC role trust policy must allow audience `sts.amazonaws.com` and
+the subject `repo:LongPhung205/TREK_TOEIC_BACKEND:ref:refs/heads/main` plus
+`repo:LongPhung205/TREK_TOEIC_FRONTEND:ref:refs/heads/main`. The role needs
+permission to send and inspect SSM commands for the configured instance. The
+EC2 instance must be an online SSM managed node with Docker Compose v2, AWS CLI
+and `jq`; its instance profile must be able to read the GHCR pull secret.
 
-The Backend image uses the 7-character short SHA from the Backend repository;
-the Frontend image uses the short SHA from the Frontend repository. These tags
-are independent. Both workflows also update `latest`, but EC2 deploys the SHA
-tag so a release is traceable and can be rolled back to an earlier image.
+The demo env file requires `SPRING_PROFILES_ACTIVE=prod`,
+`SEPAY_ENV=sandbox`, a reachable DB, Redis and MinIO, and a JWT secret of at
+least 32 characters. The demo uses the DB and storage endpoints in that file,
+so use demo data if they must be isolated from another environment.
+
+## Production workflows
+
+The existing production CD workflows remain manual and skip unless
+`ENABLE_PRODUCTION_DEPLOY=true`. This keeps a push to `main` from starting the
+production deployment while the demo pipeline runs automatically.

@@ -1,0 +1,220 @@
+name: TrekToeic Backend Demo CD
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: trektoeic-backend-staging
+  cancel-in-progress: false
+
+jobs:
+  build-push-deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_DB: trek_toeic_db
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: 1009
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d trek_toeic_db"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/trek_toeic_db
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: 1009
+      DB_HOST: localhost
+      DB_PORT: 5432
+      DB_NAME: trek_toeic_db
+      DB_USERNAME: postgres
+      DB_PASSWORD: 1009
+      REDIS_HOST: localhost
+      JWT_SECRET: trekToeicCiSecretKeyForTestingOnly2026Secure256Bit
+      MINIO_ACCESS_KEY: minio
+      MINIO_SECRET_KEY: miniosecret
+      LIVEKIT_API_KEY: devkey
+      LIVEKIT_API_SECRET: secret
+      LIVEKIT_WEBHOOK_SECRET: webhook-secret-for-tests
+      AWS_REGION: ${{ vars.AWS_REGION || 'ap-southeast-1' }}
+      AWS_ROLE_TO_ASSUME: ${{ vars.AWS_ROLE_TO_ASSUME }}
+      AWS_EC2_INSTANCE_ID: ${{ vars.EC2_INSTANCE_ID || 'i-023fa1ed531c6d2cc' }}
+      GHCR_PULL_SECRET_ARN: ${{ vars.GHCR_PULL_SECRET_ARN }}
+      BACKEND_ENV_FILE: ${{ vars.BACKEND_STAGING_ENV_FILE || '/opt/trektoeic/backend.env' }}
+
+    steps:
+      - name: Checkout verified main source
+        uses: actions/checkout@v4
+
+      - name: Confirm commit is still main
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin main --depth=1
+          if [ "$(git rev-parse HEAD)" != "$(git rev-parse FETCH_HEAD)" ]; then
+            echo "This CI run is stale; refusing to deploy a commit that is no longer main."
+            exit 1
+          fi
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: temurin
+          cache: maven
+
+      - name: Verify source
+        run: chmod +x mvnw && ./mvnw clean verify
+
+      - name: Set image tag
+        id: image-tag
+        shell: bash
+        run: echo "tag=$(git rev-parse --short=7 HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push staging image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ghcr.io/longphung205/trek_toeic_backend:${{ steps.image-tag.outputs.tag }}
+            ghcr.io/longphung205/trek_toeic_backend:staging
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Configure AWS credentials with OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_TO_ASSUME }}
+          aws-region: ${{ vars.AWS_REGION || 'ap-southeast-1' }}
+
+      - name: Deploy staging through SSM and verify Backend
+        shell: bash
+        env:
+          IMAGE_TAG: ${{ steps.image-tag.outputs.tag }}
+        run: |
+          set -euo pipefail
+          : "${AWS_EC2_INSTANCE_ID:?Set AWS_EC2_INSTANCE_ID}"
+          : "${AWS_ROLE_TO_ASSUME:?Set AWS_ROLE_TO_ASSUME to the TrekToeicDeployRole ARN}"
+          : "${GHCR_PULL_SECRET_ARN:?Set GHCR_PULL_SECRET_ARN}"
+          [[ "$BACKEND_ENV_FILE" =~ ^/[A-Za-z0-9_./-]+$ ]] || { echo "Invalid BACKEND_ENV_FILE path"; exit 1; }
+          [[ "$GHCR_PULL_SECRET_ARN" =~ ^arn:aws:secretsmanager:[A-Za-z0-9-]+:[0-9]{12}:secret:[A-Za-z0-9/_+=.@-]+$ ]] || {
+            echo "Invalid GHCR_PULL_SECRET_ARN"; exit 1;
+          }
+
+          COMPOSE_B64="$(base64 -w0 deploy/docker-compose.staging.yml)"
+          REMOTE_SCRIPT=$(cat <<'REMOTE'
+          set -Eeuo pipefail
+          IMAGE_TAG="$1"; ENV_FILE="$2"; GHCR_SECRET_ARN="$3"; COMPOSE_B64="$4"
+          COMPOSE_FILE="$(dirname "$ENV_FILE")/docker-compose.staging.yml"
+          [[ "$IMAGE_TAG" =~ ^[0-9a-f]{7,40}$ ]] || { echo "Invalid image SHA tag"; exit 1; }
+          test -s "$ENV_FILE" || { echo "Staging env file is missing"; exit 1; }
+          mkdir -p "$(dirname "$ENV_FILE")"
+          printf '%s' "$COMPOSE_B64" | base64 -d > "$COMPOSE_FILE"
+          chmod 600 "$ENV_FILE"; chown root:root "$ENV_FILE"
+          env_value() { awk -F= -v key="$1" '$1 == key { sub(/^[^=]*=/, ""); print; exit }' "$ENV_FILE"; }
+          require_value() {
+            local key="$1" value
+            value="$(env_value "$key")"
+            if [ -z "$value" ] || [[ "$value" == *CHANGE_ME* ]]; then echo "Staging config missing or placeholder: $key"; exit 1; fi
+          }
+          for key in SPRING_PROFILES_ACTIVE DB_HOST DB_NAME DB_USERNAME DB_PASSWORD REDIS_HOST JWT_SECRET \
+            MINIO_ENDPOINT MINIO_ACCESS_KEY MINIO_SECRET_KEY LIVEKIT_URL LIVEKIT_API_KEY LIVEKIT_API_SECRET \
+            LIVEKIT_WEBHOOK_SECRET SEPAY_ENV; do require_value "$key"; done
+          [ "$(env_value SPRING_PROFILES_ACTIVE)" = "prod" ] || { echo "SPRING_PROFILES_ACTIVE must be prod"; exit 1; }
+          [ "$(env_value SEPAY_ENV)" = "sandbox" ] || { echo "Staging requires SEPAY_ENV=sandbox"; exit 1; }
+          JWT_VALUE="$(env_value JWT_SECRET)"
+          [ "${#JWT_VALUE}" -ge 32 ] || { echo "JWT_SECRET must contain at least 32 characters"; exit 1; }
+          docker compose version >/dev/null
+          docker network inspect trektoeic-staging-net >/dev/null 2>&1 || docker network create trektoeic-staging-net >/dev/null
+          export BACKEND_ENV_FILE="$ENV_FILE" BACKEND_IMAGE_TAG="$IMAGE_TAG"
+          export FRONTEND_IMAGE_TAG="$(docker inspect --format='{{.Config.Image}}' trektoeic-frontend-staging 2>/dev/null | awk -F: '{print $NF}' || true)"
+          [ -n "$FRONTEND_IMAGE_TAG" ] || FRONTEND_IMAGE_TAG=staging
+          COMPOSE=(docker compose -f "$COMPOSE_FILE" -p trektoeic-staging)
+          "${COMPOSE[@]}" config --quiet
+          PREVIOUS_IMAGE_ID="$(docker inspect --format='{{.Image}}' trektoeic-backend-staging 2>/dev/null || true)"
+          PREVIOUS_TAG=""
+          if [ -n "$PREVIOUS_IMAGE_ID" ]; then
+            PREVIOUS_TAG="staging-rollback-${PREVIOUS_IMAGE_ID#sha256:}"
+            docker image tag "$PREVIOUS_IMAGE_ID" "ghcr.io/longphung205/trek_toeic_backend:${PREVIOUS_TAG}"
+          fi
+          SECRET_JSON="$(aws secretsmanager get-secret-value --secret-id "$GHCR_SECRET_ARN" --query SecretString --output text)"
+          GHCR_USERNAME="$(printf '%s' "$SECRET_JSON" | jq -r '.username // empty')"
+          GHCR_TOKEN="$(printf '%s' "$SECRET_JSON" | jq -r '.token // empty')"
+          [ -n "$GHCR_USERNAME" ] && [ -n "$GHCR_TOKEN" ] || { echo "GHCR pull secret is invalid"; exit 1; }
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USERNAME" --password-stdin >/dev/null
+          unset GHCR_TOKEN SECRET_JSON
+          "${COMPOSE[@]}" pull backend
+          docker logout ghcr.io >/dev/null 2>&1 || true
+          rollback() {
+            if [ -n "$PREVIOUS_TAG" ]; then
+              export BACKEND_IMAGE_TAG="$PREVIOUS_TAG"
+              "${COMPOSE[@]}" up -d --no-deps --force-recreate backend || true
+              for _ in $(seq 1 90); do
+                [ "$(docker inspect --format='{{.State.Health.Status}}' trektoeic-backend-staging 2>/dev/null || true)" = healthy ] && {
+                  echo "Previous staging Backend image restored and healthy"; return 0;
+                }
+                sleep 3
+              done
+              echo "Staging Backend rollback did not become healthy"
+            else echo "No previous staging Backend image is available for rollback"; fi
+            return 1
+          }
+          if ! "${COMPOSE[@]}" up -d --no-deps backend; then rollback || true; exit 1; fi
+          HEALTH=""
+          for _ in $(seq 1 90); do
+            HEALTH="$(docker inspect --format='{{.State.Health.Status}}' trektoeic-backend-staging 2>/dev/null || true)"
+            [ "$HEALTH" = healthy ] && break
+            [ "$HEALTH" = unhealthy ] && break
+            sleep 3
+          done
+          if [ "$HEALTH" != healthy ]; then
+            docker logs --tail 100 trektoeic-backend-staging || true
+            rollback || true
+            echo "Staging Backend health failed"; exit 1
+          fi
+          echo "Staging Backend healthy"
+          REMOTE
+          )
+          REMOTE_B64="$(printf '%s' "$REMOTE_SCRIPT" | base64 -w0)"
+          COMMAND="printf '%s' '${REMOTE_B64}' | base64 -d | bash -s -- '${IMAGE_TAG}' '${BACKEND_ENV_FILE}' '${GHCR_PULL_SECRET_ARN}' '${COMPOSE_B64}'"
+          PARAMETERS="$(jq -cn --arg command "$COMMAND" '{commands: [$command]}')"
+          COMMAND_ID="$(aws ssm send-command --instance-ids "$AWS_EC2_INSTANCE_ID" \
+            --document-name AWS-RunShellScript --comment "Deploy Backend staging ${IMAGE_TAG}" \
+            --parameters "$PARAMETERS" --query 'Command.CommandId' --output text)"
+          for attempt in $(seq 1 110); do
+            STATUS="$(aws ssm get-command-invocation --command-id "$COMMAND_ID" \
+              --instance-id "$AWS_EC2_INSTANCE_ID" --query Status --output text 2>/dev/null || true)"
+            case "$STATUS" in
+              Success) break ;;
+              Failed|TimedOut|Cancelled|Cancelling)
+                aws ssm get-command-invocation --command-id "$COMMAND_ID" --instance-id "$AWS_EC2_INSTANCE_ID" \
+                  --query '{status:Status,stdout:StandardOutputContent,stderr:StandardErrorContent}' --output json
+                exit 1 ;;
+            esac
+            sleep 3
+          done
+          if [ "$STATUS" != Success ]; then echo "SSM staging deploy timed out"; exit 1; fi
+          aws ssm get-command-invocation --command-id "$COMMAND_ID" --instance-id "$AWS_EC2_INSTANCE_ID" \
+            --query '{status:Status,stdout:StandardOutputContent,stderr:StandardErrorContent}' --output json
