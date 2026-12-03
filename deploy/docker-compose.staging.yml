@@ -1,0 +1,31 @@
+services:
+  backend:
+    image: ghcr.io/longphung205/trek_toeic_backend:${BACKEND_IMAGE_TAG:-staging}
+    container_name: trektoeic-backend-staging
+    restart: unless-stopped
+    env_file:
+      - ${BACKEND_ENV_FILE:-/opt/trektoeic/backend.env}
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SPRING_DATA_REDIS_DATABASE: "1"
+    networks:
+      trektoeic-staging-net:
+        aliases:
+          - trektoeic-backend-staging
+
+  frontend:
+    image: ghcr.io/longphung205/trek_toeic_frontend:${FRONTEND_IMAGE_TAG:-staging}
+    container_name: trektoeic-frontend-staging
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "8081:80"
+    networks:
+      - trektoeic-staging-net
+
+networks:
+  trektoeic-staging-net:
+    name: trektoeic-staging-net
+    driver: bridge
