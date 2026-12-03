@@ -128,12 +128,15 @@ jobs:
           set -Eeuo pipefail
           IMAGE_TAG="$1"; ENV_FILE="$2"; GHCR_SECRET_ARN="$3"; COMPOSE_B64="$4"
           COMPOSE_FILE="$(dirname "$ENV_FILE")/docker-compose.staging.yml"
+          POSTGRES_ENV_FILE="$(dirname "$ENV_FILE")/postgres.env"
           [[ "$IMAGE_TAG" =~ ^[0-9a-f]{7,40}$ ]] || { echo "Invalid image SHA tag"; exit 1; }
           test -s "$ENV_FILE" || { echo "Staging env file is missing"; exit 1; }
+          test -s "$POSTGRES_ENV_FILE" || { echo "Staging PostgreSQL env file is missing"; exit 1; }
           mkdir -p "$(dirname "$ENV_FILE")"
           printf '%s' "$COMPOSE_B64" | base64 -d > "$COMPOSE_FILE"
-          chmod 600 "$ENV_FILE"; chown root:root "$ENV_FILE"
+          chmod 600 "$ENV_FILE" "$POSTGRES_ENV_FILE"; chown root:root "$ENV_FILE" "$POSTGRES_ENV_FILE"
           env_value() { awk -F= -v key="$1" '$1 == key { sub(/^[^=]*=/, ""); print; exit }' "$ENV_FILE"; }
+          postgres_env_value() { awk -F= -v key="$1" '$1 == key { sub(/^[^=]*=/, ""); print; exit }' "$POSTGRES_ENV_FILE"; }
           require_value() {
             local key="$1" value
             value="$(env_value "$key")"
@@ -142,13 +145,20 @@ jobs:
           for key in SPRING_PROFILES_ACTIVE DB_HOST DB_NAME DB_USERNAME DB_PASSWORD REDIS_HOST JWT_SECRET \
             MINIO_ENDPOINT MINIO_ACCESS_KEY MINIO_SECRET_KEY LIVEKIT_URL LIVEKIT_API_KEY LIVEKIT_API_SECRET \
             LIVEKIT_WEBHOOK_SECRET SEPAY_ENV; do require_value "$key"; done
+          [ "$(env_value DB_HOST)" = "postgres" ] || { echo "Staging DB_HOST must be postgres"; exit 1; }
+          [ "$(postgres_env_value POSTGRES_DB)" = "$(env_value DB_NAME)" ] || { echo "PostgreSQL DB name does not match backend env"; exit 1; }
+          [ "$(postgres_env_value POSTGRES_USER)" = "$(env_value DB_USERNAME)" ] || { echo "PostgreSQL username does not match backend env"; exit 1; }
+          [ -n "$(postgres_env_value POSTGRES_PASSWORD)" ] && \
+            [ "$(postgres_env_value POSTGRES_PASSWORD)" = "$(env_value DB_PASSWORD)" ] || {
+              echo "PostgreSQL password does not match backend env"; exit 1;
+            }
           [ "$(env_value SPRING_PROFILES_ACTIVE)" = "prod" ] || { echo "SPRING_PROFILES_ACTIVE must be prod"; exit 1; }
           [ "$(env_value SEPAY_ENV)" = "sandbox" ] || { echo "Staging requires SEPAY_ENV=sandbox"; exit 1; }
           JWT_VALUE="$(env_value JWT_SECRET)"
           [ "${#JWT_VALUE}" -ge 32 ] || { echo "JWT_SECRET must contain at least 32 characters"; exit 1; }
           docker compose version >/dev/null
           docker network inspect trektoeic-staging-net >/dev/null 2>&1 || docker network create trektoeic-staging-net >/dev/null
-          export BACKEND_ENV_FILE="$ENV_FILE" BACKEND_IMAGE_TAG="$IMAGE_TAG"
+          export BACKEND_ENV_FILE="$ENV_FILE" POSTGRES_ENV_FILE="$POSTGRES_ENV_FILE" BACKEND_IMAGE_TAG="$IMAGE_TAG"
           export FRONTEND_IMAGE_TAG="$(docker inspect --format='{{.Config.Image}}' trektoeic-frontend-staging 2>/dev/null | awk -F: '{print $NF}' || true)"
           [ -n "$FRONTEND_IMAGE_TAG" ] || FRONTEND_IMAGE_TAG=staging
           COMPOSE=(docker compose -f "$COMPOSE_FILE" -p trektoeic-staging)
@@ -181,7 +191,7 @@ jobs:
             else echo "No previous staging Backend image is available for rollback"; fi
             return 1
           }
-          if ! "${COMPOSE[@]}" up -d --no-deps backend; then rollback || true; exit 1; fi
+          if ! "${COMPOSE[@]}" up -d backend; then rollback || true; exit 1; fi
           HEALTH=""
           for _ in $(seq 1 90); do
             HEALTH="$(docker inspect --format='{{.State.Health.Status}}' trektoeic-backend-staging 2>/dev/null || true)"

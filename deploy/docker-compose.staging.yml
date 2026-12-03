@@ -1,4 +1,20 @@
 services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: trektoeic-postgres-staging
+    restart: unless-stopped
+    env_file:
+      - ${POSTGRES_ENV_FILE:-/opt/trektoeic/postgres.env}
+    volumes:
+      - trektoeic-staging-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - trektoeic-staging-net
+
   backend:
     image: ghcr.io/longphung205/trek_toeic_backend:${BACKEND_IMAGE_TAG:-staging}
     container_name: trektoeic-backend-staging
@@ -8,6 +24,9 @@ services:
     environment:
       SPRING_PROFILES_ACTIVE: prod
       SPRING_DATA_REDIS_DATABASE: "1"
+    depends_on:
+      postgres:
+        condition: service_healthy
     networks:
       trektoeic-staging-net:
         aliases:
@@ -29,3 +48,6 @@ networks:
   trektoeic-staging-net:
     name: trektoeic-staging-net
     driver: bridge
+
+volumes:
+  trektoeic-staging-pgdata:
