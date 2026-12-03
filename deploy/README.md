@@ -13,6 +13,23 @@ The Frontend listens on EC2 port `8081` and proxies `/api/` to the demo Backend.
 Allow inbound TCP `8081` in the EC2 Security Group, then open
 `http://<EC2-public-IPv4>:8081`.
 
+The Frontend reads runtime settings from
+`/opt/trektoeic/runtime-config.json`, mounted into the container and served
+without caching. The Frontend workflow creates a demo default on first deploy;
+later deploys preserve manual edits. For the current public-IP demo, use:
+
+```json
+{
+  "apiBaseUrl": "/api",
+  "minioPublicUrl": "http://54.251.167.234:9000",
+  "minioBucket": "trek-toeic"
+}
+```
+
+The Frontend appends `/v1` to `apiBaseUrl`. Use the local defaults from
+`src/assets/config/runtime-config.json` for local development. Update the EC2
+JSON and reload the page to change runtime URLs without rebuilding the image.
+
 ## GitHub repository variables
 
 Configure these variables in both repositories:
