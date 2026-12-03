@@ -146,6 +146,7 @@ jobs:
             MINIO_ENDPOINT MINIO_ACCESS_KEY MINIO_SECRET_KEY LIVEKIT_URL LIVEKIT_API_KEY LIVEKIT_API_SECRET \
             LIVEKIT_WEBHOOK_SECRET SEPAY_ENV; do require_value "$key"; done
           [ "$(env_value DB_HOST)" = "postgres" ] || { echo "Staging DB_HOST must be postgres"; exit 1; }
+          [ "$(env_value REDIS_HOST)" = "redis" ] || { echo "Staging REDIS_HOST must be redis"; exit 1; }
           [ "$(postgres_env_value POSTGRES_DB)" = "$(env_value DB_NAME)" ] || { echo "PostgreSQL DB name does not match backend env"; exit 1; }
           [ "$(postgres_env_value POSTGRES_USER)" = "$(env_value DB_USERNAME)" ] || { echo "PostgreSQL username does not match backend env"; exit 1; }
           [ -n "$(postgres_env_value POSTGRES_PASSWORD)" ] && \
@@ -177,6 +178,26 @@ jobs:
           unset GHCR_TOKEN SECRET_JSON
           "${COMPOSE[@]}" pull backend
           docker logout ghcr.io >/dev/null 2>&1 || true
+          "${COMPOSE[@]}" up -d postgres redis
+          DEPENDENCIES_HEALTHY=false
+          for _ in $(seq 1 90); do
+            POSTGRES_HEALTH="$(docker inspect --format='{{.State.Health.Status}}' trektoeic-postgres-staging 2>/dev/null || true)"
+            REDIS_HEALTH="$(docker inspect --format='{{.State.Health.Status}}' trektoeic-redis-staging 2>/dev/null || true)"
+            if [ "$POSTGRES_HEALTH" = unhealthy ] || [ "$REDIS_HEALTH" = unhealthy ]; then
+              docker logs --tail 100 trektoeic-postgres-staging || true
+              docker logs --tail 100 trektoeic-redis-staging || true
+              echo "Staging database/cache dependency became unhealthy"; exit 1
+            fi
+            if [ "$POSTGRES_HEALTH" = healthy ] && [ "$REDIS_HEALTH" = healthy ]; then
+              DEPENDENCIES_HEALTHY=true; break
+            fi
+            sleep 3
+          done
+          if [ "$DEPENDENCIES_HEALTHY" != true ]; then
+            docker logs --tail 100 trektoeic-postgres-staging || true
+            docker logs --tail 100 trektoeic-redis-staging || true
+            echo "Staging database/cache dependencies did not become healthy"; exit 1
+          fi
           rollback() {
             if [ -n "$PREVIOUS_TAG" ]; then
               export BACKEND_IMAGE_TAG="$PREVIOUS_TAG"
@@ -191,7 +212,7 @@ jobs:
             else echo "No previous staging Backend image is available for rollback"; fi
             return 1
           }
-          if ! "${COMPOSE[@]}" up -d backend; then rollback || true; exit 1; fi
+          if ! "${COMPOSE[@]}" up -d --no-deps backend; then rollback || true; exit 1; fi
           HEALTH=""
           for _ in $(seq 1 90); do
             HEALTH="$(docker inspect --format='{{.State.Health.Status}}' trektoeic-backend-staging 2>/dev/null || true)"
@@ -213,7 +234,7 @@ jobs:
           COMMAND_ID="$(aws ssm send-command --instance-ids "$AWS_EC2_INSTANCE_ID" \
             --document-name AWS-RunShellScript --comment "Deploy Backend staging ${IMAGE_TAG}" \
             --parameters "$PARAMETERS" --query 'Command.CommandId' --output text)"
-          for attempt in $(seq 1 110); do
+          for attempt in $(seq 1 240); do
             STATUS="$(aws ssm get-command-invocation --command-id "$COMMAND_ID" \
               --instance-id "$AWS_EC2_INSTANCE_ID" --query Status --output text 2>/dev/null || true)"
             case "$STATUS" in
