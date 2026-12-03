@@ -31,7 +31,7 @@ services:
       - trektoeic-staging-net
 
   minio:
-    image: quay.io/minio/minio:RELEASE.2025-09-06T17-38-46Z
+    image: docker.io/pgsty/silo:RELEASE.2026-11-12T00-00-00Z
     container_name: trektoeic-minio-staging
     restart: unless-stopped
     command: ["server", "/data", "--console-address", ":9001"]

@@ -25,7 +25,7 @@ MINIO_ROOT_USER=<same value as MINIO_ACCESS_KEY>
 MINIO_ROOT_PASSWORD=<same value as MINIO_SECRET_KEY>
 ```
 
-Protect the file with `sudo chown root:root /opt/trektoeic/minio.env` and `sudo chmod 600 /opt/trektoeic/minio.env`. Set `MINIO_ENDPOINT=http://minio:9000` for Backend-to-MinIO traffic. The MinIO data is stored in `trektoeic-staging-miniodata`; only the S3 API port 9000 is published, and the Console port 9001 stays private.
+Protect the file with `sudo chown root:root /opt/trektoeic/minio.env` and `sudo chmod 600 /opt/trektoeic/minio.env`. Set `MINIO_ENDPOINT=http://minio:9000` for Backend-to-object-storage traffic. The Compose service uses PGSTY Silo, a maintained MinIO fork, because anonymous pulls of the upstream MinIO Quay image now return 401. It preserves the S3 API, `MINIO_*` settings, and on-disk data format. Data stays in `trektoeic-staging-miniodata`; only S3 API port 9000 is published, and Console port 9001 stays private.
 
 For public object links, set `MINIO_PUBLIC_URL=http://54.251.167.234:9000/trek-toeic` and allow inbound TCP 9000 in the EC2 security group. On startup, the Backend attempts to create the configured bucket and apply its public-read policy. MinIO is not migrated from the old `172.31.16.195:9000` endpoint; copy existing objects separately if they need to be retained.
 
