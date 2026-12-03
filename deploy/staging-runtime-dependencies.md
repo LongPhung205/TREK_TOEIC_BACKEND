@@ -29,6 +29,17 @@ Protect the file with `sudo chown root:root /opt/trektoeic/minio.env` and `sudo 
 
 For public object links, set `MINIO_PUBLIC_URL=http://54.251.167.234:9000/trek-toeic` and allow inbound TCP 9000 in the EC2 security group. On startup, the Backend attempts to create the configured bucket and apply its public-read policy. MinIO is not migrated from the old `172.31.16.195:9000` endpoint; copy existing objects separately if they need to be retained.
 
-## Other runtime integrations
+## LiveKit
 
-LiveKit is not in this Compose stack. `LIVEKIT_URL` must point to a separately running LiveKit server for realtime room features. SMTP, Muse, Cohere, and SePay are external services/APIs and do not need Compose containers.
+LiveKit runs in the staging Compose stack. No separate LiveKit env file is needed: Backend CD generates `/opt/trektoeic/livekit.yaml` from the LiveKit values in `backend.env` and protects it with mode `600`. Keep these values in `backend.env`:
+
+```env
+LIVEKIT_URL=ws://54.251.167.234:7880
+LIVEKIT_API_KEY=<your-livekit-api-key>
+LIVEKIT_API_SECRET=<your-livekit-api-secret>
+LIVEKIT_WEBHOOK_SECRET=<your-livekit-webhook-secret>
+```
+
+`LIVEKIT_URL` is the public WebSocket URL sent to browsers. Backend API calls use `http://livekit:7880` inside Compose. Allow inbound TCP 7880 and 7881, plus UDP 7882, in the EC2 security group. The API key and API secret sign client tokens and validate webhook events; `LIVEKIT_WEBHOOK_SECRET` remains in the existing app env for compatibility and is not the credential LiveKit server uses for webhook signing.
+
+SMTP, Muse, Cohere, and SePay are external services/APIs and do not need Compose containers.

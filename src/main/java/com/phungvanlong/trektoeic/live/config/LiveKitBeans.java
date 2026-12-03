@@ -15,7 +15,11 @@ public class LiveKitBeans {
     @Bean
     @SuppressWarnings("deprecation")
     public RoomServiceClient roomServiceClient() {
-        String httpUrl = liveKitConfig.getUrl()
+        String serviceUrl = liveKitConfig.getApiUrl();
+        if (serviceUrl == null || serviceUrl.isBlank()) {
+            serviceUrl = liveKitConfig.getUrl();
+        }
+        String httpUrl = serviceUrl
                 .replaceFirst("^ws://", "http://")
                 .replaceFirst("^wss://", "https://");
         return RoomServiceClient.create(httpUrl, liveKitConfig.getApiKey(), liveKitConfig.getApiSecret());

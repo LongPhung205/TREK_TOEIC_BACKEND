@@ -130,6 +130,7 @@ jobs:
           COMPOSE_FILE="$(dirname "$ENV_FILE")/docker-compose.staging.yml"
           POSTGRES_ENV_FILE="$(dirname "$ENV_FILE")/postgres.env"
           MINIO_ENV_FILE="$(dirname "$ENV_FILE")/minio.env"
+          LIVEKIT_CONFIG_FILE="$(dirname "$ENV_FILE")/livekit.yaml"
           [[ "$IMAGE_TAG" =~ ^[0-9a-f]{7,40}$ ]] || { echo "Invalid image SHA tag"; exit 1; }
           test -s "$ENV_FILE" || { echo "Staging env file is missing"; exit 1; }
           test -s "$POSTGRES_ENV_FILE" || { echo "Staging PostgreSQL env file is missing"; exit 1; }
@@ -158,6 +159,15 @@ jobs:
             [ "$(minio_env_value MINIO_ROOT_PASSWORD)" = "$(env_value MINIO_SECRET_KEY)" ] || {
               echo "MinIO root password does not match backend credentials"; exit 1;
             }
+          LIVEKIT_PUBLIC_URL="$(env_value LIVEKIT_URL)"
+          [[ "$LIVEKIT_PUBLIC_URL" == ws://* || "$LIVEKIT_PUBLIC_URL" == wss://* ]] || { echo "Staging LIVEKIT_URL must be a public ws:// or wss:// URL"; exit 1; }
+          [[ "$LIVEKIT_PUBLIC_URL" != *"livekit:7880"* ]] || { echo "Staging LIVEKIT_URL must be reachable by browsers"; exit 1; }
+          LIVEKIT_CONFIG="$(jq -cn \
+            --arg api_key "$(env_value LIVEKIT_API_KEY)" \
+            --arg api_secret "$(env_value LIVEKIT_API_SECRET)" \
+            '{port:7880,rtc:{tcp_port:7881,udp_port:7882,use_external_ip:true},redis:{address:"redis:6379"},keys:{($api_key):$api_secret},webhook:{api_key:$api_key,urls:["http://backend:8080/live/webhook"]}}')"
+          printf '%s\n' "$LIVEKIT_CONFIG" > "$LIVEKIT_CONFIG_FILE"
+          chmod 600 "$LIVEKIT_CONFIG_FILE"; chown root:root "$LIVEKIT_CONFIG_FILE"
           [ "$(postgres_env_value POSTGRES_DB)" = "$(env_value DB_NAME)" ] || { echo "PostgreSQL DB name does not match backend env"; exit 1; }
           [ "$(postgres_env_value POSTGRES_USER)" = "$(env_value DB_USERNAME)" ] || { echo "PostgreSQL username does not match backend env"; exit 1; }
           [ -n "$(postgres_env_value POSTGRES_PASSWORD)" ] && \
@@ -170,7 +180,7 @@ jobs:
           [ "${#JWT_VALUE}" -ge 32 ] || { echo "JWT_SECRET must contain at least 32 characters"; exit 1; }
           docker compose version >/dev/null
           docker network inspect trektoeic-staging-net >/dev/null 2>&1 || docker network create trektoeic-staging-net >/dev/null
-          export BACKEND_ENV_FILE="$ENV_FILE" POSTGRES_ENV_FILE="$POSTGRES_ENV_FILE" MINIO_ENV_FILE="$MINIO_ENV_FILE" BACKEND_IMAGE_TAG="$IMAGE_TAG"
+          export BACKEND_ENV_FILE="$ENV_FILE" POSTGRES_ENV_FILE="$POSTGRES_ENV_FILE" MINIO_ENV_FILE="$MINIO_ENV_FILE" LIVEKIT_CONFIG_FILE="$LIVEKIT_CONFIG_FILE" BACKEND_IMAGE_TAG="$IMAGE_TAG"
           export FRONTEND_IMAGE_TAG="$(docker inspect --format='{{.Config.Image}}' trektoeic-frontend-staging 2>/dev/null | awk -F: '{print $NF}' || true)"
           [ -n "$FRONTEND_IMAGE_TAG" ] || FRONTEND_IMAGE_TAG=staging
           COMPOSE=(docker compose -f "$COMPOSE_FILE" -p trektoeic-staging)
@@ -189,19 +199,24 @@ jobs:
           unset GHCR_TOKEN SECRET_JSON
           "${COMPOSE[@]}" pull backend
           docker logout ghcr.io >/dev/null 2>&1 || true
-          "${COMPOSE[@]}" up -d postgres redis minio
+          "${COMPOSE[@]}" up -d postgres redis minio livekit
           DEPENDENCIES_HEALTHY=false
           for _ in $(seq 1 90); do
             POSTGRES_HEALTH="$(docker inspect --format='{{.State.Health.Status}}' trektoeic-postgres-staging 2>/dev/null || true)"
             REDIS_HEALTH="$(docker inspect --format='{{.State.Health.Status}}' trektoeic-redis-staging 2>/dev/null || true)"
             MINIO_HEALTH="$(docker inspect --format='{{.State.Health.Status}}' trektoeic-minio-staging 2>/dev/null || true)"
+            LIVEKIT_STATUS="$(docker inspect --format='{{.State.Status}}' trektoeic-livekit-staging 2>/dev/null || true)"
             if [ "$POSTGRES_HEALTH" = unhealthy ] || [ "$REDIS_HEALTH" = unhealthy ] || [ "$MINIO_HEALTH" = unhealthy ]; then
               docker logs --tail 100 trektoeic-postgres-staging || true
               docker logs --tail 100 trektoeic-redis-staging || true
               docker logs --tail 100 trektoeic-minio-staging || true
               echo "Staging database/cache/object-storage dependency became unhealthy"; exit 1
             fi
-            if [ "$POSTGRES_HEALTH" = healthy ] && [ "$REDIS_HEALTH" = healthy ] && [ "$MINIO_HEALTH" = healthy ]; then
+            if [ "$LIVEKIT_STATUS" = exited ] || [ "$LIVEKIT_STATUS" = restarting ]; then
+              docker logs --tail 100 trektoeic-livekit-staging || true
+              echo "Staging LiveKit service did not stay running"; exit 1
+            fi
+            if [ "$POSTGRES_HEALTH" = healthy ] && [ "$REDIS_HEALTH" = healthy ] && [ "$MINIO_HEALTH" = healthy ] && [ "$LIVEKIT_STATUS" = running ]; then
               DEPENDENCIES_HEALTHY=true; break
             fi
             sleep 3
@@ -210,7 +225,8 @@ jobs:
             docker logs --tail 100 trektoeic-postgres-staging || true
             docker logs --tail 100 trektoeic-redis-staging || true
             docker logs --tail 100 trektoeic-minio-staging || true
-            echo "Staging database/cache/object-storage dependencies did not become healthy"; exit 1
+            docker logs --tail 100 trektoeic-livekit-staging || true
+            echo "Staging database/cache/object-storage/LiveKit dependencies did not become ready"; exit 1
           fi
           rollback() {
             if [ -n "$PREVIOUS_TAG" ]; then
