@@ -129,24 +129,35 @@ jobs:
           IMAGE_TAG="$1"; ENV_FILE="$2"; GHCR_SECRET_ARN="$3"; COMPOSE_B64="$4"
           COMPOSE_FILE="$(dirname "$ENV_FILE")/docker-compose.staging.yml"
           POSTGRES_ENV_FILE="$(dirname "$ENV_FILE")/postgres.env"
+          MINIO_ENV_FILE="$(dirname "$ENV_FILE")/minio.env"
           [[ "$IMAGE_TAG" =~ ^[0-9a-f]{7,40}$ ]] || { echo "Invalid image SHA tag"; exit 1; }
           test -s "$ENV_FILE" || { echo "Staging env file is missing"; exit 1; }
           test -s "$POSTGRES_ENV_FILE" || { echo "Staging PostgreSQL env file is missing"; exit 1; }
+          test -s "$MINIO_ENV_FILE" || { echo "Staging MinIO env file is missing"; exit 1; }
           mkdir -p "$(dirname "$ENV_FILE")"
           printf '%s' "$COMPOSE_B64" | base64 -d > "$COMPOSE_FILE"
-          chmod 600 "$ENV_FILE" "$POSTGRES_ENV_FILE"; chown root:root "$ENV_FILE" "$POSTGRES_ENV_FILE"
+          chmod 600 "$ENV_FILE" "$POSTGRES_ENV_FILE" "$MINIO_ENV_FILE"
+          chown root:root "$ENV_FILE" "$POSTGRES_ENV_FILE" "$MINIO_ENV_FILE"
           env_value() { awk -F= -v key="$1" '$1 == key { sub(/^[^=]*=/, ""); print; exit }' "$ENV_FILE"; }
           postgres_env_value() { awk -F= -v key="$1" '$1 == key { sub(/^[^=]*=/, ""); print; exit }' "$POSTGRES_ENV_FILE"; }
+          minio_env_value() { awk -F= -v key="$1" '$1 == key { sub(/^[^=]*=/, ""); print; exit }' "$MINIO_ENV_FILE"; }
           require_value() {
             local key="$1" value
             value="$(env_value "$key")"
             if [ -z "$value" ] || [[ "$value" == *CHANGE_ME* ]]; then echo "Staging config missing or placeholder: $key"; exit 1; fi
           }
           for key in SPRING_PROFILES_ACTIVE DB_HOST DB_NAME DB_USERNAME DB_PASSWORD REDIS_HOST JWT_SECRET \
-            MINIO_ENDPOINT MINIO_ACCESS_KEY MINIO_SECRET_KEY LIVEKIT_URL LIVEKIT_API_KEY LIVEKIT_API_SECRET \
+            MINIO_ENDPOINT MINIO_PUBLIC_URL MINIO_ACCESS_KEY MINIO_SECRET_KEY MINIO_BUCKET_NAME LIVEKIT_URL LIVEKIT_API_KEY LIVEKIT_API_SECRET \
             LIVEKIT_WEBHOOK_SECRET SEPAY_ENV; do require_value "$key"; done
           [ "$(env_value DB_HOST)" = "postgres" ] || { echo "Staging DB_HOST must be postgres"; exit 1; }
           [ "$(env_value REDIS_HOST)" = "redis" ] || { echo "Staging REDIS_HOST must be redis"; exit 1; }
+          [ "$(env_value MINIO_ENDPOINT)" = "http://minio:9000" ] || { echo "Staging MINIO_ENDPOINT must be http://minio:9000"; exit 1; }
+          [[ "$(env_value MINIO_PUBLIC_URL)" != *CHANGE_ME* ]] || { echo "Staging MINIO_PUBLIC_URL must be publicly reachable"; exit 1; }
+          [ "$(minio_env_value MINIO_ROOT_USER)" = "$(env_value MINIO_ACCESS_KEY)" ] || { echo "MinIO root user does not match backend credentials"; exit 1; }
+          [ -n "$(minio_env_value MINIO_ROOT_PASSWORD)" ] && \
+            [ "$(minio_env_value MINIO_ROOT_PASSWORD)" = "$(env_value MINIO_SECRET_KEY)" ] || {
+              echo "MinIO root password does not match backend credentials"; exit 1;
+            }
           [ "$(postgres_env_value POSTGRES_DB)" = "$(env_value DB_NAME)" ] || { echo "PostgreSQL DB name does not match backend env"; exit 1; }
           [ "$(postgres_env_value POSTGRES_USER)" = "$(env_value DB_USERNAME)" ] || { echo "PostgreSQL username does not match backend env"; exit 1; }
           [ -n "$(postgres_env_value POSTGRES_PASSWORD)" ] && \
@@ -159,7 +170,7 @@ jobs:
           [ "${#JWT_VALUE}" -ge 32 ] || { echo "JWT_SECRET must contain at least 32 characters"; exit 1; }
           docker compose version >/dev/null
           docker network inspect trektoeic-staging-net >/dev/null 2>&1 || docker network create trektoeic-staging-net >/dev/null
-          export BACKEND_ENV_FILE="$ENV_FILE" POSTGRES_ENV_FILE="$POSTGRES_ENV_FILE" BACKEND_IMAGE_TAG="$IMAGE_TAG"
+          export BACKEND_ENV_FILE="$ENV_FILE" POSTGRES_ENV_FILE="$POSTGRES_ENV_FILE" MINIO_ENV_FILE="$MINIO_ENV_FILE" BACKEND_IMAGE_TAG="$IMAGE_TAG"
           export FRONTEND_IMAGE_TAG="$(docker inspect --format='{{.Config.Image}}' trektoeic-frontend-staging 2>/dev/null | awk -F: '{print $NF}' || true)"
           [ -n "$FRONTEND_IMAGE_TAG" ] || FRONTEND_IMAGE_TAG=staging
           COMPOSE=(docker compose -f "$COMPOSE_FILE" -p trektoeic-staging)
@@ -178,17 +189,19 @@ jobs:
           unset GHCR_TOKEN SECRET_JSON
           "${COMPOSE[@]}" pull backend
           docker logout ghcr.io >/dev/null 2>&1 || true
-          "${COMPOSE[@]}" up -d postgres redis
+          "${COMPOSE[@]}" up -d postgres redis minio
           DEPENDENCIES_HEALTHY=false
           for _ in $(seq 1 90); do
             POSTGRES_HEALTH="$(docker inspect --format='{{.State.Health.Status}}' trektoeic-postgres-staging 2>/dev/null || true)"
             REDIS_HEALTH="$(docker inspect --format='{{.State.Health.Status}}' trektoeic-redis-staging 2>/dev/null || true)"
-            if [ "$POSTGRES_HEALTH" = unhealthy ] || [ "$REDIS_HEALTH" = unhealthy ]; then
+            MINIO_HEALTH="$(docker inspect --format='{{.State.Health.Status}}' trektoeic-minio-staging 2>/dev/null || true)"
+            if [ "$POSTGRES_HEALTH" = unhealthy ] || [ "$REDIS_HEALTH" = unhealthy ] || [ "$MINIO_HEALTH" = unhealthy ]; then
               docker logs --tail 100 trektoeic-postgres-staging || true
               docker logs --tail 100 trektoeic-redis-staging || true
-              echo "Staging database/cache dependency became unhealthy"; exit 1
+              docker logs --tail 100 trektoeic-minio-staging || true
+              echo "Staging database/cache/object-storage dependency became unhealthy"; exit 1
             fi
-            if [ "$POSTGRES_HEALTH" = healthy ] && [ "$REDIS_HEALTH" = healthy ]; then
+            if [ "$POSTGRES_HEALTH" = healthy ] && [ "$REDIS_HEALTH" = healthy ] && [ "$MINIO_HEALTH" = healthy ]; then
               DEPENDENCIES_HEALTHY=true; break
             fi
             sleep 3
@@ -196,7 +209,8 @@ jobs:
           if [ "$DEPENDENCIES_HEALTHY" != true ]; then
             docker logs --tail 100 trektoeic-postgres-staging || true
             docker logs --tail 100 trektoeic-redis-staging || true
-            echo "Staging database/cache dependencies did not become healthy"; exit 1
+            docker logs --tail 100 trektoeic-minio-staging || true
+            echo "Staging database/cache/object-storage dependencies did not become healthy"; exit 1
           fi
           rollback() {
             if [ -n "$PREVIOUS_TAG" ]; then

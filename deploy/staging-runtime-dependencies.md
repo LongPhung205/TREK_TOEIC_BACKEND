@@ -15,3 +15,20 @@ Protect the file with `sudo chown root:root /opt/trektoeic/postgres.env` and `su
 PostgreSQL data lives in the named volume `trektoeic-staging-pgdata`, so replacing containers does not delete the database. The PostgreSQL image applies `POSTGRES_*` initialization variables only when that volume is first created. Back up the volume before destructive maintenance, and do not remove it to troubleshoot a container restart.
 
 Redis append-only data lives in the named volume `trektoeic-staging-redisdata`. Backend CD starts PostgreSQL and Redis, waits for both health checks, then updates the Backend container.
+
+## MinIO
+
+Create `/opt/trektoeic/minio.env` on EC2 with root credentials matching `MINIO_ACCESS_KEY` and `MINIO_SECRET_KEY` in `backend.env`:
+
+```env
+MINIO_ROOT_USER=<same value as MINIO_ACCESS_KEY>
+MINIO_ROOT_PASSWORD=<same value as MINIO_SECRET_KEY>
+```
+
+Protect the file with `sudo chown root:root /opt/trektoeic/minio.env` and `sudo chmod 600 /opt/trektoeic/minio.env`. Set `MINIO_ENDPOINT=http://minio:9000` for Backend-to-MinIO traffic. The MinIO data is stored in `trektoeic-staging-miniodata`; only the S3 API port 9000 is published, and the Console port 9001 stays private.
+
+For public object links, set `MINIO_PUBLIC_URL=http://54.251.167.234:9000/trek-toeic` and allow inbound TCP 9000 in the EC2 security group. On startup, the Backend attempts to create the configured bucket and apply its public-read policy. MinIO is not migrated from the old `172.31.16.195:9000` endpoint; copy existing objects separately if they need to be retained.
+
+## Other runtime integrations
+
+LiveKit is not in this Compose stack. `LIVEKIT_URL` must point to a separately running LiveKit server for realtime room features. SMTP, Muse, Cohere, and SePay are external services/APIs and do not need Compose containers.

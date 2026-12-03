@@ -30,6 +30,25 @@ services:
     networks:
       - trektoeic-staging-net
 
+  minio:
+    image: quay.io/minio/minio:RELEASE.2025-09-06T17-38-46Z
+    container_name: trektoeic-minio-staging
+    restart: unless-stopped
+    command: ["server", "/data", "--console-address", ":9001"]
+    env_file:
+      - ${MINIO_ENV_FILE:-/opt/trektoeic/minio.env}
+    volumes:
+      - trektoeic-staging-miniodata:/data
+    ports:
+      - "9000:9000"
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    networks:
+      - trektoeic-staging-net
+
   backend:
     image: ghcr.io/longphung205/trek_toeic_backend:${BACKEND_IMAGE_TAG:-staging}
     container_name: trektoeic-backend-staging
@@ -43,6 +62,8 @@ services:
       postgres:
         condition: service_healthy
       redis:
+        condition: service_healthy
+      minio:
         condition: service_healthy
     networks:
       trektoeic-staging-net:
@@ -69,3 +90,4 @@ networks:
 volumes:
   trektoeic-staging-pgdata:
   trektoeic-staging-redisdata:
+  trektoeic-staging-miniodata:
