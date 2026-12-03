@@ -1,4 +1,19 @@
 services:
+  redis:
+    image: redis:7-alpine
+    container_name: trektoeic-redis-staging
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - trektoeic-staging-redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - trektoeic-staging-net
+
   postgres:
     image: pgvector/pgvector:pg16
     container_name: trektoeic-postgres-staging
@@ -27,6 +42,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     networks:
       trektoeic-staging-net:
         aliases:
@@ -51,3 +68,4 @@ networks:
 
 volumes:
   trektoeic-staging-pgdata:
+  trektoeic-staging-redisdata:
