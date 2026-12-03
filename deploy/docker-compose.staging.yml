@@ -99,6 +99,8 @@ services:
         condition: service_healthy
     ports:
       - "8081:80"
+    volumes:
+      - ${FRONTEND_RUNTIME_CONFIG_FILE:-/opt/trektoeic/runtime-config.json}:/usr/share/nginx/html/assets/config/runtime-config.json:ro
     networks:
       - trektoeic-staging-net
 
