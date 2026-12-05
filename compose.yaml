@@ -21,6 +21,17 @@ services:
     volumes:
       - redis_data:/data
 
+  redisinsight:
+    image: 'redis/redisinsight:3.10.2'
+    container_name: trek_toeic_redisinsight
+    ports:
+      - '127.0.0.1:5540:5540'
+    volumes:
+      - redisinsight_data:/data
+    depends_on:
+      - redis
+    restart: unless-stopped
+
   livekit-server:
     image: livekit/livekit-server:latest
     container_name: trek_toeic_livekit
@@ -36,3 +47,4 @@ services:
 volumes:
   postgres_data:
   redis_data:
+  redisinsight_data:
