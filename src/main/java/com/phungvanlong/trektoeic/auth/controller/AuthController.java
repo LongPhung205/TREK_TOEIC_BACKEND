@@ -2,7 +2,6 @@ package com.phungvanlong.trektoeic.auth.controller;
 
 import com.phungvanlong.trektoeic.auth.dto.request.ForgotPasswordRequest;
 import com.phungvanlong.trektoeic.auth.dto.request.LoginRequest;
-import com.phungvanlong.trektoeic.auth.dto.request.LogoutRequest;
 import com.phungvanlong.trektoeic.auth.dto.request.RefreshTokenRequest;
 import com.phungvanlong.trektoeic.auth.dto.request.RegisterRequest;
 import com.phungvanlong.trektoeic.auth.dto.request.ResendOtpRequest;
@@ -12,12 +11,16 @@ import com.phungvanlong.trektoeic.auth.dto.response.AuthResponse;
 import com.phungvanlong.trektoeic.auth.dto.response.RegisterResponse;
 import com.phungvanlong.trektoeic.auth.dto.response.UserInfoResponse;
 import com.phungvanlong.trektoeic.auth.service.AuthService;
+import com.phungvanlong.trektoeic.auth.cookie.AuthCookieFactory;
 import com.phungvanlong.trektoeic.common.dto.ApiResponse;
+import com.phungvanlong.trektoeic.common.exception.AppException;
+import com.phungvanlong.trektoeic.common.exception.ErrorCode;
 import com.phungvanlong.trektoeic.common.util.MessageUtils;
 import com.phungvanlong.trektoeic.common.util.SecurityUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -26,7 +29,8 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -38,6 +42,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
 
     private final AuthService authService;
+
+    @GetMapping("/csrf")
+    @Operation(summary = "Lấy CSRF token cho ứng dụng web")
+    public ResponseEntity<ApiResponse<String>> csrfToken(CsrfToken csrfToken) {
+        return ResponseEntity.ok(ApiResponse.success(csrfToken.getToken()));
+    }
 
     @PostMapping("/register")
     @Operation(summary = "Đăng ký tài khoản (XT01)", description = "Kiểm tra hợp lệ, lưu thông tin tạm thời và gửi OTP qua email")
@@ -68,39 +78,40 @@ public class AuthController {
     @Operation(summary = "Đăng nhập (XT03)", description = "Đăng nhập bằng Email/SĐT và mật khẩu, trả về Access Token + Refresh Token")
     public ResponseEntity<ApiResponse<AuthResponse>> login(
             @Valid @RequestBody LoginRequest request,
-            HttpServletRequest servletRequest
+            HttpServletRequest servletRequest,
+            HttpServletResponse servletResponse
     ) {
         String clientIp = extractClientIp(servletRequest);
         String userAgent = servletRequest.getHeader("User-Agent");
-        AuthResponse response = authService.login(request, clientIp, userAgent);
+        AuthResponse response = authService.login(request, clientIp, userAgent, servletResponse);
         return ResponseEntity.ok(ApiResponse.success(MessageUtils.getMessage("auth.login_success"), response));
     }
 
     @PostMapping("/refresh-token")
     @Operation(summary = "Cấp lại Access Token mới", description = "Xác thực Refresh Token, xoay vòng token cũ và cấp cặp token mới")
     public ResponseEntity<ApiResponse<AuthResponse>> refreshToken(
-            @Valid @RequestBody RefreshTokenRequest request,
-            HttpServletRequest servletRequest
+            @CookieValue(name = AuthCookieFactory.REFRESH_COOKIE, required = false) String refreshToken,
+            HttpServletRequest servletRequest,
+            HttpServletResponse servletResponse
     ) {
+        if (!StringUtils.hasText(refreshToken)) {
+            throw new AppException(ErrorCode.TOKEN_INVALID);
+        }
         String clientIp = extractClientIp(servletRequest);
         String userAgent = servletRequest.getHeader("User-Agent");
-        AuthResponse response = authService.refreshToken(request, clientIp, userAgent);
+        AuthResponse response = authService.refreshToken(
+                RefreshTokenRequest.builder().refreshToken(refreshToken).build(), clientIp, userAgent, servletResponse);
         return ResponseEntity.ok(ApiResponse.success(MessageUtils.getMessage("auth.refresh_token_success"), response));
     }
 
     @PostMapping("/logout")
     @Operation(summary = "Đăng xuất", description = "Đưa Access Token vào Redis Blacklist và hủy Refresh Token")
     public ResponseEntity<ApiResponse<Void>> logout(
-            @RequestHeader(value = "Authorization", required = false) String authHeader,
-            @RequestBody(required = false) LogoutRequest request
+            @CookieValue(name = AuthCookieFactory.ACCESS_COOKIE, required = false) String accessToken,
+            @CookieValue(name = AuthCookieFactory.REFRESH_COOKIE, required = false) String refreshToken,
+            HttpServletResponse servletResponse
     ) {
-        String accessToken = null;
-        if (StringUtils.hasText(authHeader) && authHeader.startsWith("Bearer ")) {
-            accessToken = authHeader.substring(7);
-        }
-        String refreshToken = (request != null) ? request.getRefreshToken() : null;
-
-        authService.logout(accessToken, refreshToken);
+        authService.logout(accessToken, refreshToken, servletResponse);
         return ResponseEntity.ok(ApiResponse.success(MessageUtils.getMessage("auth.logout_success"), null));
     }
 

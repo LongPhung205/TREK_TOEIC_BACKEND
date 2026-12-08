@@ -83,6 +83,8 @@ public enum ErrorCode {
     LIVE_ROOM_NOT_FOUND(1090, "Không tìm thấy phòng học trực tuyến", HttpStatus.NOT_FOUND),
     LIVE_QUIZ_NOT_FOUND(1091, "Không tìm thấy phiên trắc nghiệm TOEIC", HttpStatus.NOT_FOUND),
     LIVE_QUIZ_NOT_ACTIVE(1092, "Phiên trắc nghiệm đã kết thúc hoặc không còn khả dụng", HttpStatus.BAD_REQUEST),
+    LIVE_EXAM_ALREADY_SUBMITTED(1093, "Đã có học viên nộp bài; kỳ thi cần diễn ra đến hết thời gian", HttpStatus.BAD_REQUEST),
+    LIVE_ROOM_NOT_OPEN(1094, "Giảng viên hoặc quản trị viên chưa mở buổi học trực tuyến", HttpStatus.FORBIDDEN),
     TEST_NOT_FOUND(1100, "Không tìm thấy đề thi yêu cầu", HttpStatus.NOT_FOUND),
     QUESTION_NOT_FOUND(1101, "Không tìm thấy câu hỏi yêu cầu", HttpStatus.NOT_FOUND),
     PASSAGE_NOT_FOUND(1102, "Không tìm thấy bài đọc hoặc đoạn hội thoại", HttpStatus.NOT_FOUND),

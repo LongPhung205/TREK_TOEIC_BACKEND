@@ -1,6 +1,7 @@
 package com.phungvanlong.trektoeic.course.service;
 
 import com.ibm.icu.util.ChineseCalendar;
+import com.ibm.icu.util.TimeZone;
 import org.springframework.stereotype.Service;
 
 import java.time.DayOfWeek;
@@ -149,11 +150,8 @@ public class VietnamHolidayService {
      * Chuyển đổi LocalDate Dương lịch sang ngày Âm lịch bằng IBM ICU4J ChineseCalendar.
      */
     public LunarDate convertToLunar(LocalDate solarDate) {
-        Calendar cal = Calendar.getInstance(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"));
-        cal.set(solarDate.getYear(), solarDate.getMonthValue() - 1, solarDate.getDayOfMonth(), 12, 0, 0);
-
-        ChineseCalendar cc = new ChineseCalendar(com.ibm.icu.util.TimeZone.getTimeZone("Asia/Ho_Chi_Minh"));
-        cc.setTime(cal.getTime());
+        ChineseCalendar cc = new ChineseCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"));
+        cc.setTime(Date.from(solarDate.atTime(12, 0).atZone(VIETNAM_ZONE).toInstant()));
 
         int lunarMonth = cc.get(ChineseCalendar.MONTH) + 1; // 0-based to 1-based
         int lunarDay = cc.get(ChineseCalendar.DAY_OF_MONTH);

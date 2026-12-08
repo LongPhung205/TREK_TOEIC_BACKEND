@@ -39,6 +39,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -182,11 +183,13 @@ public class LiveRoomService {
         LiveRoom room = liveRoomRepository.findById(roomId)
                 .orElseThrow(() -> new AppException(ErrorCode.LIVE_ROOM_NOT_FOUND));
 
-        if (!room.getHostUserId().equals(currentUserId)) {
+        if (!canManageRoom(room, currentUserId)) {
             throw new AppException(ErrorCode.ACCESS_DENIED);
         }
 
         room.setIsLocked(true);
+        room.setIsOpen(false);
+        room.setClosedAt(LocalDateTime.now());
         liveRoomRepository.save(room);
 
         // Finalize attendance
@@ -217,8 +220,10 @@ public class LiveRoomService {
         Long originalTeacherId = session.getOriginalTeacher() != null ? session.getOriginalTeacher().getId() : null;
         UserPrincipal principal = SecurityUtils.getCurrentUserPrincipal();
         boolean isAdmin = principal != null && principal.getRole() == RoleType.ADMIN;
-        boolean isTeacherOrAdmin = (teacherId != null && teacherId.equals(currentUserId))
-                || (originalTeacherId != null && originalTeacherId.equals(currentUserId))
+        boolean isAssignedTeacher = principal != null && principal.getRole() == RoleType.TEACHER
+                && ((teacherId != null && teacherId.equals(currentUserId))
+                || (originalTeacherId != null && originalTeacherId.equals(currentUserId)));
+        boolean isTeacherOrAdmin = isAssignedTeacher
                 || isAdmin;
 
         if (!isTeacherOrAdmin) {
@@ -243,6 +248,7 @@ public class LiveRoomService {
         });
 
         room.setIsLocked(false);
+        room.setIsOpen(true);
         room.setClosedAt(null);
         liveRoomRepository.save(room);
 
@@ -254,7 +260,7 @@ public class LiveRoomService {
         LiveRoom room = liveRoomRepository.findById(roomId)
                 .orElseThrow(() -> new AppException(ErrorCode.LIVE_ROOM_NOT_FOUND));
 
-        if (!room.getHostUserId().equals(currentUserId)) {
+        if (!canManageRoom(room, currentUserId)) {
             throw new AppException(ErrorCode.ACCESS_DENIED);
         }
 
@@ -278,7 +284,7 @@ public class LiveRoomService {
         LiveRoom room = liveRoomRepository.findById(roomId)
                 .orElseThrow(() -> new AppException(ErrorCode.LIVE_ROOM_NOT_FOUND));
 
-        if (!room.getHostUserId().equals(currentUserId)) {
+        if (!canManageRoom(room, currentUserId)) {
             throw new AppException(ErrorCode.ACCESS_DENIED);
         }
 
@@ -295,7 +301,7 @@ public class LiveRoomService {
         LiveRoom room = liveRoomRepository.findById(roomId)
                 .orElseThrow(() -> new AppException(ErrorCode.LIVE_ROOM_NOT_FOUND));
 
-        if (!room.getHostUserId().equals(currentUserId)) {
+        if (!canManageRoom(room, currentUserId)) {
             throw new AppException(ErrorCode.ACCESS_DENIED);
         }
 
@@ -306,7 +312,7 @@ public class LiveRoomService {
                 .fileUrl(fileUrl)
                 .fileSizeBytes(file.getSize())
                 .durationSeconds(durationSeconds != null ? durationSeconds : 0)
-                .status("COMPLETED")
+                .status("READY")
                 .build();
 
         RoomRecording saved = roomRecordingRepository.save(recording);
@@ -506,6 +512,18 @@ public class LiveRoomService {
     public byte[] exportAttendanceSummary(Long sessionId) {
         LiveSessionSummaryResponse summary = getSessionSummary(sessionId);
         return excelExportService.exportSessionAttendance(summary);
+    }
+
+    private boolean canManageRoom(LiveRoom room, Long userId) {
+        UserPrincipal principal = SecurityUtils.getCurrentUserPrincipal();
+        if (principal == null) return false;
+        if (principal.getRole() == RoleType.ADMIN) return true;
+        if (principal.getRole() != RoleType.TEACHER) return false;
+        if (room.getHostUserId().equals(userId)) return true;
+        return sessionRepository.findById(room.getSessionId())
+                .map(session -> (session.getTeacher() != null && userId.equals(session.getTeacher().getId()))
+                        || (session.getOriginalTeacher() != null && userId.equals(session.getOriginalTeacher().getId())))
+                .orElse(false);
     }
 
     private RoomRecordingResponse toRecordingResponse(RoomRecording r) {

@@ -6,6 +6,7 @@ import com.phungvanlong.trektoeic.ai.infrastructure.vectorstore.VectorStore;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 public final class CitationBuilder {
@@ -39,7 +40,7 @@ public final class CitationBuilder {
                         evidence -> register(evidence.chunkId(), hits, numbers, sources));
             }
             if (explanation.optionAnalysis() != null) {
-                explanation.optionAnalysis().stream().filter(java.util.Objects::nonNull)
+                explanation.optionAnalysis().stream().filter(Objects::nonNull)
                         .filter(option -> option.evidence() != null).forEach(option -> option.evidence().forEach(
                                 evidence -> register(evidence.chunkId(), hits, numbers, sources)));
             }

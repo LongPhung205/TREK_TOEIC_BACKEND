@@ -6,10 +6,10 @@ import com.phungvanlong.trektoeic.common.exception.AppException;
 import com.phungvanlong.trektoeic.common.exception.ErrorCode;
 import com.phungvanlong.trektoeic.common.util.SecurityUtils;
 import com.phungvanlong.trektoeic.payment.dto.request.InitSepayPaymentRequest;
-import com.phungvanlong.trektoeic.payment.dto.request.SepayWebhookPayload;
 import com.phungvanlong.trektoeic.payment.dto.response.PaymentReceiptResponse;
 import com.phungvanlong.trektoeic.payment.dto.response.PaymentTransactionResponse;
 import com.phungvanlong.trektoeic.payment.dto.response.SepayInitResponse;
+import com.phungvanlong.trektoeic.payment.dto.response.MomoInitResponse;
 import com.phungvanlong.trektoeic.payment.service.PaymentService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -21,7 +21,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.Map;
 
 @RestController
 @RequestMapping({"/payment", "/api/v1/payment"})
@@ -39,6 +38,24 @@ public class PaymentController {
         Long currentUserId = SecurityUtils.getCurrentUserId();
         SepayInitResponse response = paymentService.initSepayCheckout(currentUserId, request);
         return ResponseEntity.ok(ApiResponse.success("Khởi tạo thanh toán SePay thành công", response));
+    }
+
+    @PostMapping("/momo/init")
+    @Operation(summary = "Khởi tạo giao dịch MoMo Sandbox")
+    public ResponseEntity<ApiResponse<MomoInitResponse>> initMomoPayment(
+            @Valid @RequestBody InitSepayPaymentRequest request) {
+        Long currentUserId = SecurityUtils.getCurrentUserId();
+        MomoInitResponse response = paymentService.initMomoCheckout(currentUserId, request);
+        return ResponseEntity.ok(ApiResponse.success("Khởi tạo thanh toán MoMo thành công", response));
+    }
+
+    @PostMapping("/payos/init")
+    @Operation(summary = "Khởi tạo thanh toán PayOS")
+    public ResponseEntity<ApiResponse<SepayInitResponse>> initPayosPayment(
+            @Valid @RequestBody InitSepayPaymentRequest request) {
+        Long currentUserId = SecurityUtils.getCurrentUserId();
+        SepayInitResponse response = paymentService.initPayosCheckout(currentUserId, request);
+        return ResponseEntity.ok(ApiResponse.success("Khởi tạo thanh toán PayOS thành công", response));
     }
 
     @PostMapping("/cash/init")
@@ -88,15 +105,4 @@ public class PaymentController {
         return ResponseEntity.ok(ApiResponse.success("Lấy lịch sử thanh toán thành công", response));
     }
 
-    @PostMapping("/sepay/webhook")
-    @Operation(summary = "Webhook IPN tiếp nhận thông báo thanh toán tự động từ SePay Sandbox")
-    public ResponseEntity<Map<String, Object>> handleSepayWebhook(
-            @RequestHeader(value = "Authorization", required = false) String authHeader,
-            @RequestBody SepayWebhookPayload payload) {
-        log.info("Received SePay IPN webhook: id={}, orderCode={}, content={}, amount={}",
-                payload.getId(), payload.getOrderCode(), payload.getContent(), payload.getTransferAmount());
-
-        Map<String, Object> result = paymentService.processSepayWebhook(authHeader, payload, payload.toString());
-        return ResponseEntity.ok(result);
-    }
 }

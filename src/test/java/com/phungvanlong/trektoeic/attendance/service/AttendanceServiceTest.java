@@ -34,6 +34,7 @@ import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDate;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Optional;
 
@@ -335,7 +336,7 @@ class AttendanceServiceTest {
 
         assertNotNull(csv);
         assertTrue(csv.length > 0);
-        String text = new String(csv, java.nio.charset.StandardCharsets.UTF_8);
+        String text = new String(csv, StandardCharsets.UTF_8);
         assertTrue(text.contains("Nguyen Van A"));
     }
 }

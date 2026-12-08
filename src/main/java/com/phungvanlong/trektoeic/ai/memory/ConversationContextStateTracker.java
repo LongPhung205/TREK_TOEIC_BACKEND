@@ -4,12 +4,15 @@ import java.text.Normalizer;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.stream.Collectors;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.UUID;
 
 public final class ConversationContextStateTracker {
     private static final int MAX_QUESTION_NUMBERS = 20;
@@ -123,9 +126,9 @@ public final class ConversationContextStateTracker {
         if (reference == null) reference = new ConversationContextState.QuestionReference();
         if (state.getQuestionNumbers() != null && !state.getQuestionNumbers().isEmpty()) {
             Integer latestQuestion = state.getQuestionNumbers().get(state.getQuestionNumbers().size() - 1);
-            if (!java.util.Objects.equals(reference.getQuestionNumber(), latestQuestion)) {
+            if (!Objects.equals(reference.getQuestionNumber(), latestQuestion)) {
                 active = new ConversationContextState.ActiveContext();
-                active.setContextId(java.util.UUID.randomUUID().toString());
+                active.setContextId(UUID.randomUUID().toString());
                 active.setCreatedAt(Instant.now());
                 active.setUpdatedAt(Instant.now());
                 active.setResolutionStatus(ContextResolutionStatus.NOT_FOUND.name());
@@ -188,7 +191,7 @@ public final class ConversationContextStateTracker {
         if (state == null) return;
         var active = activeContext(state);
         active.setCurrentTargetOptions(options == null ? new ArrayList<>() : options.stream()
-                .filter(java.util.Objects::nonNull)
+                .filter(Objects::nonNull)
                 .map(String::toUpperCase)
                 .filter(option -> option.matches("[A-D]"))
                 .distinct().toList());
@@ -273,15 +276,15 @@ public final class ConversationContextStateTracker {
         copy.setSourceChunkIds(source.getSourceChunkIds() == null
                 ? new ArrayList<>() : new ArrayList<>(source.getSourceChunkIds()));
         copy.setSourceContentHashes(source.getSourceContentHashes() == null
-                ? new java.util.LinkedHashMap<>() : new java.util.LinkedHashMap<>(source.getSourceContentHashes()));
+                ? new LinkedHashMap<>() : new LinkedHashMap<>(source.getSourceContentHashes()));
         copy.setVerifiedFacts(source.getVerifiedFacts() == null
-                ? new java.util.LinkedHashMap<>() : source.getVerifiedFacts().entrySet().stream().collect(
-                        java.util.stream.Collectors.toMap(Map.Entry::getKey, entry -> {
+                ? new LinkedHashMap<>() : source.getVerifiedFacts().entrySet().stream().collect(
+                        Collectors.toMap(Map.Entry::getKey, entry -> {
                             var fact = new ConversationContextState.VerifiedFact();
                             fact.setOptionText(entry.getValue().getOptionText());
                             fact.setKeyStatus(entry.getValue().getKeyStatus());
                             return fact;
-                        }, (left, right) -> right, java.util.LinkedHashMap::new)));
+                        }, (left, right) -> right, LinkedHashMap::new)));
         copy.setCreatedAt(source.getCreatedAt());
         copy.setUpdatedAt(source.getUpdatedAt());
         return copy;
@@ -289,7 +292,7 @@ public final class ConversationContextStateTracker {
 
     private static void resetActiveContext(ConversationContextState state) {
         var active = new ConversationContextState.ActiveContext();
-        active.setContextId(java.util.UUID.randomUUID().toString());
+        active.setContextId(UUID.randomUUID().toString());
         active.setCreatedAt(Instant.now());
         active.setUpdatedAt(Instant.now());
         state.setActiveContext(active);

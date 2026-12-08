@@ -80,6 +80,24 @@ public interface CourseEnrollmentRepository extends JpaRepository<CourseEnrollme
     @Query("SELECT COALESCE(SUM(e.finalFee), 0) FROM CourseEnrollment e WHERE e.status = :status AND e.isDeleted = false")
     BigDecimal sumFinalFeeByStatus(@Param("status") EnrollmentStatus status);
 
+    @Query(value = """
+            SELECT COALESCE(SUM(e.final_fee), 0)
+            FROM course_enrollment e
+            WHERE e.status = 'PAID' AND e.is_deleted = false
+              AND NOT EXISTS (SELECT 1 FROM payment_transaction t
+                              WHERE t.enrollment_id = e.id AND t.status = 'SUCCESS')
+            """, nativeQuery = true)
+    BigDecimal sumPaidEnrollmentWithoutSuccessfulTransaction();
+
+    @Query(value = """
+            SELECT COUNT(*)
+            FROM course_enrollment e
+            WHERE e.status = 'PAID' AND e.is_deleted = false
+              AND NOT EXISTS (SELECT 1 FROM payment_transaction t
+                              WHERE t.enrollment_id = e.id AND t.status = 'SUCCESS')
+            """, nativeQuery = true)
+    long countPaidEnrollmentsWithoutSuccessfulTransaction();
+
     List<CourseEnrollment> findTop10ByIsDeletedFalseOrderByCreatedAtDesc();
 
     List<CourseEnrollment> findByCourseClassIdAndStatusAndIsDeletedFalse(Long classId, EnrollmentStatus status);
@@ -87,6 +105,8 @@ public interface CourseEnrollmentRepository extends JpaRepository<CourseEnrollme
     List<CourseEnrollment> findByCourseClassIdAndIsDeletedFalse(Long classId);
 
     Optional<CourseEnrollment> findByCourseClassIdAndAccountIdAndIsDeletedFalse(Long classId, Long accountId);
+
+    Optional<CourseEnrollment> findFirstByCourseClassIdAndAccountIdAndIsDeletedFalseOrderByCreatedAtDesc(Long classId, Long accountId);
 
     List<CourseEnrollment> findByCourseClassIdAndRiskWarningLevelNotAndIsDeletedFalse(
             Long classId,

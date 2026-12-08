@@ -56,4 +56,32 @@ public class AdminPaymentController {
         PaymentTransactionResponse response = paymentService.manualConfirmTransaction(transactionId, currentAdminId, note);
         return ResponseEntity.ok(ApiResponse.success("Duyệt đối soát giao dịch thành công", response));
     }
+
+    @PostMapping("/{transactionId}/cash-not-received")
+    @Operation(summary = "Cancel a cash reservation when the center did not receive payment")
+    public ResponseEntity<ApiResponse<PaymentTransactionResponse>> cancelCashNotReceived(
+            @PathVariable Long transactionId) {
+        Long currentAdminId = SecurityUtils.getCurrentUserId();
+        PaymentTransactionResponse response = paymentService.cancelCashTransactionNotReceived(
+                transactionId, currentAdminId);
+        return ResponseEntity.ok(ApiResponse.success("Cash reservation cancelled", response));
+    }
+
+    @PostMapping("/{transactionId}/momo-not-received")
+    @Operation(summary = "Close a MoMo attempt after verifying no payment was received")
+    public ResponseEntity<ApiResponse<PaymentTransactionResponse>> cancelUnpaidMomo(
+            @PathVariable Long transactionId) {
+        Long currentAdminId = SecurityUtils.getCurrentUserId();
+        PaymentTransactionResponse response = paymentService.cancelUnpaidMomoTransaction(
+                transactionId, currentAdminId);
+        return ResponseEntity.ok(ApiResponse.success("Unpaid MoMo attempt closed; enrollment remains active", response));
+    }
+
+    @PostMapping("/{transactionId}/momo-reconcile")
+    @Operation(summary = "Đối soát trạng thái giao dịch MoMo Sandbox")
+    public ResponseEntity<ApiResponse<PaymentTransactionResponse>> reconcileMomo(
+            @PathVariable Long transactionId) {
+        PaymentTransactionResponse response = paymentService.reconcileMomoTransaction(transactionId);
+        return ResponseEntity.ok(ApiResponse.success("Đã truy vấn trạng thái MoMo", response));
+    }
 }

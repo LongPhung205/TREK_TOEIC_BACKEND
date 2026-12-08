@@ -8,6 +8,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.xssf.usermodel.XSSFColor;
+import org.apache.poi.xssf.usermodel.XSSFCellStyle;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.stereotype.Service;
 
@@ -265,7 +266,7 @@ public class TimetableExcelExportService {
 
         // #1E40AF Navy blue
         byte[] rgb = new byte[]{(byte) 30, (byte) 64, (byte) 175};
-        ((org.apache.poi.xssf.usermodel.XSSFCellStyle) style).setFillForegroundColor(new XSSFColor(rgb, null));
+        ((XSSFCellStyle) style).setFillForegroundColor(new XSSFColor(rgb, null));
         style.setFillPattern(FillPatternType.SOLID_FOREGROUND);
 
         style.setAlignment(HorizontalAlignment.CENTER);
@@ -326,7 +327,7 @@ public class TimetableExcelExportService {
         style.setFont(font);
 
         byte[] rgb = new byte[]{(byte) 224, (byte) 242, (byte) 254}; // #E0F2FE light blue
-        ((org.apache.poi.xssf.usermodel.XSSFCellStyle) style).setFillForegroundColor(new XSSFColor(rgb, null));
+        ((XSSFCellStyle) style).setFillForegroundColor(new XSSFColor(rgb, null));
         style.setFillPattern(FillPatternType.SOLID_FOREGROUND);
 
         style.setAlignment(HorizontalAlignment.CENTER);

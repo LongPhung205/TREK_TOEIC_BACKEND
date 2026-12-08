@@ -9,6 +9,7 @@ import com.phungvanlong.trektoeic.account.dto.response.AccountSessionResponse;
 import com.phungvanlong.trektoeic.account.dto.response.NotificationSettingResponse;
 import com.phungvanlong.trektoeic.account.enums.AuditActionType;
 import com.phungvanlong.trektoeic.account.service.AccountService;
+import com.phungvanlong.trektoeic.auth.cookie.AuthCookieFactory;
 import com.phungvanlong.trektoeic.common.constant.PaginationConstants;
 import com.phungvanlong.trektoeic.common.dto.ApiResponse;
 import com.phungvanlong.trektoeic.common.dto.PageResponse;
@@ -28,12 +29,12 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -101,7 +102,7 @@ public class AccountController {
     @GetMapping("/sessions")
     @Operation(summary = "Danh sách phiên thiết bị đang hoạt động (TK02)", description = "Lấy danh sách các thiết bị và phiên đăng nhập của tài khoản")
     public ResponseEntity<ApiResponse<List<AccountSessionResponse>>> getActiveSessions(
-            @RequestHeader(value = "X-Refresh-Token", required = false) String refreshToken) {
+            @CookieValue(name = AuthCookieFactory.REFRESH_COOKIE, required = false) String refreshToken) {
         Long accountId = SecurityUtils.getCurrentUserId();
         List<AccountSessionResponse> sessions = accountService.getActiveSessions(accountId, refreshToken);
         return ResponseEntity.ok(ApiResponse.success(sessions));
@@ -123,7 +124,7 @@ public class AccountController {
     @DeleteMapping("/sessions/other")
     @Operation(summary = "Đăng xuất khỏi tất cả thiết bị khác (TK02)", description = "Thu hồi toàn bộ phiên đăng nhập ngoại trừ phiên hiện tại")
     public ResponseEntity<ApiResponse<Void>> revokeOtherSessions(
-            @RequestHeader(value = "X-Refresh-Token", required = false) String refreshToken,
+            @CookieValue(name = AuthCookieFactory.REFRESH_COOKIE, required = false) String refreshToken,
             HttpServletRequest servletRequest) {
         Long accountId = SecurityUtils.getCurrentUserId();
         String clientIp = IpUtils.getClientIp(servletRequest);

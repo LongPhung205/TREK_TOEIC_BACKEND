@@ -13,7 +13,9 @@ import com.phungvanlong.trektoeic.ai.infrastructure.vectorstore.VectorStore;
 import com.phungvanlong.trektoeic.ai.config.RagConfig;
 import com.phungvanlong.trektoeic.ai.generation.MuseAiService;
 import com.phungvanlong.trektoeic.ai.generation.MuseQueryRewriteResponse;
+import com.phungvanlong.trektoeic.ai.reranking.RerankingService;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Optional;
@@ -27,12 +29,10 @@ class RagServiceTest {
     private final AnswerGenerator generator = mock(AnswerGenerator.class);
     private final MuseAiService contributor = mock(MuseAiService.class);
     private final MuseAiService queryRewriter = mock(MuseAiService.class);
-    private final io.micrometer.core.instrument.simple.SimpleMeterRegistry metrics =
-            new io.micrometer.core.instrument.simple.SimpleMeterRegistry();
+    private final SimpleMeterRegistry metrics = new SimpleMeterRegistry();
     private final RagAssistant rag = new RagAssistant(new RetrievalService(
             new QueryRewriter(queryRewriter), cohere, store, new RagConfig.Retrieval(0.45, false, null),
-            mock(com.phungvanlong.trektoeic.ai.reranking.RerankingService.class),
-            new io.micrometer.core.instrument.simple.SimpleMeterRegistry()), generator, metrics);
+            mock(RerankingService.class), new SimpleMeterRegistry()), generator, metrics);
     private final DocumentIndexer indexer = new DocumentIndexer(cohere, store, contributor);
 
     @Test

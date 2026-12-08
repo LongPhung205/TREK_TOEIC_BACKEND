@@ -2,6 +2,7 @@ package com.phungvanlong.trektoeic.ai.api.dto.response;
 
 import com.phungvanlong.trektoeic.ai.generation.AnswerExplanation;
 import java.util.List;
+import java.util.Objects;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -28,7 +29,7 @@ public class AnswerExplanationResponse {
         var correctDetail = correct == null ? null
                 : new ExplanationDetail(correct.text(), correct.translation(), mapEvidence(correct.evidence()));
         var options = explanation.optionAnalysis() == null ? List.<OptionAnalysis>of()
-                : explanation.optionAnalysis().stream().filter(java.util.Objects::nonNull).map(option ->
+                : explanation.optionAnalysis().stream().filter(Objects::nonNull).map(option ->
                     new OptionAnalysis(option.option(), option.optionText(), option.translation(), option.keyStatus(),
                             option.verificationStatus(), option.isCorrect(), option.errorType(), option.explanation(),
                             option.languageAnalysis() == null ? null : new LanguageAnalysis(

@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import java.util.List;
 
 @RestController
 @RequestMapping({"/exam/learning-plans", "/api/v1/exam/learning-plans", "/api/exam/learning-plans"})
@@ -24,6 +25,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class RemediationPlanController {
 
     private final RemediationPlanService remediationPlanService;
+
+    @GetMapping("/my")
+    @Operation(summary = "Láº¥y cÃ¡c lá»™ trÃ¬nh há»c cá»§a há»c viÃªn hiá»‡n táº¡i")
+    public ResponseEntity<ApiResponse<List<RemediationPlanResponse>>> getMyPlans() {
+        return ResponseEntity.ok(ApiResponse.success(remediationPlanService.getMyPlans()));
+    }
 
     @PostMapping
     @Operation(summary = "Tạo lộ trình ôn tập TOEIC từ kết quả một bài thi đã hoàn tất")

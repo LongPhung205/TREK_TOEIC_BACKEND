@@ -1,6 +1,10 @@
 package com.phungvanlong.trektoeic.enrollment.service.impl;
 
 import com.phungvanlong.trektoeic.account.enums.RoleType;
+import com.phungvanlong.trektoeic.account.entity.Account;
+import com.phungvanlong.trektoeic.account.entity.Role;
+import com.phungvanlong.trektoeic.account.repository.AccountRepository;
+import com.phungvanlong.trektoeic.account.repository.RoleRepository;
 import com.phungvanlong.trektoeic.common.dto.PageResponse;
 import com.phungvanlong.trektoeic.common.exception.AppException;
 import com.phungvanlong.trektoeic.common.exception.ErrorCode;
@@ -21,6 +25,8 @@ import com.phungvanlong.trektoeic.enrollment.repository.CourseEnrollmentReposito
 import com.phungvanlong.trektoeic.enrollment.repository.PromotionVoucherRepository;
 import com.phungvanlong.trektoeic.enrollment.service.EnrollmentService;
 import com.phungvanlong.trektoeic.enrollment.service.VoucherService;
+import com.phungvanlong.trektoeic.payment.enums.PaymentStatus;
+import com.phungvanlong.trektoeic.payment.repository.PaymentTransactionRepository;
 import com.phungvanlong.trektoeic.security.user.UserPrincipal;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -52,6 +58,9 @@ public class EnrollmentServiceImpl implements EnrollmentService {
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     private final CourseEnrollmentRepository enrollmentRepository;
+    private final AccountRepository accountRepository;
+    private final RoleRepository roleRepository;
+    private final PaymentTransactionRepository paymentTransactionRepository;
     private final CourseClassRepository courseClassRepository;
     private final ClassRegistrationWindow registrationWindow;
     private final PromotionVoucherRepository promotionVoucherRepository;
@@ -241,7 +250,13 @@ public class EnrollmentServiceImpl implements EnrollmentService {
         CourseEnrollment enrollment = enrollmentRepository.findByEnrollmentCodeAndIsDeletedFalse(enrollmentCode)
                 .orElseThrow(() -> new AppException(ErrorCode.ENROLLMENT_NOT_FOUND));
 
+        if (!paymentTransactionRepository.existsByEnrollmentIdAndStatus(enrollment.getId(), PaymentStatus.SUCCESS)) {
+            throw new AppException(ErrorCode.VALIDATION_FAILED,
+                    "Chưa có giao dịch thanh toán thành công. Vui lòng đối soát giao dịch trước khi xác nhận đơn.");
+        }
+
         if (enrollment.getStatus() == EnrollmentStatus.PAID) {
+            promoteAccountToStudent(enrollment.getAccountId(), enrollmentCode);
             return enrollmentMapper.toResponse(enrollment);
         }
 
@@ -249,10 +264,28 @@ public class EnrollmentServiceImpl implements EnrollmentService {
             throw new AppException(ErrorCode.ENROLLMENT_CANNOT_BE_CONFIRMED);
         }
 
+        promoteAccountToStudent(enrollment.getAccountId(), enrollmentCode);
         enrollment.setStatus(EnrollmentStatus.PAID);
         CourseEnrollment saved = enrollmentRepository.save(enrollment);
-        log.info("Admin confirmed payment for enrollment code: {}", enrollmentCode);
+        log.info("Confirmed paid enrollment: {}", enrollmentCode);
         return enrollmentMapper.toResponse(saved);
+    }
+
+    private void promoteAccountToStudent(Long accountId, String enrollmentCode) {
+        if (accountId == null) {
+            return;
+        }
+
+        Account account = accountRepository.findById(accountId).orElse(null);
+        if (account == null || account.getRole() == null || account.getRole().getRoleCode() != RoleType.USER) {
+            return;
+        }
+
+        Role studentRole = roleRepository.findByRoleCode(RoleType.STUDENT)
+                .orElseThrow(() -> new IllegalStateException("STUDENT role is not configured"));
+        account.setRole(studentRole);
+        accountRepository.save(account);
+        log.info("Promoted account {} to STUDENT after successful course enrollment {}", accountId, enrollmentCode);
     }
 
     @Override

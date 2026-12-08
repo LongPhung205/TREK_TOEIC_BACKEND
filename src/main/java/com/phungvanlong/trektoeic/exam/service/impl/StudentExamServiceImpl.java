@@ -17,6 +17,8 @@ import com.phungvanlong.trektoeic.exam.dto.response.AttemptReviewResponse;
 import com.phungvanlong.trektoeic.exam.dto.response.AttemptStartResponse;
 import com.phungvanlong.trektoeic.exam.dto.response.ExamQuestionItemResponse;
 import com.phungvanlong.trektoeic.exam.dto.response.MyAttemptItemResponse;
+import com.phungvanlong.trektoeic.exam.dto.response.ScoreTrendPointResponse;
+import com.phungvanlong.trektoeic.exam.dto.response.StudentResultsSummaryResponse;
 import com.phungvanlong.trektoeic.exam.dto.response.PartStatDto;
 import com.phungvanlong.trektoeic.exam.dto.response.PartDiagnosticDto;
 import com.phungvanlong.trektoeic.exam.dto.response.DiagnosticGroupDto;
@@ -34,12 +36,16 @@ import com.phungvanlong.trektoeic.learning.repository.RemediationPlanDayReposito
 import com.phungvanlong.trektoeic.exam.service.ExamRedisService;
 import com.phungvanlong.trektoeic.exam.service.StudentExamService;
 import com.phungvanlong.trektoeic.exam.service.ToeicScoreCalculator;
+import com.phungvanlong.trektoeic.live.entity.LiveExamSession;
+import com.phungvanlong.trektoeic.live.repository.LiveExamSessionRepository;
 import com.phungvanlong.trektoeic.question.entity.Question;
 import com.phungvanlong.trektoeic.question.entity.QuestionPassage;
 import com.phungvanlong.trektoeic.question.entity.TestQuestion;
 import com.phungvanlong.trektoeic.question.entity.TestSeries;
 import com.phungvanlong.trektoeic.question.entity.ToeicTest;
 import com.phungvanlong.trektoeic.question.enums.TestStatus;
+import com.phungvanlong.trektoeic.question.enums.TestType;
+import com.phungvanlong.trektoeic.learning.entity.RemediationPlanDayStatus;
 import com.phungvanlong.trektoeic.question.repository.QuestionRepository;
 import com.phungvanlong.trektoeic.question.repository.TestQuestionRepository;
 import com.phungvanlong.trektoeic.question.repository.ToeicTestRepository;
@@ -56,6 +62,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -88,6 +95,7 @@ public class StudentExamServiceImpl implements StudentExamService {
     private final ToeicScoreCalculator scoreCalculator;
     private final ExamRedisService examRedisService;
     private final RemediationPlanDayRepository remediationPlanDayRepository;
+    private final LiveExamSessionRepository liveExamSessionRepository;
 
     private static final String[] PART_NAMES = {
             "",
@@ -323,6 +331,70 @@ public class StudentExamServiceImpl implements StudentExamService {
 
     @Override
     @Transactional
+    public AttemptStartResponse startLiveExamAttempt(LiveExamSession session) {
+        Long currentUserId = SecurityUtils.getCurrentUserId();
+        Account account = getAccount(currentUserId);
+        if (Objects.equals(session.getCreatedBy(), currentUserId)) {
+            throw new AppException(ErrorCode.ACCESS_DENIED);
+        }
+        if (!"ACTIVE".equals(session.getStatus()) || !LocalDateTime.now().isBefore(session.getDeadlineAt())) {
+            throw new AppException(ErrorCode.ATTEMPT_NOT_IN_PROGRESS);
+        }
+
+        Optional<ExamAttempt> existing = attemptRepository.findByLiveExamSessionIdAndAccountId(session.getId(), currentUserId);
+        if (existing.isPresent()) {
+            if (existing.get().getStatus() != AttemptStatus.IN_PROGRESS) {
+                throw new AppException(ErrorCode.ATTEMPT_NOT_IN_PROGRESS);
+            }
+            return getInProgressAttemptStart(existing.get().getId());
+        }
+
+        ToeicTest test = testRepository.findById(session.getTestId())
+                .filter(t -> !t.isDeleted() && t.getStatus() == TestStatus.PUBLISHED)
+                .orElseThrow(() -> new AppException(ErrorCode.TEST_NOT_FOUND));
+        List<TestQuestion> testQuestions = testQuestionRepository.findByTestIdOrderByDisplayOrderAsc(test.getId());
+        Set<Integer> selectedParts = session.getParts() == null || session.getParts().isBlank()
+                ? Collections.emptySet()
+                : Arrays.stream(session.getParts().split(",")).map(Integer::parseInt).collect(Collectors.toSet());
+        List<TestQuestion> questions = session.getMode() == AttemptMode.PRACTICE_PART
+                ? testQuestions.stream().filter(tq -> selectedParts.contains((int) tq.getQuestion().getPartNumber())).toList()
+                : testQuestions;
+        if (questions.isEmpty()) {
+            throw new AppException(ErrorCode.QUESTION_NOT_FOUND);
+        }
+
+        int durationSeconds = (int) Duration.between(session.getStartedAt(), session.getDeadlineAt()).getSeconds();
+        String questionIds = session.getMode() == AttemptMode.PRACTICE_PART
+                ? questions.stream().map(tq -> String.valueOf(tq.getQuestion().getId())).collect(Collectors.joining(","))
+                : null;
+        ExamAttempt attempt = attemptRepository.save(ExamAttempt.builder()
+                .account(account)
+                .test(test)
+                .mode(session.getMode())
+                .practiceQuestionIds(questionIds)
+                .liveExamSessionId(session.getId())
+                .startedAt(session.getStartedAt())
+                .status(AttemptStatus.IN_PROGRESS)
+                .build());
+        examRedisService.saveProgress(attempt.getId(), Collections.emptyList());
+
+        int remaining = (int) Math.max(0, Duration.between(LocalDateTime.now(), session.getDeadlineAt()).getSeconds());
+        return AttemptStartResponse.builder()
+                .attemptId(attempt.getId())
+                .testId(test.getId())
+                .testCode(test.getTestCode())
+                .testTitle(test.getTitle())
+                .mode(session.getMode())
+                .durationSeconds(durationSeconds)
+                .remainingSeconds(remaining)
+                .startedAt(session.getStartedAt())
+                .totalQuestions(questions.size())
+                .questions(questions.stream().map(this::mapToExamQuestionItem).toList())
+                .build();
+    }
+
+    @Override
+    @Transactional
     public AttemptStartResponse startPracticeAttempt(StartPracticeRequest request) {
         Long currentUserId = SecurityUtils.getCurrentUserId();
         Account account = getAccount(currentUserId);
@@ -442,7 +514,7 @@ public class StudentExamServiceImpl implements StudentExamService {
         }
         ToeicTest test = testRepository.findById(testId)
                 .filter(candidate -> !candidate.isDeleted() && candidate.getStatus() == TestStatus.PUBLISHED
-                        && candidate.getTestType() == com.phungvanlong.trektoeic.question.enums.TestType.FULL_TEST)
+                        && candidate.getTestType() == TestType.FULL_TEST)
                 .orElseThrow(() -> new AppException(ErrorCode.REMEDIATION_SESSION_UNAVAILABLE));
         List<TestQuestion> testQuestions = testQuestionRepository.findByTestIdOrderByDisplayOrderAsc(testId);
         if (testQuestions.isEmpty()) {
@@ -565,6 +637,8 @@ public class StudentExamServiceImpl implements StudentExamService {
             throw new AppException(ErrorCode.ATTEMPT_NOT_IN_PROGRESS);
         }
 
+        verifyLiveAttemptHasTime(attempt);
+
         if (request != null && request.getAnswers() != null) {
             examRedisService.saveProgress(attemptId, request.getAnswers());
         }
@@ -585,9 +659,11 @@ public class StudentExamServiceImpl implements StudentExamService {
             throw new AppException(ErrorCode.ATTEMPT_NOT_IN_PROGRESS);
         }
 
+        boolean liveDeadlinePassed = isLiveAttemptDeadlinePassed(attempt);
+
         // Lấy danh sách đáp án từ client hoặc fallback sang Redis
-        List<StudentAnswerDto> submittedAnswers = (request != null && request.getAnswers() != null
-                && !request.getAnswers().isEmpty())
+        List<StudentAnswerDto> submittedAnswers = !liveDeadlinePassed && request != null && request.getAnswers() != null
+                        && !request.getAnswers().isEmpty()
                         ? request.getAnswers()
                         : examRedisService.getProgress(attemptId);
 
@@ -636,8 +712,14 @@ public class StudentExamServiceImpl implements StudentExamService {
 
         // Tính điểm theo thang điểm TOEIC chuẩn
         ToeicScoreCalculator.ScoreResult scores = scoreCalculator.calculate(listeningCorrect, readingCorrect);
+        LocalDateTime submittedAt = LocalDateTime.now();
+        if (attempt.getLiveExamSessionId() != null) {
+            LocalDateTime deadline = liveExamSessionRepository.findById(attempt.getLiveExamSessionId())
+                    .map(session -> session.getDeadlineAt()).orElse(submittedAt);
+            if (submittedAt.isAfter(deadline)) submittedAt = deadline;
+        }
         int timeSpentSeconds = (int) Math.max(0,
-                Duration.between(attempt.getStartedAt(), LocalDateTime.now()).getSeconds());
+                Duration.between(attempt.getStartedAt(), submittedAt).getSeconds());
 
         attempt.setSubmittedAt(LocalDateTime.now());
         attempt.setTimeSpentSeconds(timeSpentSeconds);
@@ -909,37 +991,78 @@ public class StudentExamServiceImpl implements StudentExamService {
     @Override
     @Transactional(readOnly = true)
     public Page<MyAttemptItemResponse> getMyAttempts(Pageable pageable) {
+        return getMyAttempts(pageable, null, null, null, null);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<MyAttemptItemResponse> getMyAttempts(Pageable pageable, String category, LocalDate fromDate, LocalDate toDate, String keyword) {
         Long currentUserId = SecurityUtils.getCurrentUserId();
-        Page<ExamAttempt> attemptPage = attemptRepository.findByAccountIdAndStatusOrderBySubmittedAtDesc(
-                currentUserId, AttemptStatus.COMPLETED, pageable);
+        LocalDateTime from = fromDate == null ? LocalDateTime.of(1900, 1, 1, 0, 0) : fromDate.atStartOfDay();
+        LocalDateTime toExclusive = toDate == null ? LocalDateTime.of(9999, 12, 31, 0, 0) : toDate.plusDays(1).atStartOfDay();
+        String normalizedCategory = category == null || category.isBlank() ? "ALL" : category.trim().toUpperCase(Locale.ROOT);
+        String normalizedKeyword = keyword == null || keyword.isBlank() ? "" : keyword.trim();
+        Page<ExamAttempt> attemptPage = attemptRepository.findHistoryByAccountId(
+                currentUserId, AttemptStatus.COMPLETED, normalizedCategory, from, toExclusive, normalizedKeyword, pageable);
+        return attemptPage.map(this::toMyAttemptItemResponse);
+    }
 
-        List<MyAttemptItemResponse> items = attemptPage.getContent().stream()
-                .map(a -> {
-                    int totalQ = a.getAnswers() != null ? a.getAnswers().size() : 200;
-                    int correctQ = (a.getListeningCorrect() != null ? a.getListeningCorrect() : 0)
-                            + (a.getReadingCorrect() != null ? a.getReadingCorrect() : 0);
+    @Override
+    @Transactional(readOnly = true)
+    public StudentResultsSummaryResponse getMyResultsSummary() {
+        Long accountId = SecurityUtils.getCurrentUserId();
+        AttemptStatus completed = AttemptStatus.COMPLETED;
+        AttemptMode fullTest = AttemptMode.FULL_TEST;
 
-                    return MyAttemptItemResponse.builder()
-                            .attemptId(a.getId())
-                            .testId(a.getTest().getId())
-                            .testCode(a.getTest().getTestCode())
-                            .testTitle(a.getTest().getTitle())
-                            .series(a.getTest().getSeries())
-                            .mode(a.getMode())
-                            .status(a.getStatus())
-                            .listeningScore(a.getListeningScore())
-                            .readingScore(a.getReadingScore())
-                            .totalScore(a.getTotalScore())
-                            .totalCorrect(correctQ)
-                            .totalQuestions(totalQ)
-                            .timeSpentSeconds(a.getTimeSpentSeconds())
-                            .startedAt(a.getStartedAt())
-                            .submittedAt(a.getSubmittedAt())
-                            .build();
-                })
-                .collect(Collectors.toList());
+        ExamAttempt latest = attemptRepository.findFirstByAccount_IdAndStatusAndModeAndTotalScoreNotNullOrderBySubmittedAtDesc(accountId, completed, fullTest).orElse(null);
+        ExamAttempt first = attemptRepository.findFirstByAccount_IdAndStatusAndModeAndTotalScoreNotNullOrderBySubmittedAtAsc(accountId, completed, fullTest).orElse(null);
+        ExamAttempt best = attemptRepository.findFirstByAccount_IdAndStatusAndModeAndTotalScoreNotNullOrderByTotalScoreDesc(accountId, completed, fullTest).orElse(null);
+        List<ScoreTrendPointResponse> trend = attemptRepository.findTop10ByAccount_IdAndStatusAndModeAndTotalScoreNotNullOrderBySubmittedAtDesc(accountId, completed, fullTest)
+                .stream()
+                .sorted(Comparator.comparing(ExamAttempt::getSubmittedAt, Comparator.nullsFirst(Comparator.naturalOrder())))
+                .map(attempt -> ScoreTrendPointResponse.builder()
+                        .submittedAt(attempt.getSubmittedAt())
+                        .testTitle(attempt.getTest().getTitle())
+                        .totalScore(attempt.getTotalScore())
+                        .build())
+                .toList();
 
-        return new PageImpl<>(items, pageable, attemptPage.getTotalElements());
+        Integer improvement = latest != null && first != null && latest.getTotalScore() != null && first.getTotalScore() != null
+                ? latest.getTotalScore() - first.getTotalScore() : null;
+        return StudentResultsSummaryResponse.builder()
+                .totalAttempts(attemptRepository.countByAccount_IdAndStatus(accountId, completed))
+                .highestScore(best == null ? null : best.getTotalScore())
+                .latestScore(latest == null ? null : latest.getTotalScore())
+                .listeningScore(latest == null ? null : latest.getListeningScore())
+                .readingScore(latest == null ? null : latest.getReadingScore())
+                .improvement(improvement)
+                .scoreTrend(trend)
+                .build();
+    }
+
+    private MyAttemptItemResponse toMyAttemptItemResponse(ExamAttempt a) {
+        int totalQ = a.getAnswers() != null ? a.getAnswers().size() : 200;
+        int correctQ = (a.getListeningCorrect() != null ? a.getListeningCorrect() : 0)
+                + (a.getReadingCorrect() != null ? a.getReadingCorrect() : 0);
+        return MyAttemptItemResponse.builder()
+                .attemptId(a.getId())
+                .testId(a.getTest().getId())
+                .liveExamSessionId(a.getLiveExamSessionId())
+                .testCode(a.getTest().getTestCode())
+                .testTitle(a.getTest().getTitle())
+                .series(a.getTest().getSeries())
+                .testType(a.getTest().getTestType())
+                .mode(a.getMode())
+                .status(a.getStatus())
+                .listeningScore(a.getListeningScore())
+                .readingScore(a.getReadingScore())
+                .totalScore(a.getTotalScore())
+                .totalCorrect(correctQ)
+                .totalQuestions(totalQ)
+                .timeSpentSeconds(a.getTimeSpentSeconds())
+                .startedAt(a.getStartedAt())
+                .submittedAt(a.getSubmittedAt())
+                .build();
     }
 
     // ==========================================
@@ -952,6 +1075,19 @@ public class StudentExamServiceImpl implements StudentExamService {
         }
         return accountRepository.findById(accountId)
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+    }
+
+    private boolean isLiveAttemptDeadlinePassed(ExamAttempt attempt) {
+        if (attempt.getLiveExamSessionId() == null) return false;
+        return liveExamSessionRepository.findById(attempt.getLiveExamSessionId())
+                .map(session -> !"ACTIVE".equals(session.getStatus()) || !LocalDateTime.now().isBefore(session.getDeadlineAt()))
+                .orElse(true);
+    }
+
+    private void verifyLiveAttemptHasTime(ExamAttempt attempt) {
+        if (isLiveAttemptDeadlinePassed(attempt)) {
+            throw new AppException(ErrorCode.ATTEMPT_NOT_IN_PROGRESS);
+        }
     }
 
     private ExamAttempt getAttemptAndVerifyOwnership(Long attemptId, Long currentUserId) {
@@ -1186,7 +1322,7 @@ public class StudentExamServiceImpl implements StudentExamService {
         RemediationPlanDay day = remediationPlanDayRepository
                 .findByIdAndPlan_IdAndPlan_Account_IdAndIsDeletedFalse(dayId, planId, accountId)
                 .orElseThrow(() -> new AppException(ErrorCode.ACCESS_DENIED));
-        if (day.getStatus() == com.phungvanlong.trektoeic.learning.entity.RemediationPlanDayStatus.COMPLETED) {
+        if (day.getStatus() == RemediationPlanDayStatus.COMPLETED) {
             throw new AppException(ErrorCode.REMEDIATION_DAY_NOT_AVAILABLE);
         }
         return day;

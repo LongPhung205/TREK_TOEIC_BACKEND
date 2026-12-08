@@ -11,9 +11,12 @@ import com.phungvanlong.trektoeic.exam.dto.response.AttemptReviewResponse;
 import com.phungvanlong.trektoeic.exam.dto.response.AttemptStartResponse;
 import java.util.List;
 import com.phungvanlong.trektoeic.exam.dto.response.MyAttemptItemResponse;
+import com.phungvanlong.trektoeic.exam.dto.response.StudentResultsSummaryResponse;
 import com.phungvanlong.trektoeic.exam.dto.response.StudentExamTestItemResponse;
+import com.phungvanlong.trektoeic.live.entity.LiveExamSession;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import java.time.LocalDate;
 
 public interface StudentExamService {
 
@@ -36,6 +39,8 @@ public interface StudentExamService {
      * TT02 -> TT03: Bắt đầu hoặc tiếp tục một lượt thi với tuỳ chọn chế độ (Full Test hoặc Luyện theo Part).
      */
     AttemptStartResponse startExamAttempt(Long testId, StartTestRequest request);
+
+    AttemptStartResponse startLiveExamAttempt(LiveExamSession session);
 
     /**
      * TT04 -> TT03: Bắt đầu chế độ "Luyện lại câu sai" cho một nhóm câu hỏi cụ thể.
@@ -80,4 +85,8 @@ public interface StudentExamService {
      * Lấy lịch sử các lượt thi đã hoàn thành của học viên hiện tại.
      */
     Page<MyAttemptItemResponse> getMyAttempts(Pageable pageable);
+
+    Page<MyAttemptItemResponse> getMyAttempts(Pageable pageable, String category, LocalDate fromDate, LocalDate toDate, String keyword);
+
+    StudentResultsSummaryResponse getMyResultsSummary();
 }

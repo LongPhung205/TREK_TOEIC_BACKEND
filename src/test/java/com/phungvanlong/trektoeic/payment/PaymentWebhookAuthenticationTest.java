@@ -2,13 +2,18 @@ package com.phungvanlong.trektoeic.payment;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.phungvanlong.trektoeic.account.repository.AccountRepository;
+import com.phungvanlong.trektoeic.account.entity.Account;
 import com.phungvanlong.trektoeic.common.exception.AppException;
 import com.phungvanlong.trektoeic.common.exception.ErrorCode;
 import com.phungvanlong.trektoeic.course.repository.CourseClassRepository;
 import com.phungvanlong.trektoeic.enrollment.repository.CourseEnrollmentRepository;
 import com.phungvanlong.trektoeic.enrollment.entity.CourseEnrollment;
 import com.phungvanlong.trektoeic.enrollment.enums.EnrollmentStatus;
-import com.phungvanlong.trektoeic.payment.config.SepayProperties;
+import com.phungvanlong.trektoeic.payment.sepay.SepayProperties;
+import com.phungvanlong.trektoeic.payment.dto.PaymentWebhookResult;
+import com.phungvanlong.trektoeic.payment.dto.PaymentWebhookRequest;
+import com.phungvanlong.trektoeic.payment.gateway.PaymentGatewayRegistry;
+import com.phungvanlong.trektoeic.payment.gateway.PaymentWebhookGateway;
 import com.phungvanlong.trektoeic.payment.dto.request.SepayWebhookPayload;
 import com.phungvanlong.trektoeic.payment.mapper.PaymentMapper;
 import com.phungvanlong.trektoeic.payment.repository.PaymentMethodRepository;
@@ -26,6 +31,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -38,8 +44,12 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.lenient;
 
 @ExtendWith(MockitoExtension.class)
 class PaymentWebhookAuthenticationTest {
@@ -53,11 +63,21 @@ class PaymentWebhookAuthenticationTest {
     @Spy private SepayProperties properties = new SepayProperties();
     @Spy private PaymentMapper mapper = new PaymentMapper();
     @Spy private ObjectMapper objectMapper = new ObjectMapper();
+    @Mock private PaymentGatewayRegistry gatewayRegistry;
+    @Mock private PaymentWebhookGateway sepayGateway;
     @InjectMocks private PaymentServiceImpl paymentService;
 
     @BeforeEach
     void setUp() {
         properties.setApiToken("configured-webhook-token");
+        lenient().when(gatewayRegistry.require("SEPAY_SANDBOX", PaymentWebhookGateway.class)).thenReturn(sepayGateway);
+        lenient().when(sepayGateway.verifyWebhook(any())).thenAnswer(invocation -> {
+            PaymentWebhookRequest request = invocation.getArgument(0);
+            if (!"Apikey configured-webhook-token".equals(request.authorizationHeader())) {
+                throw new AppException(ErrorCode.UNAUTHORIZED);
+            }
+            return new PaymentWebhookResult(true, "event", "ref", BigDecimal.ZERO, null, true, request.payload());
+        });
     }
 
     @AfterEach
@@ -72,7 +92,7 @@ class PaymentWebhookAuthenticationTest {
 
         assertEquals(ErrorCode.UNAUTHORIZED, exception.getErrorCode());
         verify(webhookLogs, never()).existsByIdempotencyKey("SEPAY_12");
-        verify(webhookLogs, never()).saveAndFlush(org.mockito.ArgumentMatchers.any());
+        verify(webhookLogs, never()).saveAndFlush(any());
     }
 
     @Test
@@ -81,7 +101,7 @@ class PaymentWebhookAuthenticationTest {
                 () -> paymentService.processSepayWebhook("Apikey wrong-token", SepayWebhookPayload.builder().id(13L).build(), "{}"));
 
         assertEquals(ErrorCode.UNAUTHORIZED, exception.getErrorCode());
-        verify(webhookLogs, never()).saveAndFlush(org.mockito.ArgumentMatchers.any());
+        verify(webhookLogs, never()).saveAndFlush(any());
     }
 
     @Test
@@ -89,12 +109,12 @@ class PaymentWebhookAuthenticationTest {
         PaymentTransaction transaction = PaymentTransaction.builder()
                 .id(5L)
                 .transactionCode("TXN5")
-                .account(com.phungvanlong.trektoeic.account.entity.Account.builder().id(1L).build())
+                .account(Account.builder().id(1L).build())
                 .status(PaymentStatus.PENDING)
                 .amount(BigDecimal.TEN)
                 .expiresAt(LocalDateTime.now().plusHours(1))
                 .build();
-        org.mockito.Mockito.when(transactions.findByTransactionCode("TXN5")).thenReturn(Optional.of(transaction));
+        when(transactions.findByTransactionCode("TXN5")).thenReturn(Optional.of(transaction));
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
                 UserPrincipal.create(2L, "other@example.test", RoleType.STUDENT), null));
 
@@ -113,17 +133,17 @@ class PaymentWebhookAuthenticationTest {
                 .amount(BigDecimal.TEN)
                 .expiresAt(LocalDateTime.now().plusHours(1))
                 .build();
-        org.mockito.Mockito.when(transactions.findByTransactionCode("TXN6")).thenReturn(Optional.of(transaction));
+        when(transactions.findByTransactionCode("TXN6")).thenReturn(Optional.of(transaction));
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
                 UserPrincipal.create(2L, "student@example.test", RoleType.STUDENT), null));
 
         var response = paymentService.getTransactionByCode("TXN6");
 
         assertEquals("TXN6", response.getTransactionCode());
-        org.junit.jupiter.api.Assertions.assertNull(response.getStudentEmail());
-        org.junit.jupiter.api.Assertions.assertNull(response.getStudentPhone());
-        org.junit.jupiter.api.Assertions.assertNull(response.getReconciliationType());
-        org.junit.jupiter.api.Assertions.assertNull(response.getReconciledByName());
+        assertNull(response.getStudentEmail());
+        assertNull(response.getStudentPhone());
+        assertNull(response.getReconciliationType());
+        assertNull(response.getReconciledByName());
     }
 
     @Test
@@ -150,14 +170,14 @@ class PaymentWebhookAuthenticationTest {
                 .status(PaymentStatus.PENDING)
                 .amount(BigDecimal.TEN)
                 .build();
-        org.mockito.Mockito.when(transactions.findById(42L)).thenReturn(Optional.of(transaction));
-        org.mockito.Mockito.when(transactions.findByIdWithLock(42L)).thenReturn(Optional.of(transaction));
-        org.mockito.Mockito.when(enrollments.findByIdWithLock(44L)).thenReturn(Optional.of(enrollment));
+        when(transactions.findById(42L)).thenReturn(Optional.of(transaction));
+        when(transactions.findByIdWithLock(42L)).thenReturn(Optional.of(transaction));
+        when(enrollments.findByIdWithLock(44L)).thenReturn(Optional.of(enrollment));
 
         var response = paymentService.manualConfirmTransaction(42L, 99L, null);
 
         assertEquals(PaymentStatus.MANUAL_REVIEW, response.getStatus());
         assertEquals(enrollmentStatus, enrollment.getStatus());
-        verify(receipts, never()).save(org.mockito.ArgumentMatchers.any());
+        verify(receipts, never()).save(any());
     }
 }

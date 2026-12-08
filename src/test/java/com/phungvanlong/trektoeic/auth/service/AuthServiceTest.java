@@ -32,6 +32,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import jakarta.servlet.http.HttpServletResponse;
 
 import java.time.LocalDateTime;
 import java.util.Locale;
@@ -76,6 +77,8 @@ class AuthServiceTest {
     private PasswordEncoder passwordEncoder;
     @Mock
     private AuthMapper authMapper;
+    @Mock
+    private HttpServletResponse servletResponse;
 
     @InjectMocks
     private AuthServiceImpl authService;
@@ -207,7 +210,7 @@ class AuthServiceTest {
         when(tokenProvider.getRefreshTokenExpirationInMs()).thenReturn(604800000L);
         when(authMapper.toUserInfoResponse(any(), any(), any())).thenReturn(UserInfoResponse.builder().email("student@test.com").build());
 
-        AuthResponse response = authService.login(request, "127.0.0.1", "Chrome");
+        AuthResponse response = authService.login(request, "127.0.0.1", "Chrome", servletResponse);
 
         assertNotNull(response);
         assertEquals("mockAccessToken", response.getAccessToken());
@@ -235,7 +238,7 @@ class AuthServiceTest {
         when(accountRepository.findByIdentifier("student@test.com")).thenReturn(Optional.of(account));
         when(passwordEncoder.matches("WrongPassword", "hashedPw")).thenReturn(false);
 
-        AppException ex = assertThrows(AppException.class, () -> authService.login(request, "127.0.0.1", "Chrome"));
+        AppException ex = assertThrows(AppException.class, () -> authService.login(request, "127.0.0.1", "Chrome", servletResponse));
         assertEquals(ErrorCode.ACCOUNT_LOCKED, ex.getErrorCode());
         assertNotNull(account.getLockUntil());
         assertEquals(5, account.getFailedAttempts());
@@ -261,7 +264,7 @@ class AuthServiceTest {
         when(accountRepository.findByIdentifier("student@test.com")).thenReturn(Optional.of(account));
         when(passwordEncoder.matches("WrongPassword", "hashedPw")).thenReturn(false);
 
-        AppException ex = assertThrows(AppException.class, () -> authService.login(request, "127.0.0.1", "Chrome"));
+        AppException ex = assertThrows(AppException.class, () -> authService.login(request, "127.0.0.1", "Chrome", servletResponse));
         assertEquals(ErrorCode.INVALID_CREDENTIALS, ex.getErrorCode());
         assertNull(account.getLockUntil());
         assertEquals(2, account.getFailedAttempts());
@@ -272,7 +275,7 @@ class AuthServiceTest {
     void logout_ShouldBlacklistAccessTokenAndRevokeRefreshToken() {
         when(tokenProvider.getRemainingTtl("mockAccess")).thenReturn(50000L);
 
-        authService.logout("mockAccess", "mockRefresh");
+        authService.logout("mockAccess", "mockRefresh", servletResponse);
 
         verify(tokenBlacklistService).blacklistAccessToken("mockAccess", 50000L);
         verify(tokenBlacklistService).deleteRefreshToken("mockRefresh");

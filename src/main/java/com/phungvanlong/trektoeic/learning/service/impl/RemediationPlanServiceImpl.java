@@ -46,6 +46,9 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.time.LocalDateTime;
+import java.util.Arrays;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -121,6 +124,19 @@ public class RemediationPlanServiceImpl implements RemediationPlanService {
         synchronizeProgress(plan);
         AttemptDiagnosticResponse baseline = studentExamService.getAttemptDiagnostic(plan.getBaselineAttempt().getId());
         return toResponse(plan, baseline);
+    }
+
+    @Override
+    @Transactional
+    public List<RemediationPlanResponse> getMyPlans() {
+        Long accountId = SecurityUtils.getCurrentUserId();
+        return planRepository.findByAccount_IdAndIsDeletedFalseOrderByCreatedAtDesc(accountId).stream()
+                .map(plan -> {
+                    synchronizeProgress(plan);
+                    AttemptDiagnosticResponse baseline = studentExamService.getAttemptDiagnostic(plan.getBaselineAttempt().getId());
+                    return toResponse(plan, baseline);
+                })
+                .toList();
     }
 
     @Override
@@ -400,25 +416,25 @@ public class RemediationPlanServiceImpl implements RemediationPlanService {
         if (published.isEmpty()) throw new AppException(ErrorCode.REMEDIATION_SESSION_UNAVAILABLE);
 
         List<Long> testIds = published.stream().map(ToeicTest::getId).toList();
-        Map<Long, java.time.LocalDateTime> lastUsed = new HashMap<>();
+        Map<Long, LocalDateTime> lastUsed = new HashMap<>();
         attemptRepository.findByAccountIdAndTestIdInOrderByStartedAtDesc(accountId, testIds)
                 .forEach(attempt -> lastUsed.putIfAbsent(attempt.getTest().getId(), attempt.getStartedAt()));
         Set<Long> planTests = days.stream()
                 .filter(day -> day.getAttempt() != null && day.getDayType() == RemediationPlanDayType.FULL_TEST)
                 .map(day -> day.getAttempt().getTest().getId())
-                .collect(java.util.stream.Collectors.toSet());
+                .collect(Collectors.toSet());
         for (ToeicTest test : published) {
             if (!lastUsed.containsKey(test.getId()) && !planTests.contains(test.getId())) return test;
         }
         return published.stream()
                 .min(Comparator.comparing(test -> lastUsed.getOrDefault(test.getId(),
-                        java.time.LocalDateTime.MIN)))
+                        LocalDateTime.MIN)))
                 .orElseThrow(() -> new AppException(ErrorCode.REMEDIATION_SESSION_UNAVAILABLE));
     }
 
     private static List<Long> parseStoredIds(String value) {
         if (value == null || value.isBlank()) return List.of();
-        return java.util.Arrays.stream(value.split(","))
+        return Arrays.stream(value.split(","))
                 .map(String::trim)
                 .filter(id -> !id.isEmpty())
                 .map(Long::parseLong)

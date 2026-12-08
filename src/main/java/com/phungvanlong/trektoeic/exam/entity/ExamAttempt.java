@@ -53,6 +53,9 @@ public class ExamAttempt {
     @JoinColumn(name = "test_id", nullable = false)
     private ToeicTest test;
 
+    @Column(name = "live_exam_session_id")
+    private Long liveExamSessionId;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "mode", nullable = false, length = 20)
     @Builder.Default

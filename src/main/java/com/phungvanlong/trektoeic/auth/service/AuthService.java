@@ -10,6 +10,7 @@ import com.phungvanlong.trektoeic.auth.dto.request.VerifyOtpRequest;
 import com.phungvanlong.trektoeic.auth.dto.response.AuthResponse;
 import com.phungvanlong.trektoeic.auth.dto.response.RegisterResponse;
 import com.phungvanlong.trektoeic.auth.dto.response.UserInfoResponse;
+import jakarta.servlet.http.HttpServletResponse;
 
 /**
  * Core authentication service handling registration, verification, login,
@@ -23,11 +24,11 @@ public interface AuthService {
 
     void resendOtp(ResendOtpRequest request);
 
-    AuthResponse login(LoginRequest request, String clientIp, String userAgent);
+    AuthResponse login(LoginRequest request, String clientIp, String userAgent, HttpServletResponse servletResponse);
 
-    AuthResponse refreshToken(RefreshTokenRequest request, String clientIp, String userAgent);
+    AuthResponse refreshToken(RefreshTokenRequest request, String clientIp, String userAgent, HttpServletResponse servletResponse);
 
-    void logout(String accessToken, String refreshToken);
+    void logout(String accessToken, String refreshToken, HttpServletResponse servletResponse);
 
     void forgotPassword(ForgotPasswordRequest request);
 

@@ -57,6 +57,19 @@ public class WebAuthnCredential {
     @Builder.Default
     private long signatureCount = 0L;
 
+    @Column(name = "signature_counter_anomaly", nullable = false)
+    @Builder.Default
+    private boolean signatureCounterAnomaly = false;
+
+    @Column(name = "counter_expected_minimum")
+    private Long counterExpectedMinimum;
+
+    @Column(name = "counter_received")
+    private Long counterReceived;
+
+    @Column(name = "counter_anomaly_detected_at")
+    private LocalDateTime counterAnomalyDetectedAt;
+
     /**
      * Authenticator Attestation GUID — Nhận diện dòng phần cứng thiết bị.
      */

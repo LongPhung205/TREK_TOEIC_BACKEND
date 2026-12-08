@@ -1,6 +1,7 @@
 package com.phungvanlong.trektoeic.security.jwt;
 
 import com.phungvanlong.trektoeic.account.enums.RoleType;
+import com.phungvanlong.trektoeic.auth.cookie.AuthCookieFactory;
 import com.phungvanlong.trektoeic.auth.service.TokenBlacklistService;
 import com.phungvanlong.trektoeic.security.user.UserPrincipal;
 import io.jsonwebtoken.Claims;
@@ -8,6 +9,7 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.Cookie;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -18,6 +20,7 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.util.Set;
 
 /**
  * Filter intercepting incoming HTTP requests to validate JWT token.
@@ -33,8 +36,19 @@ import java.io.IOException;
 @RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
+    private static final Set<String> WEBHOOK_PATHS = Set.of(
+            "/payment/sepay/webhook",
+            "/api/v1/payment/sepay/webhook",
+            "/payment/payos/webhook",
+            "/api/v1/payment/payos/webhook");
+
     private final JwtTokenProvider tokenProvider;
     private final TokenBlacklistService tokenBlacklistService;
+
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        return WEBHOOK_PATHS.contains(request.getServletPath());
+    }
 
     @Override
     protected void doFilterInternal(
@@ -95,6 +109,14 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         String bearerToken = request.getHeader("Authorization");
         if (StringUtils.hasText(bearerToken) && bearerToken.startsWith("Bearer ")) {
             return bearerToken.substring(7);
+        }
+        Cookie[] cookies = request.getCookies();
+        if (cookies != null) {
+            for (Cookie cookie : cookies) {
+                if (AuthCookieFactory.ACCESS_COOKIE.equals(cookie.getName())) {
+                    return cookie.getValue();
+                }
+            }
         }
         return null;
     }

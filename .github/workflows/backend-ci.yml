@@ -61,5 +61,5 @@ jobs:
       - name: Grant execute permission for mvnw
         run: chmod +x mvnw
 
-      - name: Build and Test with Maven
-        run: ./mvnw clean test
+      - name: Verify with Maven
+        run: ./mvnw clean verify

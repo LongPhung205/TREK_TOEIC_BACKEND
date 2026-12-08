@@ -8,7 +8,11 @@ import com.phungvanlong.trektoeic.course.repository.CourseClassRepository;
 import com.phungvanlong.trektoeic.enrollment.entity.CourseEnrollment;
 import com.phungvanlong.trektoeic.enrollment.enums.EnrollmentStatus;
 import com.phungvanlong.trektoeic.enrollment.repository.CourseEnrollmentRepository;
-import com.phungvanlong.trektoeic.payment.config.SepayProperties;
+import com.phungvanlong.trektoeic.payment.sepay.SepayProperties;
+import com.phungvanlong.trektoeic.payment.dto.PaymentWebhookResult;
+import com.phungvanlong.trektoeic.payment.dto.PaymentWebhookRequest;
+import com.phungvanlong.trektoeic.payment.gateway.PaymentGatewayRegistry;
+import com.phungvanlong.trektoeic.payment.gateway.PaymentWebhookGateway;
 import com.phungvanlong.trektoeic.payment.dto.request.SepayWebhookPayload;
 import com.phungvanlong.trektoeic.payment.entity.PaymentReceipt;
 import com.phungvanlong.trektoeic.payment.entity.PaymentTransaction;
@@ -42,6 +46,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.lenient;
 
 @ExtendWith(MockitoExtension.class)
 class PaymentWebhookConcurrencyTest {
@@ -70,6 +75,12 @@ class PaymentWebhookConcurrencyTest {
         @Spy
         private ObjectMapper objectMapper = new ObjectMapper();
 
+        @Mock
+        private PaymentGatewayRegistry gatewayRegistry;
+
+        @Mock
+        private PaymentWebhookGateway sepayGateway;
+
         @InjectMocks
         private PaymentServiceImpl paymentService;
 
@@ -80,6 +91,11 @@ class PaymentWebhookConcurrencyTest {
         @BeforeEach
         void setUp() {
                 sepayProperties.setApiToken("test-webhook-token");
+                lenient().when(gatewayRegistry.require("SEPAY_SANDBOX", PaymentWebhookGateway.class)).thenReturn(sepayGateway);
+                lenient().when(sepayGateway.verifyWebhook(any())).thenAnswer(invocation -> {
+                        PaymentWebhookRequest request = invocation.getArgument(0);
+                        return new PaymentWebhookResult(true, "event", "ref", BigDecimal.ZERO, null, true, request.payload());
+                });
                 Course course = Course.builder().id(1L).courseName("TOEIC Master").build();
                 testClass = CourseClass.builder()
                                 .id(10L)

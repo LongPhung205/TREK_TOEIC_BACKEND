@@ -30,6 +30,10 @@ public class WebAuthnCredentialResponse {
     private LocalDateTime createdAt;
     private LocalDateTime lastUsedAt;
     private long signatureCount;
+    private boolean signatureCounterAnomaly;
+    private Long counterExpectedMinimum;
+    private Long counterReceived;
+    private LocalDateTime counterAnomalyDetectedAt;
     private Long teacherId;
     private String teacherName;
     private String teacherEmail;
