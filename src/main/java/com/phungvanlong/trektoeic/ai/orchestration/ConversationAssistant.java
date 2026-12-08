@@ -23,8 +23,13 @@ import java.util.Optional;
 import java.util.UUID;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
+import java.time.Instant;
+import java.util.HashSet;
+import java.util.HexFormat;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
@@ -71,7 +76,7 @@ public class ConversationAssistant {
         var snapshot = memory.load(account, id);
         var plan = ConversationRequestRouter.route(question, snapshot.turns(), snapshot.contextState());
         var contextState = ConversationContextStateTracker.expireIfNeeded(
-                ConversationContextStateTracker.update(snapshot.contextState(), question), java.time.Instant.now());
+                ConversationContextStateTracker.update(snapshot.contextState(), question), Instant.now());
         ConversationContextStateTracker.setCurrentTargetOptions(contextState, plan.targetOptions());
         boolean requiresToeicEvidence = requiresToeicEvidence(question, plan);
         List<ConversationHistoryEntry> historyEntries = requiresToeicEvidence
@@ -210,8 +215,8 @@ public class ConversationAssistant {
             return validateActiveSources(contextState);
         }
         if (plan.type() == ConversationRequestRouter.Type.CONTEXT_COMPARISON) {
-            var requestedNumbers = new java.util.HashSet<>(plan.contextQuestionNumbers());
-            var hits = new java.util.LinkedHashMap<Long, VectorStore.Hit>();
+            var requestedNumbers = new HashSet<>(plan.contextQuestionNumbers());
+            var hits = new LinkedHashMap<Long, VectorStore.Hit>();
             for (var turn : turns) {
                 if (ConversationRequestRouter.questionNumbers(turn.question()).stream().anyMatch(requestedNumbers::contains)) {
                     for (var hit : turn.sources()) hits.putIfAbsent(hit.source().chunkId(), hit);
@@ -289,7 +294,7 @@ public class ConversationAssistant {
         }
         if (correctAnswer == null) {
             correctAnswer = sources.stream().map(VectorStore.Hit::text)
-                    .map(ConversationAssistant::answerKeyFromSource).filter(java.util.Objects::nonNull)
+                    .map(ConversationAssistant::answerKeyFromSource).filter(Objects::nonNull)
                     .findFirst().orElse(null);
         }
         if (correctAnswer != null && correctAnswer.matches("(?i)[A-D]")) {
@@ -323,8 +328,8 @@ public class ConversationAssistant {
         active.setVerifiedFacts(verifiedFacts);
         if (!active.getSourceChunkIds().isEmpty()) {
             if (active.getContextId() == null) active.setContextId(UUID.randomUUID().toString());
-            if (active.getCreatedAt() == null) active.setCreatedAt(java.time.Instant.now());
-            active.setUpdatedAt(java.time.Instant.now());
+            if (active.getCreatedAt() == null) active.setCreatedAt(Instant.now());
+            active.setUpdatedAt(Instant.now());
             active.setStatus("ACTIVE");
             active.setResolutionStatus(ContextResolutionStatus.MATCHED.name());
         } else {
@@ -338,7 +343,7 @@ public class ConversationAssistant {
         var active = state.getActiveContext();
         var sourceIds = active.getSourceChunkIds() == null ? List.<Long>of() : active.getSourceChunkIds();
         List<VectorStore.Hit> hits = retrieval.retrieveByChunkIds(sourceIds);
-        long distinctIds = sourceIds.stream().filter(java.util.Objects::nonNull).distinct().count();
+        long distinctIds = sourceIds.stream().filter(Objects::nonNull).distinct().count();
         if (hits.isEmpty() || hits.size() != distinctIds) {
             ConversationContextStateTracker.markResolution(state, ContextResolutionStatus.INVALIDATED);
             return List.of();
@@ -382,8 +387,8 @@ public class ConversationAssistant {
     private static String sha256(String value) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256")
-                    .digest((value == null ? "" : value).getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            return java.util.HexFormat.of().formatHex(digest);
+                    .digest((value == null ? "" : value).getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(digest);
         } catch (NoSuchAlgorithmException ex) {
             throw new IllegalStateException("SHA-256 is unavailable", ex);
         }

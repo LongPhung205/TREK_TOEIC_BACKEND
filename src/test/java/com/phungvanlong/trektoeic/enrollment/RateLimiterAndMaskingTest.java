@@ -29,6 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.mock;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 
@@ -80,9 +81,9 @@ class RateLimiterAndMaskingTest {
     @Test
     @DisplayName("RateLimiter: Redis-backed tryAcquire increments and checks limit")
     void testRateLimiter_RedisBacked() {
-        StringRedisTemplate redisTemplate = org.mockito.Mockito.mock(StringRedisTemplate.class);
+        StringRedisTemplate redisTemplate = mock(StringRedisTemplate.class);
         @SuppressWarnings("unchecked")
-        ValueOperations<String, String> valueOps = org.mockito.Mockito.mock(ValueOperations.class);
+        ValueOperations<String, String> valueOps = mock(ValueOperations.class);
         when(redisTemplate.opsForValue()).thenReturn(valueOps);
 
         RateLimiterService redisRateLimiter = new RateLimiterService(redisTemplate);

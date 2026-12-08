@@ -30,6 +30,9 @@ public interface PaymentTransactionRepository extends JpaRepository<PaymentTrans
     @EntityGraph(attributePaths = {"enrollment", "enrollment.courseClass", "enrollment.courseClass.course", "account", "method"})
     Optional<PaymentTransaction> findByReferenceCode(String referenceCode);
 
+    @EntityGraph(attributePaths = {"enrollment", "enrollment.courseClass", "enrollment.courseClass.course", "account", "method"})
+    Optional<PaymentTransaction> findByGatewayRequestId(String gatewayRequestId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @QueryHints({@QueryHint(name = "jakarta.persistence.lock.timeout", value = "3000")})
     @Query("SELECT t FROM PaymentTransaction t WHERE t.id = :id")
@@ -42,6 +45,13 @@ public interface PaymentTransactionRepository extends JpaRepository<PaymentTrans
 
     Optional<PaymentTransaction> findFirstByEnrollmentIdAndStatusAndExpiresAtAfter(
             Long enrollmentId,
+            PaymentStatus status,
+            LocalDateTime expiresAt
+    );
+
+    Optional<PaymentTransaction> findFirstByEnrollmentIdAndMethodMethodCodeAndStatusAndExpiresAtAfter(
+            Long enrollmentId,
+            String methodCode,
             PaymentStatus status,
             LocalDateTime expiresAt
     );
@@ -68,6 +78,8 @@ public interface PaymentTransactionRepository extends JpaRepository<PaymentTrans
     @Query("SELECT COALESCE(SUM(t.amount), 0) FROM PaymentTransaction t WHERE t.status = 'SUCCESS'")
     BigDecimal sumSuccessfulPaymentAmount();
 
+    boolean existsByEnrollmentIdAndStatus(Long enrollmentId, PaymentStatus status);
+
     @Query(value = """
             SELECT TO_CHAR(DATE_TRUNC('month', paid_at), 'YYYY-MM') AS month,
                    COALESCE(SUM(amount), 0) AS revenue
@@ -77,6 +89,16 @@ public interface PaymentTransactionRepository extends JpaRepository<PaymentTrans
             ORDER BY DATE_TRUNC('month', paid_at)
             """, nativeQuery = true)
     List<Object[]> sumSuccessfulRevenueByMonthSince(@Param("start") LocalDateTime start);
+
+    @Query(value = """
+            SELECT TO_CHAR(DATE(paid_at), 'YYYY-MM-DD') AS day,
+                   COALESCE(SUM(amount), 0) AS revenue
+            FROM payment_transaction
+            WHERE status = 'SUCCESS' AND paid_at >= :start
+            GROUP BY DATE(paid_at)
+            ORDER BY DATE(paid_at)
+            """, nativeQuery = true)
+    List<Object[]> sumSuccessfulRevenueByDaySince(@Param("start") LocalDateTime start);
 
     long countByReconciliationType(ReconciliationType type);
 

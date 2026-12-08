@@ -13,6 +13,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDateTime;
+import java.time.LocalDate;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.eq;
@@ -40,8 +41,8 @@ class EnrollmentRegistrationCutoffSchedulerTest {
         scheduler.closeRegistrationAtCutoff();
 
         verify(courseClassRepository).closeRegistrationForUpcomingClasses(
-                eq(java.time.LocalDate.of(2027, 1, 9)),
-                eq(java.time.LocalDate.of(2027, 1, 10)),
+                eq(LocalDate.of(2027, 1, 9)),
+                eq(LocalDate.of(2027, 1, 10)),
                 eq(List.of(ClassStatus.OPEN, ClassStatus.FULL)),
                 eq(ClassStatus.REGISTRATION_CLOSED));
     }

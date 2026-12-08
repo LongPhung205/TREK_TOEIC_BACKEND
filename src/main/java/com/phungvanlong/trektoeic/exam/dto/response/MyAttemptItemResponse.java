@@ -2,6 +2,7 @@ package com.phungvanlong.trektoeic.exam.dto.response;
 
 import com.phungvanlong.trektoeic.exam.enums.AttemptMode;
 import com.phungvanlong.trektoeic.exam.enums.AttemptStatus;
+import com.phungvanlong.trektoeic.question.enums.TestType;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -17,9 +18,11 @@ public class MyAttemptItemResponse {
 
     private Long attemptId;
     private Long testId;
+    private Long liveExamSessionId;
     private String testCode;
     private String testTitle;
     private String series;
+    private TestType testType;
     private AttemptMode mode;
     private AttemptStatus status;
     private Integer listeningScore;

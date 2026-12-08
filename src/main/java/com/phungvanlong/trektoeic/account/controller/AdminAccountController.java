@@ -1,11 +1,13 @@
 package com.phungvanlong.trektoeic.account.controller;
 
 import com.phungvanlong.trektoeic.account.dto.request.AdminUpdateAccountRequest;
+import com.phungvanlong.trektoeic.account.dto.request.AdminCreateAccountRequest;
 import com.phungvanlong.trektoeic.account.dto.request.AdminUpdateRoleRequest;
 import com.phungvanlong.trektoeic.account.dto.request.AdminUpdateStatusRequest;
 import com.phungvanlong.trektoeic.account.dto.response.AccountAuditLogResponse;
 import com.phungvanlong.trektoeic.account.dto.response.AccountProfileResponse;
 import com.phungvanlong.trektoeic.account.dto.response.AdminAccountItemResponse;
+import com.phungvanlong.trektoeic.account.dto.response.AdminAccountStatsResponse;
 import com.phungvanlong.trektoeic.account.enums.AccountStatus;
 import com.phungvanlong.trektoeic.account.enums.AuditActionType;
 import com.phungvanlong.trektoeic.account.enums.RoleType;
@@ -63,6 +65,27 @@ public class AdminAccountController {
     ) {
         Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, PaginationConstants.DEFAULT_SORT_BY));
         PageResponse<AdminAccountItemResponse> response = adminAccountService.getAccounts(keyword, role, status, pageable);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @GetMapping("/stats")
+    @Operation(summary = "Thống kê tài khoản theo vai trò và trạng thái")
+    public ResponseEntity<ApiResponse<AdminAccountStatsResponse>> getAccountStats() {
+        return ResponseEntity.ok(ApiResponse.success(adminAccountService.getAccountStats()));
+    }
+
+    @PostMapping
+    @Operation(summary = "Tạo tài khoản mới bằng quyền quản trị")
+    public ResponseEntity<ApiResponse<AccountProfileResponse>> createAccount(
+            @Valid @RequestBody AdminCreateAccountRequest request,
+            HttpServletRequest servletRequest
+    ) {
+        AccountProfileResponse response = adminAccountService.createAccount(
+                request,
+                SecurityUtils.getCurrentUserId(),
+                IpUtils.getClientIp(servletRequest),
+                IpUtils.getUserAgent(servletRequest)
+        );
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 

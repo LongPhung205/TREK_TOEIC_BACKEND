@@ -36,5 +36,16 @@ public class LiveTokenController {
         LiveTokenResponse response = liveTokenService.generateToken(sessionId, userId);
         return ResponseEntity.ok(ApiResponse.success("Lấy token phòng học thành công", response));
     }
+
+    @PostMapping("/sessions/{sessionId}/open")
+    @Operation(summary = "Giảng viên phụ trách hoặc quản trị viên mở buổi học trực tuyến")
+    public ResponseEntity<ApiResponse<Void>> openSession(@PathVariable Long sessionId) {
+        Long userId = SecurityUtils.getCurrentUserId();
+        if (userId == null) {
+            throw new AppException(ErrorCode.UNAUTHORIZED);
+        }
+        liveTokenService.openSession(sessionId, userId);
+        return ResponseEntity.ok(ApiResponse.success("Buổi học đã mở", null));
+    }
 }
 

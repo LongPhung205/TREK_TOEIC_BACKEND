@@ -11,11 +11,18 @@ import com.phungvanlong.trektoeic.course.repository.CourseClassRepository;
 import com.phungvanlong.trektoeic.enrollment.entity.CourseEnrollment;
 import com.phungvanlong.trektoeic.enrollment.enums.EnrollmentStatus;
 import com.phungvanlong.trektoeic.enrollment.repository.CourseEnrollmentRepository;
-import com.phungvanlong.trektoeic.payment.config.SepayProperties;
+import com.phungvanlong.trektoeic.enrollment.service.EnrollmentService;
+import com.phungvanlong.trektoeic.payment.sepay.SepayProperties;
+import com.phungvanlong.trektoeic.payment.sepay.SePayPaymentGateway;
 import com.phungvanlong.trektoeic.payment.dto.request.InitSepayPaymentRequest;
 import com.phungvanlong.trektoeic.payment.dto.request.SepayWebhookPayload;
 import com.phungvanlong.trektoeic.payment.dto.response.PaymentTransactionResponse;
 import com.phungvanlong.trektoeic.payment.dto.response.SepayInitResponse;
+import com.phungvanlong.trektoeic.payment.dto.PaymentResponse;
+import com.phungvanlong.trektoeic.payment.dto.PaymentWebhookResult;
+import com.phungvanlong.trektoeic.payment.gateway.PaymentGatewayRegistry;
+import com.phungvanlong.trektoeic.payment.gateway.PaymentWebhookGateway;
+import com.phungvanlong.trektoeic.payment.cash.CashPaymentGateway;
 import com.phungvanlong.trektoeic.payment.entity.PaymentMethod;
 import com.phungvanlong.trektoeic.payment.entity.PaymentReceipt;
 import com.phungvanlong.trektoeic.payment.entity.PaymentTransaction;
@@ -33,6 +40,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -45,6 +53,7 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.lenient;
 
 @ExtendWith(MockitoExtension.class)
 class PaymentServiceTest {
@@ -62,7 +71,22 @@ class PaymentServiceTest {
     private PaymentReceiptRepository receiptRepository;
 
     @Mock
+    private PaymentGatewayRegistry paymentGatewayRegistry;
+
+    @Mock
+    private SePayPaymentGateway sepayGateway;
+
+    @Mock
+    private PaymentWebhookGateway sepayWebhookGateway;
+
+    @Mock
+    private CashPaymentGateway cashPaymentGateway;
+
+    @Mock
     private CourseEnrollmentRepository enrollmentRepository;
+
+    @Mock
+    private EnrollmentService enrollmentService;
 
     @Mock
     private CourseClassRepository courseClassRepository;
@@ -98,6 +122,14 @@ class PaymentServiceTest {
         sepayProperties.setOrderPrefix("TOEIC_");
         sepayProperties.setTransactionTimeoutMinutes(15);
 
+        lenient().when(paymentGatewayRegistry.require("SEPAY_SANDBOX", SePayPaymentGateway.class)).thenReturn(sepayGateway);
+        lenient().when(paymentGatewayRegistry.require("SEPAY_SANDBOX", PaymentWebhookGateway.class))
+                .thenReturn(sepayWebhookGateway);
+        lenient().when(paymentGatewayRegistry.require("CASH", CashPaymentGateway.class)).thenReturn(cashPaymentGateway);
+        lenient().when(sepayGateway.createPayment(any())).thenReturn(PaymentResponse.checkoutUrl(
+                "https://pay-sandbox.sepay.vn/v1/checkout?merchant=SP-TEST-N98359A&order_invoice_number=TOEIC_DK202611001&signature=test"));
+        lenient().when(sepayWebhookGateway.verifyWebhook(any())).thenReturn(
+                new PaymentWebhookResult(true, "event", "reference", BigDecimal.ZERO, null, true, null));
         mockAccount = Account.builder()
                 .id(1L)
                 .email("student@trektoeic.com")
@@ -132,6 +164,7 @@ class PaymentServiceTest {
                 .methodName("Cổng thanh toán SePay Sandbox")
                 .isActive(true)
                 .build();
+        lenient().when(cashPaymentGateway.getOrCreatePaymentMethod()).thenReturn(mockMethod);
 
         mockTransaction = PaymentTransaction.builder()
                 .id(500L)
@@ -187,7 +220,7 @@ class PaymentServiceTest {
                 .enrollmentCode("DK202611001")
                 .build());
 
-        org.mockito.ArgumentCaptor<PaymentTransaction> transaction = org.mockito.ArgumentCaptor.forClass(PaymentTransaction.class);
+        ArgumentCaptor<PaymentTransaction> transaction = ArgumentCaptor.forClass(PaymentTransaction.class);
         verify(transactionRepository).save(transaction.capture());
         assertEquals(holdExpiresAt, transaction.getValue().getExpiresAt());
     }

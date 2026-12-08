@@ -1,124 +1,234 @@
 name: TrekToeic Backend CD
 
 on:
-  workflow_run:
-    workflows: [TrekToeic Backend CI]
-    types: [completed]
-    branches: [main]
   workflow_dispatch:
 
 concurrency:
-  group: backend-deploy-${{ github.ref }}
-  cancel-in-progress: true
+  group: trektoeic-backend-production
+  cancel-in-progress: false
 
 jobs:
   build-push-deploy:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
-    name: Build, push and deploy tagged image
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
+      vars.ENABLE_PRODUCTION_DEPLOY == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
+      id-token: write
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION || 'ap-southeast-1' }}
+      AWS_ROLE_TO_ASSUME: ${{ vars.AWS_ROLE_TO_ASSUME }}
+      AWS_EC2_INSTANCE_ID: ${{ vars.AWS_EC2_INSTANCE_ID || 'i-023fa1ed531c6d2cc' }}
+      GHCR_PULL_SECRET_ARN: ${{ vars.GHCR_PULL_SECRET_ARN }}
+      BACKEND_ENV_FILE: ${{ vars.BACKEND_ENV_FILE || '/opt/trektoeic/backend.env' }}
 
     steps:
-      - name: Checkout source
+      - name: Checkout verified source
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
 
+      - name: Confirm commit is still main
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin main --depth=1
+          if [ "$(git rev-parse HEAD)" != "$(git rev-parse FETCH_HEAD)" ]; then
+            echo "This CI run is stale; refusing to deploy a commit that is no longer main."
+            exit 1
+          fi
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: temurin
+          cache: maven
+
+      - name: Verify source
+        run: chmod +x mvnw && ./mvnw clean verify
+
       - name: Set image tag
         id: image-tag
         shell: bash
-        run: |
-          TAG="$(git rev-parse --short=7 HEAD)"
-          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+        run: echo "tag=$(git rev-parse --short=7 HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Log in to GitHub Container Registry
+      - name: Log in to GHCR
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Extract image metadata
-        id: meta
-        uses: docker/metadata-action@v5
-        with:
-          images: ghcr.io/longphung205/trek_toeic_backend
-          tags: |
-            type=raw,value=latest
-            type=raw,value=${{ steps.image-tag.outputs.tag }}
-
-      - name: Build and push image
+      - name: Build and push SHA and latest images
         uses: docker/build-push-action@v6
         with:
           context: .
           push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+          tags: |
+            ghcr.io/longphung205/trek_toeic_backend:${{ steps.image-tag.outputs.tag }}
+            ghcr.io/longphung205/trek_toeic_backend:latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      - name: Deploy tagged image to EC2
-        if: env.DEPLOY_SSH_HOST != ''
-        env:
-          DEPLOY_SSH_HOST: ${{ secrets.SSH_HOST }}
-          GHCR_USERNAME: ${{ github.actor }}
-          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          IMAGE_TAG: ${{ steps.image-tag.outputs.tag }}
-          BACKEND_ENV_FILE: ${{ vars.BACKEND_ENV_FILE || '/opt/trektoeic/backend.env' }}
-        uses: appleboy/ssh-action@v1.0.3
+      - name: Recheck commit is still main before deployment
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin main --depth=1
+          if [ "$(git rev-parse HEAD)" != "$(git rev-parse FETCH_HEAD)" ]; then
+            echo "main advanced during the build; refusing to deploy this stale commit."
+            exit 1
+          fi
+
+      - name: Configure AWS credentials with OIDC
+        uses: aws-actions/configure-aws-credentials@v4
         with:
-          host: ${{ secrets.SSH_HOST }}
-          username: ${{ secrets.SSH_USERNAME }}
-          key: ${{ secrets.SSH_PRIVATEKEY }}
-          port: ${{ secrets.SSH_PORT || 22 }}
-          command_timeout: 10m
-          envs: GHCR_USERNAME,GHCR_TOKEN,IMAGE_TAG,BACKEND_ENV_FILE
-          script: |
-            set -eu
-            IMAGE="ghcr.io/longphung205/trek_toeic_backend:${IMAGE_TAG}"
-            test -f "$BACKEND_ENV_FILE" || { echo "Missing backend env file: $BACKEND_ENV_FILE"; exit 1; }
-            docker network create trektoeic-net >/dev/null 2>&1 || docker network inspect trektoeic-net >/dev/null
-            echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USERNAME" --password-stdin
-            docker pull "$IMAGE"
-            docker logout ghcr.io >/dev/null 2>&1 || true
+          role-to-assume: ${{ vars.AWS_ROLE_TO_ASSUME }}
+          aws-region: ${{ vars.AWS_REGION || 'ap-southeast-1' }}
 
-            PREVIOUS_IMAGE="$(docker inspect --format='{{.Config.Image}}' trektoeic-backend 2>/dev/null || true)"
-            docker rm -f trektoeic-backend >/dev/null 2>&1 || true
-            if ! docker run -d --name trektoeic-backend --restart unless-stopped \
-              --network trektoeic-net --network-alias backend \
-              --env-file "$BACKEND_ENV_FILE" -p 8080:8080 "$IMAGE"; then
-              echo "New backend container failed to start."
-              if [ -n "$PREVIOUS_IMAGE" ]; then
-                docker run -d --name trektoeic-backend --restart unless-stopped \
-                  --network trektoeic-net --network-alias backend \
-                  --env-file "$BACKEND_ENV_FILE" -p 8080:8080 "$PREVIOUS_IMAGE" || true
-              fi
-              exit 1
-            fi
+      - name: Check production configuration and deploy through SSM
+        shell: bash
+        env:
+          IMAGE_TAG: ${{ steps.image-tag.outputs.tag }}
+        run: |
+          set -euo pipefail
+          : "${AWS_EC2_INSTANCE_ID:?Set AWS_EC2_INSTANCE_ID}"
+          : "${AWS_ROLE_TO_ASSUME:?Set AWS_ROLE_TO_ASSUME to the TrekToeicDeployRole ARN}"
+          : "${GHCR_PULL_SECRET_ARN:?Create the GHCR pull secret in Secrets Manager and set its ARN}"
+          [[ "$BACKEND_ENV_FILE" =~ ^/[A-Za-z0-9_./-]+$ ]] || { echo "Invalid BACKEND_ENV_FILE path"; exit 1; }
+          [[ "$GHCR_PULL_SECRET_ARN" =~ ^arn:aws:secretsmanager:[A-Za-z0-9-]+:[0-9]{12}:secret:[A-Za-z0-9/_+=.@-]+$ ]] || {
+            echo "Invalid GHCR_PULL_SECRET_ARN"; exit 1;
+          }
 
-            ATTEMPT=0
-            HEALTH=starting
-            while [ "$ATTEMPT" -lt 90 ]; do
-              HEALTH="$(docker inspect --format='{{.State.Health.Status}}' trektoeic-backend 2>/dev/null || true)"
-              [ "$HEALTH" = healthy ] && break
-              [ "$HEALTH" = unhealthy ] && break
-              ATTEMPT=$((ATTEMPT + 1))
-              sleep 3
-            done
-            if [ "$HEALTH" != healthy ]; then
-              docker logs --tail 100 trektoeic-backend || true
-              docker rm -f trektoeic-backend >/dev/null 2>&1 || true
-              if [ -n "$PREVIOUS_IMAGE" ]; then
-                docker run -d --name trektoeic-backend --restart unless-stopped \
-                  --network trektoeic-net --network-alias backend \
-                  --env-file "$BACKEND_ENV_FILE" -p 8080:8080 "$PREVIOUS_IMAGE" || true
-              fi
-              echo "Backend health check failed; attempted rollback to ${PREVIOUS_IMAGE:-none}."
-              exit 1
+          REMOTE_SCRIPT=$(cat <<'REMOTE'
+          set -Eeuo pipefail
+          IMAGE_TAG="$1"
+          ENV_FILE="$2"
+          GHCR_SECRET_ARN="$3"
+          IMAGE="ghcr.io/longphung205/trek_toeic_backend:${IMAGE_TAG}"
+          COMPOSE_FILE="$(dirname "$ENV_FILE")/docker-compose.prod.yml"
+
+          [[ "$IMAGE_TAG" =~ ^[0-9a-f]{7,40}$ ]] || { echo "Invalid image SHA tag"; exit 1; }
+          test -f "$ENV_FILE" || { echo "Production env file is missing"; exit 1; }
+          test -f "$COMPOSE_FILE" || { echo "Production Compose file is missing"; exit 1; }
+          env_value() { awk -F= -v key="$1" '$1 == key { sub(/^[^=]*=/, ""); print; exit }' "$ENV_FILE"; }
+          require_value() {
+            local key="$1" value
+            value="$(env_value "$key")"
+            if [ -z "$value" ]; then echo "Production config missing: $key"; exit 1; fi
+            case "$(printf '%s' "$value" | tr '[:upper:]' '[:lower:]')" in
+              *change_me*|*replace_me*|*your-*|*example.com*|*localhost*|*ngrok*|*sandbox*)
+                echo "Production config still has a placeholder for: $key"; exit 1 ;;
+            esac
+          }
+          for key in SPRING_PROFILES_ACTIVE DB_HOST DB_NAME DB_USERNAME DB_PASSWORD REDIS_HOST JWT_SECRET \
+            MAIL_USERNAME MAIL_PASSWORD MINIO_ENDPOINT MINIO_PUBLIC_URL MINIO_ACCESS_KEY MINIO_SECRET_KEY \
+            CORS_ALLOWED_ORIGINS WEBAUTHN_RP_ID WEBAUTHN_RP_ORIGINS LIVEKIT_URL LIVEKIT_API_KEY LIVEKIT_API_SECRET LIVEKIT_WEBHOOK_SECRET \
+            SEPAY_ENV SEPAY_MERCHANT_ID SEPAY_SECRET_KEY SEPAY_API_TOKEN SEPAY_IPN_SECRET_KEY SEPAY_CHECKOUT_URL SEPAY_API_URL \
+            SEPAY_WEBHOOK_URL SEPAY_RETURN_URL SEPAY_CANCEL_URL; do
+            require_value "$key"
+          done
+          [ "$(env_value SPRING_PROFILES_ACTIVE)" = "prod" ] || { echo "SPRING_PROFILES_ACTIVE must be prod"; exit 1; }
+          [ "$(env_value SEPAY_ENV)" = "production" ] || { echo "SEPAY_ENV must be production"; exit 1; }
+          [ "$(env_value DB_HOST)" != "localhost" ] && [ "$(env_value REDIS_HOST)" != "localhost" ] || {
+            echo "Production DB and Redis must use reachable hostnames"; exit 1;
+          }
+          JWT_VALUE="$(env_value JWT_SECRET)"
+          [ "${#JWT_VALUE}" -ge 32 ] || { echo "JWT_SECRET must contain at least 32 characters"; exit 1; }
+          if [ "$(env_value RAG_ENABLED)" = "true" ]; then
+            require_value MUSE_API_KEY
+            require_value COHERE_API_KEY
+          fi
+
+          docker compose version >/dev/null
+          docker network inspect trektoeic-net >/dev/null 2>&1 || docker network create --driver bridge trektoeic-net >/dev/null
+          export BACKEND_ENV_FILE="$ENV_FILE" BACKEND_IMAGE_TAG="$IMAGE_TAG"
+          export FRONTEND_IMAGE_TAG="$(docker inspect --format='{{.Config.Image}}' trektoeic-frontend 2>/dev/null | awk -F: '{print $NF}' || true)"
+          [ -n "$FRONTEND_IMAGE_TAG" ] || FRONTEND_IMAGE_TAG=latest
+          COMPOSE=(docker compose -f "$COMPOSE_FILE" -p trektoeic-prod)
+          "${COMPOSE[@]}" config --quiet
+
+          PREVIOUS_IMAGE_ID="$(docker inspect --format='{{.Image}}' trektoeic-backend 2>/dev/null || true)"
+          PREVIOUS_TAG=""
+          if [ -n "$PREVIOUS_IMAGE_ID" ]; then
+            PREVIOUS_TAG="rollback-${PREVIOUS_IMAGE_ID#sha256:}"
+            docker image tag "$PREVIOUS_IMAGE_ID" "ghcr.io/longphung205/trek_toeic_backend:${PREVIOUS_TAG}"
+          fi
+
+          SECRET_JSON="$(aws secretsmanager get-secret-value --secret-id "$GHCR_SECRET_ARN" --query SecretString --output text)"
+          GHCR_USERNAME="$(printf '%s' "$SECRET_JSON" | jq -r '.username // empty')"
+          GHCR_TOKEN="$(printf '%s' "$SECRET_JSON" | jq -r '.token // empty')"
+          [ -n "$GHCR_USERNAME" ] && [ -n "$GHCR_TOKEN" ] || { echo "GHCR pull secret is invalid"; exit 1; }
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USERNAME" --password-stdin >/dev/null
+          unset GHCR_TOKEN SECRET_JSON
+          "${COMPOSE[@]}" pull backend
+          docker logout ghcr.io >/dev/null 2>&1 || true
+
+          rollback() {
+            if [ -n "$PREVIOUS_TAG" ]; then
+              export BACKEND_IMAGE_TAG="$PREVIOUS_TAG"
+              "${COMPOSE[@]}" up -d --no-deps --force-recreate backend || true
+              for _ in $(seq 1 90); do
+                [ "$(docker inspect --format='{{.State.Health.Status}}' trektoeic-backend 2>/dev/null || true)" = healthy ] && {
+                  echo "Previous Backend image restored and healthy"; return 0;
+                }
+                sleep 3
+              done
+              echo "Rollback container did not become healthy"
+            else
+              echo "No previous Backend image is available for rollback"
             fi
-            echo "Deployed backend image $IMAGE"
+            return 1
+          }
+          docker rm -f trektoeic-backend >/dev/null 2>&1 || true
+          if ! "${COMPOSE[@]}" up -d --no-deps backend; then
+            rollback || true
+            echo "Backend Compose start failed; rollback attempted"; exit 1
+          fi
+          ATTEMPT=0
+          until [ "$ATTEMPT" -ge 90 ]; do
+            HEALTH="$(docker inspect --format='{{.State.Health.Status}}' trektoeic-backend 2>/dev/null || true)"
+            [ "$HEALTH" = healthy ] && break
+            [ "$HEALTH" = unhealthy ] && break
+            ATTEMPT=$((ATTEMPT + 1)); sleep 3
+          done
+          if [ "$HEALTH" != healthy ]; then
+            docker logs --tail 100 trektoeic-backend || true
+            rollback || true
+            echo "Backend health failed; previous image rollback attempted"; exit 1
+          fi
+          MINIO_ENDPOINT="$(env_value MINIO_ENDPOINT)"
+          if ! docker exec trektoeic-backend wget -q --spider "${MINIO_ENDPOINT%/}/minio/health/live"; then
+            rollback || true
+            echo "MinIO connectivity check failed; previous image rollback attempted"; exit 1
+          fi
+          echo "Backend deployed and healthy; DB/Redis Actuator and MinIO checks passed"
+          REMOTE
+          )
+          REMOTE_B64="$(printf '%s' "$REMOTE_SCRIPT" | base64 -w0)"
+          COMMAND="printf '%s' '${REMOTE_B64}' | base64 -d | bash -s -- '${IMAGE_TAG}' '${BACKEND_ENV_FILE}' '${GHCR_PULL_SECRET_ARN}'"
+          PARAMETERS="$(jq -cn --arg command "$COMMAND" '{commands: [$command]}')"
+          COMMAND_ID="$(aws ssm send-command --instance-ids "$AWS_EC2_INSTANCE_ID" \
+            --document-name AWS-RunShellScript --comment "Deploy Backend ${IMAGE_TAG}" \
+            --parameters "$PARAMETERS" --query 'Command.CommandId' --output text)"
+          for attempt in $(seq 1 110); do
+            STATUS="$(aws ssm get-command-invocation --command-id "$COMMAND_ID" \
+              --instance-id "$AWS_EC2_INSTANCE_ID" --query Status --output text 2>/dev/null || true)"
+            case "$STATUS" in
+              Success) break ;;
+              Failed|TimedOut|Cancelled|Cancelling)
+                aws ssm get-command-invocation --command-id "$COMMAND_ID" --instance-id "$AWS_EC2_INSTANCE_ID" \
+                  --query '{status:Status,stdout:StandardOutputContent,stderr:StandardErrorContent}' --output json
+                exit 1 ;;
+            esac
+            sleep 3
+          done
+          if [ "$STATUS" != Success ]; then echo "SSM Backend deployment timed out"; exit 1; fi
+          aws ssm get-command-invocation --command-id "$COMMAND_ID" --instance-id "$AWS_EC2_INSTANCE_ID" \
+            --query '{status:Status,stdout:StandardOutputContent,stderr:StandardErrorContent}' --output json

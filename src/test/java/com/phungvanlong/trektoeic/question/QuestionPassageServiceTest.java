@@ -18,6 +18,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
+import org.mockito.ArgumentMatchers;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -155,7 +156,7 @@ class QuestionPassageServiceTest {
         Pageable pageable = PageRequest.of(0, 10);
         Page<QuestionPassage> page = new PageImpl<>(List.of(passage), pageable, 1);
 
-        when(passageRepository.findAll(org.mockito.ArgumentMatchers.<Specification<QuestionPassage>>any(), any(Pageable.class))).thenReturn(page);
+        when(passageRepository.findAll(ArgumentMatchers.<Specification<QuestionPassage>>any(), any(Pageable.class))).thenReturn(page);
 
         Page<QuestionPassageResponse> result = passageService.filterPassages(filter, pageable);
 

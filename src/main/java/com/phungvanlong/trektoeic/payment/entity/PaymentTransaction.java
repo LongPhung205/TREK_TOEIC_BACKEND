@@ -47,6 +47,9 @@ public class PaymentTransaction {
     @Column(name = "gateway_transaction_id", length = 100)
     private String gatewayTransactionId;
 
+    @Column(name = "gateway_request_id", length = 100, unique = true)
+    private String gatewayRequestId;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 30)
     @Builder.Default

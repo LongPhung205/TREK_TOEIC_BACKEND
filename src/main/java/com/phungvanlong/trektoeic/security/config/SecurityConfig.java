@@ -20,6 +20,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -42,6 +43,9 @@ public class SecurityConfig {
     @Value("${app.cors.allowed-origins:http://localhost:4200,http://localhost:8080}")
     private List<String> allowedOrigins;
 
+    @Value("${auth.cookie.secure:false}")
+    private boolean authCookieSecure;
+
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
@@ -54,9 +58,21 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+        CookieCsrfTokenRepository csrfTokenRepository = CookieCsrfTokenRepository.withHttpOnlyFalse();
+        csrfTokenRepository.setCookieCustomizer(cookie -> cookie
+                .path("/")
+                .secure(authCookieSecure)
+                .sameSite("Lax"));
+
         http
                 .cors(Customizer.withDefaults())
-                .csrf(AbstractHttpConfigurer::disable)
+                .csrf(csrf -> csrf
+                        .csrfTokenRepository(csrfTokenRepository)
+                        .csrfTokenRequestHandler(new SpaCsrfTokenRequestHandler())
+                        .ignoringRequestMatchers(
+                                "/payment/momo/ipn", "/api/v1/payment/momo/ipn",
+                                "/payment/payos/webhook", "/api/v1/payment/payos/webhook",
+                                "/payment/sepay/webhook", "/api/v1/payment/sepay/webhook"))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .exceptionHandling(exception -> exception
                         .authenticationEntryPoint(jwtAuthenticationEntryPoint)
@@ -95,6 +111,10 @@ public class SecurityConfig {
                                 "/api/v1/live/webhook",
                                 "/payment/sepay/webhook",
                                 "/api/v1/payment/sepay/webhook",
+                                "/payment/momo/ipn",
+                                "/api/v1/payment/momo/ipn",
+                                "/payment/payos/webhook",
+                                "/api/v1/payment/payos/webhook",
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**",
                                 "/swagger-ui.html",
@@ -122,6 +142,8 @@ public class SecurityConfig {
                                 "/api/v1/exam/series/**",
                                 "/api/exam/series/**"
                         ).permitAll()
+                        .requestMatchers("/live/**", "/api/v1/live/**")
+                        .hasAnyRole("STUDENT", "TEACHER", "ADMIN")
                         .anyRequest().authenticated()
                 )
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
@@ -134,7 +156,8 @@ public class SecurityConfig {
         CorsConfiguration configuration = new CorsConfiguration();
         configuration.setAllowedOriginPatterns(allowedOrigins);
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Requested-With", "Accept", "Origin"));
+        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Requested-With", "Accept", "Origin", "X-XSRF-TOKEN"));
+        configuration.setExposedHeaders(List.of("X-CSRF-ERROR"));
         configuration.setAllowCredentials(true);
         configuration.setMaxAge(3600L);
 

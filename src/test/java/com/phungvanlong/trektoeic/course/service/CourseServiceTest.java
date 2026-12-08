@@ -24,6 +24,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
+import org.mockito.ArgumentMatchers;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
@@ -186,7 +187,7 @@ class CourseServiceTest {
     void testGetCourses_Success() {
         Page<Course> page = new PageImpl<>(List.of(testCourse));
         List<Object[]> mockCounts = Collections.singletonList(new Object[]{10L, 2L});
-        when(courseRepository.findAll(org.mockito.ArgumentMatchers.<Specification<Course>>any(), any(Pageable.class))).thenReturn(page);
+        when(courseRepository.findAll(ArgumentMatchers.<Specification<Course>>any(), any(Pageable.class))).thenReturn(page);
         when(courseClassRepository.countOpenClassesByCourseIds(eq(List.of(10L)), eq(ClassStatus.OPEN)))
                 .thenReturn(mockCounts);
         when(courseClassRepository.findByCourseIdInAndIsDeletedFalseOrderByStartDateAsc(eq(List.of(10L))))

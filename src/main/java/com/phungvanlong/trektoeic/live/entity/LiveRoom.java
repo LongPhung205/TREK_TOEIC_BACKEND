@@ -47,6 +47,10 @@ public class LiveRoom {
     @Builder.Default
     private Boolean isLocked = false;
 
+    @Column(name = "is_open", nullable = false)
+    @Builder.Default
+    private Boolean isOpen = false;
+
     @Column(name = "is_recording", nullable = false)
     @Builder.Default
     private Boolean isRecording = false;

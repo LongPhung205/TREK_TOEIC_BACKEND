@@ -31,6 +31,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
+import org.mockito.ArgumentMatchers;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -250,7 +251,7 @@ class ToeicTestServiceTest {
     @DisplayName("Should filter tests with Specification")
     void testFilterTests_Success() {
         Pageable pageable = PageRequest.of(0, 10);
-        when(testRepository.findAll(org.mockito.ArgumentMatchers.<Specification<ToeicTest>>any(), any(Pageable.class)))
+        when(testRepository.findAll(ArgumentMatchers.<Specification<ToeicTest>>any(), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(testEntity), pageable, 1));
 
         ToeicTestFilterRequest filter = ToeicTestFilterRequest.builder()

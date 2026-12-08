@@ -4,6 +4,7 @@ import com.phungvanlong.trektoeic.ai.ingestion.DocumentParser;
 import com.phungvanlong.trektoeic.ai.retrieval.MetadataFilter;
 
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -129,7 +130,7 @@ public class PgVectorStore implements VectorStore {
         if (chunkIds == null || chunkIds.isEmpty()) return List.of();
         List<Long> ids = chunkIds.stream().filter(id -> id != null && id > 0).distinct().limit(20).toList();
         if (ids.isEmpty()) return List.of();
-        String placeholders = String.join(",", java.util.Collections.nCopies(ids.size(), "?"));
+        String placeholders = String.join(",", Collections.nCopies(ids.size(), "?"));
         String sql = """
                 SELECT c.id, d.source_name, d.category, c.page, c.content
                 FROM rag_chunk c JOIN rag_document d ON c.document_id = d.id

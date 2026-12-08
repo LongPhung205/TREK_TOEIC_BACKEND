@@ -12,6 +12,7 @@ import com.phungvanlong.trektoeic.exam.dto.response.AttemptResultResponse;
 import com.phungvanlong.trektoeic.exam.dto.response.AttemptReviewResponse;
 import com.phungvanlong.trektoeic.exam.dto.response.AttemptStartResponse;
 import com.phungvanlong.trektoeic.exam.dto.response.MyAttemptItemResponse;
+import com.phungvanlong.trektoeic.exam.dto.response.StudentResultsSummaryResponse;
 import com.phungvanlong.trektoeic.exam.dto.response.StudentExamTestItemResponse;
 import com.phungvanlong.trektoeic.exam.service.StudentExamService;
 import com.phungvanlong.trektoeic.question.dto.response.TestSeriesResponse;
@@ -32,7 +33,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.format.annotation.DateTimeFormat;
 import java.util.List;
+import java.time.LocalDate;
 
 /**
  * Controller cho Phân hệ Thi trực tuyến & Luyện đề TOEIC (FC_thitructuyen).
@@ -166,10 +169,20 @@ public class StudentExamController {
     @Operation(summary = "Lấy lịch sử các lượt thi đã nộp của học viên hiện tại")
     public ResponseEntity<ApiResponse<PageResponse<MyAttemptItemResponse>>> getMyAttempts(
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(required = false) String category,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate,
+            @RequestParam(required = false) String keyword
     ) {
-        Pageable pageable = PageRequest.of(page, size);
-        Page<MyAttemptItemResponse> response = studentExamService.getMyAttempts(pageable);
+        Pageable pageable = PageRequest.of(Math.max(0, page), Math.max(1, Math.min(50, size)), Sort.by(Sort.Direction.DESC, "submittedAt"));
+        Page<MyAttemptItemResponse> response = studentExamService.getMyAttempts(pageable, category, fromDate, toDate, keyword);
         return ResponseEntity.ok(ApiResponse.success(PageResponse.from(response)));
+    }
+
+    @GetMapping("/my-attempts/summary")
+    @Operation(summary = "Get the current student's TOEIC result history summary")
+    public ResponseEntity<ApiResponse<StudentResultsSummaryResponse>> getMyResultsSummary() {
+        return ResponseEntity.ok(ApiResponse.success(studentExamService.getMyResultsSummary()));
     }
 }

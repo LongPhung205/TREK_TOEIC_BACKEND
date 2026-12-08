@@ -9,7 +9,7 @@ import com.phungvanlong.trektoeic.course.repository.CourseClassRepository;
 import com.phungvanlong.trektoeic.enrollment.entity.CourseEnrollment;
 import com.phungvanlong.trektoeic.enrollment.enums.EnrollmentStatus;
 import com.phungvanlong.trektoeic.enrollment.repository.CourseEnrollmentRepository;
-import com.phungvanlong.trektoeic.payment.config.SepayProperties;
+import com.phungvanlong.trektoeic.payment.sepay.SepayProperties;
 import com.phungvanlong.trektoeic.payment.dto.request.InitSepayPaymentRequest;
 import com.phungvanlong.trektoeic.payment.dto.response.SepayInitResponse;
 import com.phungvanlong.trektoeic.payment.entity.PaymentTransaction;
@@ -139,8 +139,8 @@ class PaymentServiceConcurrencyTest {
                 when(enrollmentRepository.findByEnrollmentCodeAndIsDeletedFalse("DK20261120001"))
                                 .thenReturn(Optional.of(testEnrollment));
                 when(accountRepository.findById(100L)).thenReturn(Optional.of(testAccount));
-                when(transactionRepository.findFirstByEnrollmentIdAndStatusAndExpiresAtAfter(
-                                eq(50L), eq(PaymentStatus.PENDING), any(LocalDateTime.class)))
+                when(transactionRepository.findFirstByEnrollmentIdAndMethodMethodCodeAndStatusAndExpiresAtAfter(
+                                eq(50L), eq("SEPAY_SANDBOX"), eq(PaymentStatus.PENDING), any(LocalDateTime.class)))
                                 .thenReturn(Optional.of(activePendingTx));
 
                 SepayInitResponse response = paymentService.initSepayCheckout(100L, request);

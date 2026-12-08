@@ -15,6 +15,8 @@ import com.phungvanlong.trektoeic.enrollment.entity.CourseEnrollment;
 import com.phungvanlong.trektoeic.enrollment.enums.EnrollmentStatus;
 import com.phungvanlong.trektoeic.enrollment.repository.CourseEnrollmentRepository;
 import com.phungvanlong.trektoeic.enrollment.repository.PromotionVoucherRepository;
+import com.phungvanlong.trektoeic.payment.enums.PaymentStatus;
+import com.phungvanlong.trektoeic.payment.repository.PaymentTransactionRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -40,6 +42,7 @@ public class AdminDashboardServiceImpl implements AdminDashboardService {
     private final CourseClassRepository courseClassRepository;
     private final CourseEnrollmentRepository enrollmentRepository;
     private final PromotionVoucherRepository promotionVoucherRepository;
+    private final PaymentTransactionRepository paymentTransactionRepository;
 
     @Override
     public AdminDashboardStatsResponse getDashboardStats() {
@@ -54,7 +57,9 @@ public class AdminDashboardServiceImpl implements AdminDashboardService {
         long paidEnrollments = enrollmentRepository.countByStatusAndIsDeletedFalse(EnrollmentStatus.PAID);
         long expiredEnrollments = enrollmentRepository.countByStatusAndIsDeletedFalse(EnrollmentStatus.EXPIRED);
 
-        BigDecimal totalRevenue = enrollmentRepository.sumFinalFeeByStatus(EnrollmentStatus.PAID);
+        BigDecimal paidEnrollmentValue = enrollmentRepository.sumFinalFeeByStatus(EnrollmentStatus.PAID);
+        BigDecimal totalRevenue = paymentTransactionRepository.sumSuccessfulPaymentAmount();
+        long reconciledPaymentCount = paymentTransactionRepository.countByStatus(PaymentStatus.SUCCESS);
         Long vouchersUsed = promotionVoucherRepository.sumUsedCount();
 
         List<CourseClass> classes = courseClassRepository.findByIsDeletedFalseOrderByStartDateAsc();
@@ -120,6 +125,8 @@ public class AdminDashboardServiceImpl implements AdminDashboardService {
                 .paidEnrollments(paidEnrollments)
                 .expiredEnrollments(expiredEnrollments)
                 .totalRevenue(totalRevenue != null ? totalRevenue : BigDecimal.ZERO)
+                .paidEnrollmentValue(paidEnrollmentValue != null ? paidEnrollmentValue : BigDecimal.ZERO)
+                .reconciledPaymentCount(reconciledPaymentCount)
                 .totalVouchersUsed(vouchersUsed != null ? vouchersUsed : 0L)
                 .classOccupancyRate(classOccupancyRate)
                 .nearlyFullClassesCount(nearlyFullClasses)

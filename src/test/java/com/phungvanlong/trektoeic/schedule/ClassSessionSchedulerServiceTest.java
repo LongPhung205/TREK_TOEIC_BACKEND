@@ -30,6 +30,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -318,7 +319,7 @@ class ClassSessionSchedulerServiceTest {
         int transitioned = schedulerService.autoTransitionStartedClasses();
 
         assertEquals(3, transitioned);
-        org.mockito.ArgumentCaptor<List<ClassStatus>> statuses = org.mockito.ArgumentCaptor.forClass(List.class);
+        ArgumentCaptor<List<ClassStatus>> statuses = ArgumentCaptor.forClass(List.class);
         verify(courseClassRepository).autoTransitionClassesToStatus(any(LocalDate.class), statuses.capture(), eq(ClassStatus.IN_PROGRESS));
         assertTrue(statuses.getValue().contains(ClassStatus.REGISTRATION_CLOSED));
     }

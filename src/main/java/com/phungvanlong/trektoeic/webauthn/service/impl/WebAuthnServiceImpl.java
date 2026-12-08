@@ -18,6 +18,7 @@ import com.phungvanlong.trektoeic.webauthn.service.WebAuthnService;
 import com.yubico.webauthn.*;
 import com.yubico.webauthn.data.*;
 import com.yubico.webauthn.exception.AssertionFailedException;
+import com.yubico.webauthn.exception.InvalidSignatureCountException;
 import com.yubico.webauthn.exception.RegistrationFailedException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -201,7 +202,7 @@ public class WebAuthnServiceImpl implements WebAuthnService {
     }
 
     @Override
-    @Transactional
+    @Transactional(noRollbackFor = AppException.class)
     public WebAuthnAssertionResult finishAssertion(Long userId, String credentialJson) {
         Account account = findAccountOrThrow(userId);
 
@@ -248,6 +249,19 @@ public class WebAuthnServiceImpl implements WebAuthnService {
                     .username(result.getUsername())
                     .build();
 
+        } catch (InvalidSignatureCountException e) {
+            redisTemplate.delete(REDIS_ASSERT_KEY_PREFIX + userId);
+            credentialRepository.findByCredentialIdAndIsActiveTrue(e.getCredentialId().getBytes())
+                    .ifPresent(credential -> {
+                        credential.setSignatureCounterAnomaly(true);
+                        credential.setCounterExpectedMinimum(e.getExpectedMinimum());
+                        credential.setCounterReceived(e.getReceived());
+                        credential.setCounterAnomalyDetectedAt(LocalDateTime.now());
+                        credentialRepository.save(credential);
+                        log.error("WebAuthn signature counter anomaly for credential {} owned by account {}: expected > {}, received {}",
+                                credential.getId(), userId, e.getExpectedMinimum(), e.getReceived());
+                    });
+            throw new AppException(ErrorCode.WEBAUTHN_ASSERTION_FAILED);
         } catch (IOException | AssertionFailedException e) {
             log.error("WebAuthn assertion verification failed for user {}", userId, e);
             throw new AppException(ErrorCode.WEBAUTHN_ASSERTION_FAILED);

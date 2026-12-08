@@ -21,6 +21,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
@@ -129,7 +130,7 @@ class EnrollmentServiceTest {
 
         enrollmentService.createEnrollment(1L, validRequest);
 
-        org.mockito.ArgumentCaptor<CourseEnrollment> captor = org.mockito.ArgumentCaptor.forClass(CourseEnrollment.class);
+        ArgumentCaptor<CourseEnrollment> captor = ArgumentCaptor.forClass(CourseEnrollment.class);
         verify(enrollmentRepository).save(captor.capture());
         assertEquals(expectedExpiry, captor.getValue().getHoldExpiresAt());
         verify(registrationWindow).holdExpiresAt(eq(testClass.getStartDate()), any());

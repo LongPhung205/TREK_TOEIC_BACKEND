@@ -7,6 +7,7 @@ import com.phungvanlong.trektoeic.ai.memory.ContextResolutionStatus;
 import com.phungvanlong.trektoeic.ai.memory.KnownTestSeries;
 import java.text.Normalizer;
 import java.util.List;
+import java.util.LinkedHashSet;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -308,7 +309,7 @@ public final class ConversationRequestRouter {
 
     public static List<Integer> questionNumbers(String question) {
         Matcher matcher = QUESTION_NUMBER.matcher(stripAccents(question));
-        var numbers = new java.util.LinkedHashSet<Integer>();
+        var numbers = new LinkedHashSet<Integer>();
         while (matcher.find()) numbers.add(Integer.valueOf(matcher.group(1)));
         return List.copyOf(numbers);
     }

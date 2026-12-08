@@ -16,15 +16,21 @@ import com.phungvanlong.trektoeic.ai.orchestration.OptionReferenceResolver;
 import dev.langchain4j.exception.HttpException;
 import dev.langchain4j.exception.TimeoutException;
 import java.util.List;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.text.Normalizer;
 import java.net.SocketTimeoutException;
 import java.net.http.HttpTimeoutException;
 import java.util.regex.Pattern;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -129,7 +135,7 @@ public class AnswerGenerator {
                                                        ConversationRequestRouter.Plan plan,
                                                        List<VectorStore.Hit> sources,
                                                        ConversationContextState contextState) {
-        List<String> missing = new java.util.ArrayList<>();
+        List<String> missing = new ArrayList<>();
         JsonNode explanation = response.path("explanation");
         if (mode == ResponseMode.ANSWER_ONLY) {
             if (!explanation.isNull()) missing.add("explanation:null");
@@ -210,12 +216,12 @@ public class AnswerGenerator {
 
     private static List<String> optionAnalysisMissing(JsonNode explanation, ConversationRequestRouter.Plan plan,
                                                       List<VectorStore.Hit> sources, boolean partOne) {
-        List<String> missing = new java.util.ArrayList<>();
+        List<String> missing = new ArrayList<>();
         JsonNode analysis = explanation.path("optionAnalysis");
         if (!analysis.isArray()) return List.of("optionAnalysis:array");
         List<String> required = plan == null ? List.of() : plan.targetOptions();
         if (required.isEmpty()) missing.add("targetOptions");
-        Map<String, JsonNode> byOption = new java.util.LinkedHashMap<>();
+        Map<String, JsonNode> byOption = new LinkedHashMap<>();
         for (JsonNode item : analysis) {
             String letter = item.path("option").asText("").toUpperCase(Locale.ROOT);
             if (!letter.isBlank()) byOption.putIfAbsent(letter, item);
@@ -302,7 +308,7 @@ public class AnswerGenerator {
 
     private static List<String> optionTranslationMissing(JsonNode explanation,
                                                          ConversationRequestRouter.Plan plan) {
-        List<String> missing = new java.util.ArrayList<>();
+        List<String> missing = new ArrayList<>();
         JsonNode analysis = explanation.path("optionAnalysis");
         if (!analysis.isArray()) return List.of("optionAnalysis:array");
         for (String option : plan == null ? List.<String>of() : plan.targetOptions()) {
@@ -319,8 +325,8 @@ public class AnswerGenerator {
     }
 
     private static List<String> invalidClaimCitations(JsonNode claims, List<VectorStore.Hit> sources) {
-        List<String> invalid = new java.util.ArrayList<>();
-        java.util.Set<String> ids = new java.util.HashSet<>();
+        List<String> invalid = new ArrayList<>();
+        Set<String> ids = new HashSet<>();
         for (int index = 0; index < claims.size(); index++) {
             JsonNode claim = claims.get(index);
             String claimId = claim.path("claimId").asText("");
@@ -434,14 +440,14 @@ public class AnswerGenerator {
     private static AnswerExplanation keepRetrievedEvidenceOnly(AnswerExplanation explanation,
                                                                 List<VectorStore.Hit> context) {
         if (explanation == null) return null;
-        var chunkIds = context.stream().map(hit -> hit.source().chunkId()).collect(java.util.stream.Collectors.toSet());
+        var chunkIds = context.stream().map(hit -> hit.source().chunkId()).collect(Collectors.toSet());
         var correct = explanation.correctExplanation();
         if (correct != null) {
             correct = new AnswerExplanation.ExplanationDetail(correct.text(), correct.translation(),
                     safeEvidence(correct.evidence(), chunkIds));
         }
         var options = explanation.optionAnalysis() == null ? List.<AnswerExplanation.OptionAnalysis>of()
-                : explanation.optionAnalysis().stream().filter(java.util.Objects::nonNull).map(option ->
+                : explanation.optionAnalysis().stream().filter(Objects::nonNull).map(option ->
                     new AnswerExplanation.OptionAnalysis(option.option(), option.optionText(), option.translation(),
                             option.keyStatus(), option.verificationStatus(),
                             "KEYED".equalsIgnoreCase(option.keyStatus()), option.errorType(),
@@ -451,14 +457,14 @@ public class AnswerGenerator {
                 explanation.answerStatus(), correct, options, explanation.teachingContent(),
                 explanation.questionType(), explanation.questionTypeLabel(), explanation.comparison(),
                 explanation.sourceLimitations(), explanation.questionClassifications() == null ? List.of()
-                        : explanation.questionClassifications().stream().filter(java.util.Objects::nonNull)
+                        : explanation.questionClassifications().stream().filter(Objects::nonNull)
                                 .map(item -> new AnswerExplanation.QuestionTypeResult(item.questionNumber(),
                                         item.questionType(), item.questionTypeLabel(),
                                         safeEvidence(item.evidence(), chunkIds))).toList());
     }
 
     private static List<AnswerExplanation.Evidence> safeEvidence(List<AnswerExplanation.Evidence> evidence,
-                                                                   java.util.Set<Long> chunkIds) {
+                                                                   Set<Long> chunkIds) {
         if (evidence == null) return List.of();
         return evidence.stream().filter(item -> item != null && chunkIds.contains(item.chunkId())).toList();
     }

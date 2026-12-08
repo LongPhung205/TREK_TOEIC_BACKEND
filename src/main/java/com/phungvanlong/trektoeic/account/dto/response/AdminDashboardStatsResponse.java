@@ -29,6 +29,8 @@ public class AdminDashboardStatsResponse {
     private long paidEnrollments;
     private long expiredEnrollments;
     private BigDecimal totalRevenue;
+    private BigDecimal paidEnrollmentValue;
+    private long reconciledPaymentCount;
     private long totalVouchersUsed;
     private double classOccupancyRate;
     private long nearlyFullClassesCount;

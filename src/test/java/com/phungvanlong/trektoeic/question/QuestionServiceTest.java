@@ -23,6 +23,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
+import org.mockito.ArgumentMatchers;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -309,7 +310,7 @@ class QuestionServiceTest {
         @DisplayName("Should filter questions with Specification")
         void testFilterQuestions_Success() {
                 Pageable pageable = PageRequest.of(0, 10);
-                when(questionRepository.findAll(org.mockito.ArgumentMatchers.<Specification<Question>>any(),
+                when(questionRepository.findAll(ArgumentMatchers.<Specification<Question>>any(),
                                 any(Pageable.class)))
                                 .thenReturn(new PageImpl<>(List.of(question5), pageable, 1));
 

@@ -27,6 +27,7 @@ import com.phungvanlong.trektoeic.auth.mapper.AuthMapper;
 import com.phungvanlong.trektoeic.auth.repository.AccountSessionRepository;
 import com.phungvanlong.trektoeic.auth.repository.PasswordResetTokenRepository;
 import com.phungvanlong.trektoeic.auth.service.AuthService;
+import com.phungvanlong.trektoeic.auth.cookie.AuthCookieFactory;
 import com.phungvanlong.trektoeic.auth.service.EmailService;
 import com.phungvanlong.trektoeic.auth.service.OtpService;
 import com.phungvanlong.trektoeic.auth.service.TokenBlacklistService;
@@ -36,11 +37,13 @@ import com.phungvanlong.trektoeic.common.util.MessageUtils;
 import com.phungvanlong.trektoeic.common.util.SecurityUtils;
 import com.phungvanlong.trektoeic.security.jwt.JwtTokenProvider;
 import io.jsonwebtoken.Claims;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.http.ResponseCookie;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -78,6 +81,9 @@ public class AuthServiceImpl implements AuthService {
 
     @Value("${app.security.lock-duration-minutes:5}")
     private int lockDurationMinutes = 5;
+
+    @Value("${auth.cookie.secure:false}")
+    private boolean authCookieSecure;
 
     @Override
     @Transactional
@@ -195,7 +201,7 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     @Transactional(noRollbackFor = AppException.class)
-    public AuthResponse login(LoginRequest request, String clientIp, String userAgent) {
+    public AuthResponse login(LoginRequest request, String clientIp, String userAgent, HttpServletResponse servletResponse) {
         String identifier = request.getIdentifier().trim();
 
         Account account = accountRepository.findByIdentifier(identifier)
@@ -283,17 +289,20 @@ public class AuthServiceImpl implements AuthService {
         StudentProfile studentProfile = studentProfileRepository.findById(account.getId()).orElse(null);
         UserInfoResponse userInfo = authMapper.toUserInfoResponse(account, profile, studentProfile);
 
-        return AuthResponse.builder()
+        AuthResponse authResponse = AuthResponse.builder()
                 .accessToken(accessToken)
                 .refreshToken(refreshToken)
                 .tokenType("Bearer")
                 .user(userInfo)
                 .build();
+        writeAuthenticationCookies(servletResponse, authResponse, request.isRememberMe());
+        return authResponse;
     }
 
     @Override
     @Transactional
-    public AuthResponse refreshToken(RefreshTokenRequest request, String clientIp, String userAgent) {
+    public AuthResponse refreshToken(RefreshTokenRequest request, String clientIp, String userAgent,
+                                     HttpServletResponse servletResponse) {
         String oldRefreshToken = request.getRefreshToken();
 
         // BƯỚC 1: Validate chữ ký và claims của Refresh Token
@@ -303,6 +312,9 @@ public class AuthServiceImpl implements AuthService {
         }
 
         String emailFromToken = claims.getSubject();
+        boolean rememberMe = claims.getIssuedAt() != null && claims.getExpiration() != null
+                && claims.getExpiration().getTime() - claims.getIssuedAt().getTime()
+                > tokenProvider.getRefreshTokenExpirationInMs();
 
         // BƯỚC 2: Kiểm tra nguồn tin cậy trên Redis
         String emailFromRedis = tokenBlacklistService.getRefreshTokenEmail(oldRefreshToken);
@@ -335,8 +347,10 @@ public class AuthServiceImpl implements AuthService {
                 account.getRole().getRoleCode()
         );
 
-        String newRefreshToken = tokenProvider.generateRefreshToken(account.getEmail(), false);
-        long refreshTtl = tokenProvider.getRefreshTokenExpirationInMs();
+        String newRefreshToken = tokenProvider.generateRefreshToken(account.getEmail(), rememberMe);
+        long refreshTtl = rememberMe
+                ? tokenProvider.getRememberMeRefreshTokenExpirationInMs()
+                : tokenProvider.getRefreshTokenExpirationInMs();
 
         tokenBlacklistService.saveRefreshToken(account.getEmail(), newRefreshToken, refreshTtl);
 
@@ -356,17 +370,20 @@ public class AuthServiceImpl implements AuthService {
         StudentProfile studentProfile = studentProfileRepository.findById(account.getId()).orElse(null);
         UserInfoResponse userInfo = authMapper.toUserInfoResponse(account, profile, studentProfile);
 
-        return AuthResponse.builder()
+        AuthResponse authResponse = AuthResponse.builder()
                 .accessToken(newAccessToken)
                 .refreshToken(newRefreshToken)
                 .tokenType("Bearer")
                 .user(userInfo)
                 .build();
+        writeAuthenticationCookies(servletResponse, authResponse, rememberMe);
+        return authResponse;
     }
 
     @Override
     @Transactional
-    public void logout(String accessToken, String refreshToken) {
+    public void logout(String accessToken, String refreshToken, HttpServletResponse servletResponse) {
+        try {
         // 1. Đưa Access Token vào Redis blacklist với thời gian sống còn lại
         if (StringUtils.hasText(accessToken)) {
             long remainingTtl = tokenProvider.getRemainingTtl(accessToken);
@@ -385,6 +402,28 @@ public class AuthServiceImpl implements AuthService {
                     });
             log.info("Revoked refresh token on logout");
         }
+        } finally {
+            clearAuthenticationCookies(servletResponse);
+        }
+    }
+
+    private void writeAuthenticationCookies(HttpServletResponse response, AuthResponse auth, boolean rememberMe) {
+        Duration accessMaxAge = rememberMe ? Duration.ofMillis(tokenProvider.getAccessTokenExpirationInMs()) : null;
+        Duration refreshMaxAge = rememberMe
+                ? Duration.ofMillis(tokenProvider.getRememberMeRefreshTokenExpirationInMs())
+                : null;
+        writeCookie(response, AuthCookieFactory.ACCESS_COOKIE, auth.getAccessToken(), accessMaxAge);
+        writeCookie(response, AuthCookieFactory.REFRESH_COOKIE, auth.getRefreshToken(), refreshMaxAge);
+    }
+
+    private void writeCookie(HttpServletResponse response, String name, String value, Duration maxAge) {
+        ResponseCookie cookie = AuthCookieFactory.create(name, value, maxAge, authCookieSecure);
+        response.addHeader("Set-Cookie", cookie.toString());
+    }
+
+    private void clearAuthenticationCookies(HttpServletResponse response) {
+        response.addHeader("Set-Cookie", AuthCookieFactory.expire(AuthCookieFactory.ACCESS_COOKIE, authCookieSecure).toString());
+        response.addHeader("Set-Cookie", AuthCookieFactory.expire(AuthCookieFactory.REFRESH_COOKIE, authCookieSecure).toString());
     }
 
     @Override

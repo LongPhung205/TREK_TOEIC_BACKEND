@@ -1,11 +1,13 @@
 package com.phungvanlong.trektoeic.account.service.impl;
 
 import com.phungvanlong.trektoeic.account.dto.request.AdminUpdateAccountRequest;
+import com.phungvanlong.trektoeic.account.dto.request.AdminCreateAccountRequest;
 import com.phungvanlong.trektoeic.account.dto.request.AdminUpdateRoleRequest;
 import com.phungvanlong.trektoeic.account.dto.request.AdminUpdateStatusRequest;
 import com.phungvanlong.trektoeic.account.dto.response.AccountAuditLogResponse;
 import com.phungvanlong.trektoeic.account.dto.response.AccountProfileResponse;
 import com.phungvanlong.trektoeic.account.dto.response.AdminAccountItemResponse;
+import com.phungvanlong.trektoeic.account.dto.response.AdminAccountStatsResponse;
 import com.phungvanlong.trektoeic.account.entity.Account;
 import com.phungvanlong.trektoeic.account.entity.AccountAuditLog;
 import com.phungvanlong.trektoeic.account.entity.Role;
@@ -69,6 +71,7 @@ public class AdminAccountServiceImpl implements AdminAccountService {
     public PageResponse<AdminAccountItemResponse> getAccounts(String keyword, RoleType role, AccountStatus status, Pageable pageable) {
         Specification<Account> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
+            predicates.add(cb.isFalse(root.get("isDeleted")));
 
             if (role != null) {
                 predicates.add(cb.equal(root.get("role").get("roleCode"), role));
@@ -105,6 +108,95 @@ public class AdminAccountServiceImpl implements AdminAccountService {
                 .totalPages(pageResult.getTotalPages())
                 .isLast(pageResult.isLast())
                 .build();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public AdminAccountStatsResponse getAccountStats() {
+        return AdminAccountStatsResponse.builder()
+                .totalAccounts(accountRepository.countByIsDeletedFalse())
+                .totalStudents(accountRepository.countByRoleRoleCodeAndIsDeletedFalse(RoleType.STUDENT))
+                .totalTeachers(accountRepository.countByRoleRoleCodeAndIsDeletedFalse(RoleType.TEACHER))
+                .totalAdmins(accountRepository.countByRoleRoleCodeAndIsDeletedFalse(RoleType.ADMIN))
+                .totalBanned(accountRepository.countByStatusAccountAndIsDeletedFalse(AccountStatus.BANNED))
+                .build();
+    }
+
+    @Override
+    @Transactional
+    public AccountProfileResponse createAccount(AdminCreateAccountRequest request, Long adminId, String clientIp, String userAgent) {
+        String email = request.getEmail().trim().toLowerCase();
+        String phoneNumber = request.getPhoneNumber().trim();
+        if (accountRepository.existsByEmail(email)) {
+            throw new AppException(ErrorCode.EMAIL_EXISTED);
+        }
+        if (accountRepository.existsByPhoneNumber(phoneNumber)) {
+            throw new AppException(ErrorCode.PHONE_EXISTED);
+        }
+
+        Account adminAccount = accountRepository.findById(adminId)
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+        Role role = roleRepository.findByRoleCode(request.getRole())
+                .orElseThrow(() -> new AppException(ErrorCode.UNCATEGORIZED_EXCEPTION, "Role not found"));
+        Account account = Account.builder()
+                .email(email)
+                .phoneNumber(phoneNumber)
+                .passwordHash(passwordEncoder.encode(request.getPassword()))
+                .role(role)
+                .statusAccount(request.getStatusAccount())
+                .registrationIp(clientIp)
+                .failedAttempts(0)
+                .build();
+        Account savedAccount = accountRepository.save(account);
+
+        UserProfile profile = UserProfile.builder()
+                .account(savedAccount)
+                .fullName(request.getFullName().trim())
+                .gender(request.getGender())
+                .dateOfBirth(request.getDateOfBirth())
+                .build();
+        userProfileRepository.save(profile);
+
+        StudentProfile studentProfile = null;
+        if (request.getRole() == RoleType.STUDENT) {
+            studentProfile = StudentProfile.builder()
+                    .account(savedAccount)
+                    .targetScore(request.getTargetScore())
+                    .build();
+            studentProfileRepository.save(studentProfile);
+        }
+
+        TeacherProfile teacherProfile = null;
+        if (request.getRole() == RoleType.TEACHER) {
+            boolean generatedCode = request.getTeacherCode() == null || request.getTeacherCode().isBlank();
+            String teacherCode = generatedCode
+                    ? "GV" + String.format("%04d", savedAccount.getId())
+                    : request.getTeacherCode().trim();
+            if (generatedCode) {
+                String baseCode = teacherCode;
+                int suffix = 2;
+                while (teacherProfileRepository.existsByTeacherCode(teacherCode)) {
+                    teacherCode = baseCode + "-" + suffix++;
+                }
+            } else if (teacherProfileRepository.existsByTeacherCode(teacherCode)) {
+                throw new AppException(ErrorCode.VALIDATION_FAILED, "Mã giảng viên đã được sử dụng.");
+            }
+            teacherProfile = TeacherProfile.builder()
+                    .account(savedAccount)
+                    .teacherCode(teacherCode)
+                    .specialization(request.getSpecialization())
+                    .toeicScore(request.getToeicScore())
+                    .experienceYears(request.getExperienceYears())
+                    .certificateDetails(request.getCertificateDetails())
+                    .build();
+            teacherProfileRepository.save(teacherProfile);
+        }
+
+        String description = String.format("Admin id=%d created account id=%d (Email: %s, Role: %s)",
+                adminId, savedAccount.getId(), email, request.getRole());
+        auditLogService.log(savedAccount, AuditActionType.ADMIN_CREATE_ACCOUNT, description, clientIp, userAgent, AuditStatus.SUCCESS);
+        auditLogService.log(adminAccount, AuditActionType.ADMIN_CREATE_ACCOUNT, description, clientIp, userAgent, AuditStatus.SUCCESS);
+        return accountMapper.toAccountProfileResponse(savedAccount, profile, studentProfile, teacherProfile);
     }
 
     @Override
