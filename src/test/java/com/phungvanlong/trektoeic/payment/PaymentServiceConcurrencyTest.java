@@ -19,6 +19,9 @@ import com.phungvanlong.trektoeic.payment.repository.PaymentReceiptRepository;
 import com.phungvanlong.trektoeic.payment.repository.PaymentTransactionRepository;
 import com.phungvanlong.trektoeic.payment.repository.PaymentWebhookLogRepository;
 import com.phungvanlong.trektoeic.payment.service.impl.PaymentServiceImpl;
+import com.phungvanlong.trektoeic.payment.mapper.PaymentMapper;
+import com.phungvanlong.trektoeic.payment.gateway.PaymentGatewayRegistry;
+import com.phungvanlong.trektoeic.enrollment.service.EnrollmentService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -64,6 +67,15 @@ class PaymentServiceConcurrencyTest {
         @Mock
         private AccountRepository accountRepository;
 
+        @Mock
+        private EnrollmentService enrollmentService;
+
+        @Mock
+        private PaymentGatewayRegistry paymentGatewayRegistry;
+
+        @Spy
+        private PaymentMapper paymentMapper = new PaymentMapper();
+
         @Spy
         private SepayProperties sepayProperties = new SepayProperties();
 
@@ -86,7 +98,6 @@ class PaymentServiceConcurrencyTest {
                 sepayProperties.setCheckoutUrl("https://sandbox.sepay.vn/checkout");
                 sepayProperties.setReturnUrl("http://localhost:4200/payment/success");
                 sepayProperties.setCancelUrl("http://localhost:4200/payment/cancel");
-
                 Course course = Course.builder()
                                 .id(1L)
                                 .courseName("TOEIC 650+")

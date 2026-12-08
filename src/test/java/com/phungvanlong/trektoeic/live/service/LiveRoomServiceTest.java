@@ -26,6 +26,8 @@ import com.phungvanlong.trektoeic.live.repository.RoomRecordingRepository;
 import com.phungvanlong.trektoeic.schedule.entity.ScheduledSession;
 import com.phungvanlong.trektoeic.schedule.enums.SessionStatus;
 import com.phungvanlong.trektoeic.schedule.repository.ScheduledSessionRepository;
+import com.phungvanlong.trektoeic.account.enums.RoleType;
+import com.phungvanlong.trektoeic.security.user.UserPrincipal;
 import io.livekit.server.RoomServiceClient;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -35,6 +37,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import retrofit2.Call;
 
 import java.time.LocalDate;
@@ -103,6 +107,9 @@ class LiveRoomServiceTest {
 
     @BeforeEach
     void setUp() {
+        UserPrincipal principal = UserPrincipal.create(10L, "teacher1@trektoeic.com", RoleType.TEACHER);
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities()));
         teacherAccount = Account.builder()
                 .id(10L)
                 .email("teacher1@trektoeic.com")
@@ -135,6 +142,11 @@ class LiveRoomServiceTest {
                 .isRecording(false)
                 .activeFeature("NONE")
                 .build();
+    }
+
+    @org.junit.jupiter.api.AfterEach
+    void clearSecurityContext() {
+        SecurityContextHolder.clearContext();
     }
 
     @Test
