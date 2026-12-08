@@ -154,9 +154,13 @@ jobs:
           esac
           JWT_VALUE="$(env_value JWT_SECRET)"
           [ "${#JWT_VALUE}" -ge 32 ] || { echo "JWT_SECRET must contain at least 32 characters"; exit 1; }
+          RUNTIME_ENV_FILE="$(mktemp /tmp/trektoeic-backend-env.XXXXXX)"
+          sed 's/^\\#/#/' "$ENV_FILE" > "$RUNTIME_ENV_FILE"
+          chmod 600 "$RUNTIME_ENV_FILE"
+          trap 'rm -f "$RUNTIME_ENV_FILE"' EXIT
           docker compose version >/dev/null
           docker network inspect trektoeic-staging-net >/dev/null 2>&1 || docker network create trektoeic-staging-net >/dev/null
-          export BACKEND_ENV_FILE="$ENV_FILE" BACKEND_IMAGE_TAG="$IMAGE_TAG"
+          export BACKEND_ENV_FILE="$RUNTIME_ENV_FILE" BACKEND_IMAGE_TAG="$IMAGE_TAG"
           export FRONTEND_IMAGE_TAG="$(docker inspect --format='{{.Config.Image}}' trektoeic-frontend-staging 2>/dev/null | awk -F: '{print $NF}' || true)"
           [ -n "$FRONTEND_IMAGE_TAG" ] || FRONTEND_IMAGE_TAG=staging
           COMPOSE=(docker compose -f "$COMPOSE_FILE" -p trektoeic-staging)
