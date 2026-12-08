@@ -42,6 +42,8 @@ jobs:
       DB_PASSWORD: 1009
       REDIS_HOST: localhost
       JWT_SECRET: trekToeicCiSecretKeyForTestingOnly2026Secure256Bit
+      MAIL_USERNAME: ci-mailbox@example.invalid
+      MAIL_PASSWORD: ci-mail-password-not-used
       MINIO_ACCESS_KEY: minio
       MINIO_SECRET_KEY: miniosecret
       LIVEKIT_API_KEY: devkey
