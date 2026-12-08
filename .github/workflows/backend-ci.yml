@@ -31,6 +31,7 @@ jobs:
           --health-retries 5
 
     env:
+      SPRING_PROFILES_ACTIVE: prod
       SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/trek_toeic_db
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: 1009

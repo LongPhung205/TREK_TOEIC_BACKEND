@@ -13,6 +13,20 @@ jobs:
   build-push-deploy:
     if: github.ref == 'refs/heads/develop'
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_DB: trek_toeic_db
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: 1009
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d trek_toeic_db"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     permissions:
       contents: read
       packages: write
@@ -23,6 +37,21 @@ jobs:
       AWS_EC2_INSTANCE_ID: ${{ vars.EC2_INSTANCE_ID || 'i-023fa1ed531c6d2cc' }}
       GHCR_PULL_SECRET_ARN: ${{ vars.GHCR_PULL_SECRET_ARN }}
       BACKEND_ENV_FILE: ${{ vars.BACKEND_STAGING_ENV_FILE || '/opt/trektoeic/backend.env' }}
+      # Isolated test database/config for Maven verify. These values are never
+      # passed to the EC2 deployment; the container reads backend.env there.
+      SPRING_PROFILES_ACTIVE: prod
+      DB_HOST: localhost
+      DB_PORT: 5432
+      DB_NAME: trek_toeic_db
+      DB_USERNAME: postgres
+      DB_PASSWORD: 1009
+      REDIS_HOST: localhost
+      JWT_SECRET: trekToeicCiSecretKeyForTestingOnly2026Secure256Bit
+      MINIO_ACCESS_KEY: minio
+      MINIO_SECRET_KEY: miniosecret
+      LIVEKIT_API_KEY: devkey
+      LIVEKIT_API_SECRET: secret
+      LIVEKIT_WEBHOOK_SECRET: webhook-secret-for-tests
 
     steps:
       - name: Checkout verified develop source

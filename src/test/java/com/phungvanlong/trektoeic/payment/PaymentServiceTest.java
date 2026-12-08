@@ -265,7 +265,7 @@ class PaymentServiceTest {
         assertNotNull(result);
         assertEquals(true, result.get("success"));
         assertEquals(PaymentStatus.SUCCESS, mockTransaction.getStatus());
-        assertEquals(EnrollmentStatus.PAID, mockEnrollment.getStatus());
+        verify(enrollmentService).confirmPayment(mockEnrollment.getEnrollmentCode());
         verify(receiptRepository).save(any(PaymentReceipt.class));
         verify(webhookLogRepository).save(any(PaymentWebhookLog.class));
     }
@@ -330,7 +330,7 @@ class PaymentServiceTest {
         assertEquals(ReconciliationType.MANUAL, mockTransaction.getReconciliationType());
         assertEquals(admin, mockTransaction.getReconciledBy());
         assertNotNull(mockTransaction.getReconciledAt());
-        assertEquals(EnrollmentStatus.PAID, mockEnrollment.getStatus());
+        verify(enrollmentService).confirmPayment(mockEnrollment.getEnrollmentCode());
         verify(receiptRepository).save(any(PaymentReceipt.class));
     }
 
@@ -352,7 +352,7 @@ class PaymentServiceTest {
         when(accountRepository.findById(1L)).thenReturn(Optional.of(mockAccount));
         when(transactionRepository.findFirstByEnrollmentIdAndStatusAndExpiresAtAfter(eq(mockEnrollment.getId()), eq(PaymentStatus.PENDING), any()))
                 .thenReturn(Optional.empty());
-        when(methodRepository.findByMethodCode("CASH")).thenReturn(Optional.of(cashMethod));
+        when(cashPaymentGateway.getOrCreatePaymentMethod()).thenReturn(cashMethod);
         when(transactionRepository.save(any(PaymentTransaction.class))).thenAnswer(i -> {
             PaymentTransaction tx = i.getArgument(0);
             tx.setId(777L);
