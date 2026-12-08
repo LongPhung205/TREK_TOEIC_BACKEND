@@ -148,7 +148,10 @@ jobs:
             MINIO_ENDPOINT MINIO_ACCESS_KEY MINIO_SECRET_KEY LIVEKIT_URL LIVEKIT_API_KEY LIVEKIT_API_SECRET \
             LIVEKIT_WEBHOOK_SECRET SEPAY_ENV; do require_value "$key"; done
           [ "$(env_value SPRING_PROFILES_ACTIVE)" = "prod" ] || { echo "SPRING_PROFILES_ACTIVE must be prod"; exit 1; }
-          [ "$(env_value SEPAY_ENV)" = "sandbox" ] || { echo "Staging requires SEPAY_ENV=sandbox"; exit 1; }
+          case "$(env_value SEPAY_ENV)" in
+            sandbox|production) ;;
+            *) echo "SEPAY_ENV in the EC2 env file must be sandbox or production"; exit 1 ;;
+          esac
           JWT_VALUE="$(env_value JWT_SECRET)"
           [ "${#JWT_VALUE}" -ge 32 ] || { echo "JWT_SECRET must contain at least 32 characters"; exit 1; }
           docker compose version >/dev/null
