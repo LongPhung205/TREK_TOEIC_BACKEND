@@ -100,23 +100,35 @@ public class GoogleCredentialVerifier {
     static final class GoogleJwkProvider implements SigningKeyProvider {
         private static final URI CERTS_URI = URI.create("https://www.googleapis.com/oauth2/v3/certs");
         private final ObjectMapper mapper;
-        private final HttpClient httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
+        private final HttpClient httpClient;
         private volatile Map<String, RSAPublicKey> keys = Map.of();
         private volatile Instant expiresAt = Instant.EPOCH;
 
-        GoogleJwkProvider(ObjectMapper mapper) { this.mapper = mapper; }
+        GoogleJwkProvider(ObjectMapper mapper) {
+            this(mapper, HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build());
+        }
+
+        GoogleJwkProvider(ObjectMapper mapper, HttpClient httpClient) {
+            this.mapper = mapper;
+            this.httpClient = httpClient;
+        }
 
         @Override
         public RSAPublicKey getKey(String keyId) throws Exception {
             if (!StringUtils.hasText(keyId)) throw new IllegalArgumentException("Missing key id");
-            if (!Instant.now().isBefore(expiresAt) || !keys.containsKey(keyId)) refreshKeys();
+            boolean cacheExpired = !Instant.now().isBefore(expiresAt) || keys.isEmpty();
+            if (cacheExpired) refreshKeys(false);
             RSAPublicKey key = keys.get(keyId);
+            if (key == null && !cacheExpired) {
+                refreshKeys(true);
+                key = keys.get(keyId);
+            }
             if (key == null) throw new IllegalArgumentException("Unknown Google signing key");
             return key;
         }
 
-        private synchronized void refreshKeys() throws Exception {
-            if (Instant.now().isBefore(expiresAt) && !keys.isEmpty()) return;
+        private synchronized void refreshKeys(boolean force) throws Exception {
+            if (!force && Instant.now().isBefore(expiresAt) && !keys.isEmpty()) return;
             HttpRequest request = HttpRequest.newBuilder(CERTS_URI).timeout(Duration.ofSeconds(5)).GET().build();
             HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() != 200) throw new IllegalStateException("Google signing keys unavailable");

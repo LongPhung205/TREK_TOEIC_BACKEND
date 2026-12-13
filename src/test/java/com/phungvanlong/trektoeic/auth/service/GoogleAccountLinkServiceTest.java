@@ -10,6 +10,7 @@ import com.phungvanlong.trektoeic.account.repository.AccountRepository;
 import com.phungvanlong.trektoeic.account.repository.UserProfileRepository;
 import com.phungvanlong.trektoeic.auth.dto.response.GoogleLoginResult;
 import com.phungvanlong.trektoeic.auth.google.GoogleAccountLinkService;
+import com.phungvanlong.trektoeic.auth.google.GoogleLinkAttemptCounter;
 import com.phungvanlong.trektoeic.auth.google.GoogleIdentityClaims;
 import com.phungvanlong.trektoeic.auth.google.GoogleLinkChallenge;
 import com.phungvanlong.trektoeic.common.exception.AppException;
@@ -44,6 +45,7 @@ class GoogleAccountLinkServiceTest {
     @Mock private AccountRepository accountRepository;
     @Mock private UserProfileRepository userProfileRepository;
     @Mock private AccountIdentityRepository identityRepository;
+    @Mock private GoogleLinkAttemptCounter attemptCounter;
 
     private GoogleAccountLinkService service;
     private final ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
@@ -52,7 +54,7 @@ class GoogleAccountLinkServiceTest {
     void setUp() {
         when(redisTemplate.opsForValue()).thenReturn(values);
         service = new GoogleAccountLinkService(redisTemplate, mapper, passwordEncoder, emailService,
-                accountRepository, userProfileRepository, identityRepository);
+                accountRepository, userProfileRepository, identityRepository, attemptCounter);
     }
 
     @Test
@@ -72,12 +74,14 @@ class GoogleAccountLinkServiceTest {
     void rejectsWrongOtpAndIncrementsAttemptCount() throws Exception {
         GoogleLinkChallenge challenge = challenge(0, Instant.now().plusSeconds(120));
         when(values.get("auth:google:link:challenge-id")).thenReturn(mapper.writeValueAsString(challenge));
+        when(attemptCounter.consume(eq("challenge-id"), any(java.time.Duration.class))).thenReturn(1L);
         when(passwordEncoder.matches("000000", "hashed-otp")).thenReturn(false);
 
         AppException error = assertThrows(AppException.class, () -> service.verifyAndLink("challenge-id", "000000"));
 
         assertEquals(ErrorCode.OTP_INVALID, error.getErrorCode());
-        verify(values).set(eq("auth:google:link:challenge-id"), anyString(), any(java.time.Duration.class));
+        verify(attemptCounter).consume(eq("challenge-id"), any(java.time.Duration.class));
+        verify(values, never()).set(eq("auth:google:link:challenge-id"), anyString(), any(java.time.Duration.class));
         verify(identityRepository, never()).save(any());
     }
 
@@ -98,6 +102,7 @@ class GoogleAccountLinkServiceTest {
         Account account = activeAccount();
         when(values.get("auth:google:link:challenge-id"))
                 .thenReturn(mapper.writeValueAsString(challenge(0, Instant.now().plusSeconds(120))));
+        when(attemptCounter.consume(eq("challenge-id"), any(java.time.Duration.class))).thenReturn(1L);
         when(passwordEncoder.matches("123456", "hashed-otp")).thenReturn(true);
         when(accountRepository.findById(5L)).thenReturn(Optional.of(account));
         when(identityRepository.existsByAccountIdAndProvider(5L, IdentityProvider.GOOGLE)).thenReturn(false);
@@ -112,10 +117,25 @@ class GoogleAccountLinkServiceTest {
     }
 
     @Test
+    void rejectsOtpWhenAtomicAttemptCounterHasExceededLimit() throws Exception {
+        when(values.get("auth:google:link:challenge-id"))
+                .thenReturn(mapper.writeValueAsString(challenge(0, Instant.now().plusSeconds(120))));
+        when(attemptCounter.consume(eq("challenge-id"), any(java.time.Duration.class))).thenReturn(6L);
+
+        AppException error = assertThrows(AppException.class, () -> service.verifyAndLink("challenge-id", "123456"));
+
+        assertEquals(ErrorCode.OTP_INVALID, error.getErrorCode());
+        verify(passwordEncoder, never()).matches(anyString(), anyString());
+        verify(redisTemplate).delete("auth:google:link:challenge-id");
+        verify(attemptCounter).clear("challenge-id");
+    }
+
+    @Test
     void rejectsReplayAfterOtpIsConsumed() throws Exception {
         Account account = activeAccount();
         String rawChallenge = mapper.writeValueAsString(challenge(0, Instant.now().plusSeconds(120)));
         when(values.get("auth:google:link:challenge-id")).thenReturn(rawChallenge, null);
+        when(attemptCounter.consume(eq("challenge-id"), any(java.time.Duration.class))).thenReturn(1L);
         when(passwordEncoder.matches("123456", "hashed-otp")).thenReturn(true);
         when(accountRepository.findById(5L)).thenReturn(Optional.of(account));
         when(identityRepository.existsByAccountIdAndProvider(5L, IdentityProvider.GOOGLE)).thenReturn(false);

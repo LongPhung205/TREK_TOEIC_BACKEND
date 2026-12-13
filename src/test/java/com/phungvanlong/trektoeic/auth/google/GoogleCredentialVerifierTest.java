@@ -9,9 +9,21 @@ import java.nio.charset.StandardCharsets;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.Signature;
+import java.net.http.HttpClient;
+import java.net.http.HttpHeaders;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.Map;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -71,6 +83,49 @@ class GoogleCredentialVerifierTest {
                 "email_verified", true, "iat", Instant.now().minusSeconds(600).getEpochSecond(), "exp", Instant.now().minusSeconds(1).getEpochSecond()));
         assertThrows(AppException.class, () -> verifier.verify(wrongAudience));
         assertThrows(AppException.class, () -> verifier.verify(expired));
+    }
+
+    @Test
+    void refreshesCachedJwksWhenGoogleIntroducesANewKeyId() throws Exception {
+        KeyPair rotatedKeyPair = KeyPairGenerator.getInstance("RSA").generateKeyPair();
+        HttpClient client = mock(HttpClient.class);
+        HttpResponse<String> firstResponse = jwksResponse("old-key", keyPair);
+        HttpResponse<String> rotatedResponse = jwksResponse("old-key", keyPair, "new-key", rotatedKeyPair);
+        doReturn(firstResponse, rotatedResponse).when(client).send(any(HttpRequest.class), any(HttpResponse.BodyHandler.class));
+        GoogleCredentialVerifier.GoogleJwkProvider provider = new GoogleCredentialVerifier.GoogleJwkProvider(mapper, client);
+
+        provider.getKey("old-key");
+        assertEquals(rotatedKeyPair.getPublic(), provider.getKey("new-key"));
+
+        verify(client, times(2)).send(any(HttpRequest.class), any(HttpResponse.BodyHandler.class));
+    }
+
+    private HttpResponse<String> jwksResponse(String keyId, KeyPair pair, Object... rotatedKey) throws Exception {
+        StringBuilder json = new StringBuilder("{\"keys\":[");
+        appendJwk(json, keyId, pair);
+        for (int i = 0; i < rotatedKey.length; i += 2) {
+            json.append(',');
+            appendJwk(json, (String) rotatedKey[i], (KeyPair) rotatedKey[i + 1]);
+        }
+        json.append("]}");
+        @SuppressWarnings("unchecked") HttpResponse<String> response = mock(HttpResponse.class);
+        org.mockito.Mockito.when(response.statusCode()).thenReturn(200);
+        org.mockito.Mockito.when(response.body()).thenReturn(json.toString());
+        org.mockito.Mockito.when(response.headers()).thenReturn(HttpHeaders.of(
+                Map.of("Cache-Control", List.of("max-age=3600")), (name, value) -> true));
+        return response;
+    }
+
+    private void appendJwk(StringBuilder json, String keyId, KeyPair pair) {
+        java.security.interfaces.RSAPublicKey publicKey = (java.security.interfaces.RSAPublicKey) pair.getPublic();
+        json.append("{\"kty\":\"RSA\",\"kid\":\"").append(keyId)
+                .append("\",\"n\":\"").append(encode(unsigned(publicKey.getModulus().toByteArray())))
+                .append("\",\"e\":\"").append(encode(unsigned(publicKey.getPublicExponent().toByteArray())))
+                .append("\"}");
+    }
+
+    private byte[] unsigned(byte[] bytes) {
+        return bytes.length > 1 && bytes[0] == 0 ? java.util.Arrays.copyOfRange(bytes, 1, bytes.length) : bytes;
     }
 
     private String token(Map<String, Object> header, Map<String, Object> claims) throws Exception {

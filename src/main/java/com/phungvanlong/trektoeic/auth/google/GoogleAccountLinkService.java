@@ -40,6 +40,7 @@ public class GoogleAccountLinkService {
     private final AccountRepository accountRepository;
     private final UserProfileRepository userProfileRepository;
     private final AccountIdentityRepository accountIdentityRepository;
+    private final GoogleLinkAttemptCounter attemptCounter;
     private final SecureRandom secureRandom = new SecureRandom();
 
     public GoogleLoginResult createChallenge(Account account, GoogleIdentityClaims claims) {
@@ -53,7 +54,6 @@ public class GoogleAccountLinkService {
                 .pictureUrl(claims.getPictureUrl())
                 .otpHash(passwordEncoder.encode(otp))
                 .expiresAtEpochSecond(Instant.now().plus(TTL).getEpochSecond())
-                .attempts(0)
                 .build();
         redisTemplate.opsForValue().set(KEY_PREFIX + challengeId, serialize(challenge), TTL);
         UserProfile profile = userProfileRepository.findById(account.getId()).orElse(null);
@@ -74,17 +74,17 @@ public class GoogleAccountLinkService {
             redisTemplate.delete(key);
             throw new AppException(ErrorCode.OTP_EXPIRED);
         }
-        if (challenge.getAttempts() >= MAX_ATTEMPTS) {
+        Duration remaining = Duration.between(Instant.now(), expiresAt);
+        long attempts = attemptCounter.consume(challengeId, remaining);
+        if (attempts > MAX_ATTEMPTS) {
             redisTemplate.delete(key);
+            attemptCounter.clear(challengeId);
             throw new AppException(ErrorCode.OTP_INVALID);
         }
         if (!passwordEncoder.matches(otp, challenge.getOtpHash())) {
-            challenge.setAttempts(challenge.getAttempts() + 1);
-            Duration remaining = Duration.between(Instant.now(), expiresAt);
-            if (challenge.getAttempts() >= MAX_ATTEMPTS || remaining.isNegative() || remaining.isZero()) {
+            if (attempts >= MAX_ATTEMPTS || remaining.isNegative() || remaining.isZero()) {
                 redisTemplate.delete(key);
-            } else {
-                redisTemplate.opsForValue().set(key, serialize(challenge), remaining);
+                attemptCounter.clear(challengeId);
             }
             throw new AppException(ErrorCode.OTP_INVALID);
         }
@@ -95,11 +95,13 @@ public class GoogleAccountLinkService {
         if (accountIdentityRepository.existsByAccountIdAndProvider(account.getId(), IdentityProvider.GOOGLE)
                 || accountIdentityRepository.findByProviderAndProviderSubject(IdentityProvider.GOOGLE, challenge.getSubject()).isPresent()) {
             redisTemplate.delete(key);
+            attemptCounter.clear(challengeId);
             throw new AppException(ErrorCode.INVALID_CREDENTIALS);
         }
         accountIdentityRepository.save(AccountIdentity.builder().account(account)
                 .provider(IdentityProvider.GOOGLE).providerSubject(challenge.getSubject()).build());
         redisTemplate.delete(key);
+        attemptCounter.clear(challengeId);
         return account;
     }
 

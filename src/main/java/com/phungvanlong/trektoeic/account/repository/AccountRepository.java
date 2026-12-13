@@ -17,6 +17,8 @@ public interface AccountRepository extends JpaRepository<Account, Long>, JpaSpec
 
     Optional<Account> findByEmail(String email);
 
+    List<Account> findAllByEmailIgnoreCase(String email);
+
     Optional<Account> findByPhoneNumber(String phoneNumber);
 
     @Query("SELECT a FROM Account a LEFT JOIN FETCH a.userProfile LEFT JOIN FETCH a.studentProfile WHERE a.id = :accountId AND a.isDeleted = false")

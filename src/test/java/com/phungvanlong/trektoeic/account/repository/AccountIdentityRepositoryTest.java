@@ -36,6 +36,13 @@ class AccountIdentityRepositoryTest {
         assertNotNull(method.getAnnotation(Query.class));
     }
 
+    @Test
+    void preventsCaseInsensitiveDuplicateAccountEmails() throws Exception {
+        String migration = Files.readString(Path.of("src/main/resources/db/migration/V45__case_insensitive_account_email_uniqueness.sql"));
+        assertTrue(migration.toLowerCase().contains("create unique index uk_account_email_lower"));
+        assertTrue(migration.toLowerCase().contains("on account (lower(email))"));
+    }
+
     private void assertUniqueConstraint(String... expectedColumns) throws Exception {
         Table table = AccountIdentity.class.getAnnotation(Table.class);
         UniqueConstraint matching = Arrays.stream(table.uniqueConstraints())

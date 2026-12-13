@@ -272,7 +272,9 @@ public class AuthServiceImpl implements AuthService {
         Account account = accountIdentityRepository.findByProviderAndProviderSubject(IdentityProvider.GOOGLE, claims.getSubject())
                 .map(AccountIdentity::getAccount).orElse(null);
         if (account == null) {
-            account = accountRepository.findByEmail(claims.getEmail()).orElse(null);
+            var emailMatches = accountRepository.findAllByEmailIgnoreCase(claims.getEmail());
+            if (emailMatches.size() > 1) throw new AppException(ErrorCode.INVALID_CREDENTIALS);
+            account = emailMatches.stream().findFirst().orElse(null);
             if (account == null) {
                 Role role = roleRepository.findByRoleCode(RoleType.USER).orElseThrow(() -> new IllegalStateException("USER role is not configured"));
                 try {

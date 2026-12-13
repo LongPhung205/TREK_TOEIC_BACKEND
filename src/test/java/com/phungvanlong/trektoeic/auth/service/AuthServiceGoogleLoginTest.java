@@ -37,6 +37,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.Optional;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -87,7 +88,7 @@ class AuthServiceGoogleLoginTest {
         GoogleLoginResult result = authService.loginWithGoogle(request(), "127.0.0.1", "Chrome", servletResponse);
 
         assertEquals(GoogleLoginResult.State.AUTHENTICATED, result.getState());
-        verify(accountRepository, never()).findByEmail(anyString());
+        verify(accountRepository, never()).findAllByEmailIgnoreCase(anyString());
         verify(tokenProvider).generateAccessToken(4L, "google@example.com", RoleType.USER);
         ArgumentCaptor<String> cookies = ArgumentCaptor.forClass(String.class);
         verify(servletResponse, times(2)).addHeader(eq("Set-Cookie"), cookies.capture());
@@ -98,7 +99,7 @@ class AuthServiceGoogleLoginTest {
     void createsActivePasswordlessUserForNewVerifiedEmail() {
         when(identityRepository.findByProviderAndProviderSubject(IdentityProvider.GOOGLE, "google-sub"))
                 .thenReturn(Optional.empty());
-        when(accountRepository.findByEmail("google@example.com")).thenReturn(Optional.empty());
+        when(accountRepository.findAllByEmailIgnoreCase("google@example.com")).thenReturn(List.of());
         when(roleRepository.findByRoleCode(RoleType.USER)).thenReturn(Optional.of(Role.builder().id(1)
                 .roleCode(RoleType.USER).roleName("User").build()));
         when(accountRepository.saveAndFlush(any(Account.class))).thenAnswer(invocation -> {
@@ -131,7 +132,7 @@ class AuthServiceGoogleLoginTest {
                 .challengeId("opaque-challenge").maskedEmail("go***@example.com").build();
         when(identityRepository.findByProviderAndProviderSubject(IdentityProvider.GOOGLE, "google-sub"))
                 .thenReturn(Optional.empty());
-        when(accountRepository.findByEmail("google@example.com")).thenReturn(Optional.of(existing));
+        when(accountRepository.findAllByEmailIgnoreCase("google@example.com")).thenReturn(List.of(existing));
         when(linkService.createChallenge(existing, claims)).thenReturn(challenge);
 
         GoogleLoginResult result = authService.loginWithGoogle(request(), "127.0.0.1", "Chrome", servletResponse);
@@ -139,6 +140,39 @@ class AuthServiceGoogleLoginTest {
         assertEquals(GoogleLoginResult.State.LINK_REQUIRED, result.getState());
         verify(tokenProvider, never()).generateAccessToken(any(), anyString(), any());
         verify(sessionRepository, never()).save(any(AccountSession.class));
+        verify(servletResponse, never()).addHeader(eq("Set-Cookie"), anyString());
+    }
+
+    @Test
+    void linksCaseInsensitiveExistingEmailInsteadOfCreatingAnotherAccount() {
+        Account existing = activeAccount(11L, "Google@Example.com");
+        GoogleLoginResult challenge = GoogleLoginResult.builder().state(GoogleLoginResult.State.LINK_REQUIRED)
+                .challengeId("opaque-challenge").maskedEmail("Go***@Example.com").build();
+        when(identityRepository.findByProviderAndProviderSubject(IdentityProvider.GOOGLE, "google-sub"))
+                .thenReturn(Optional.empty());
+        when(accountRepository.findAllByEmailIgnoreCase("google@example.com")).thenReturn(List.of(existing));
+        when(linkService.createChallenge(existing, claims)).thenReturn(challenge);
+
+        GoogleLoginResult result = authService.loginWithGoogle(request(), "127.0.0.1", "Chrome", servletResponse);
+
+        assertEquals(GoogleLoginResult.State.LINK_REQUIRED, result.getState());
+        verify(accountRepository, never()).saveAndFlush(any(Account.class));
+        verify(linkService).createChallenge(existing, claims);
+    }
+
+    @Test
+    void rejectsAmbiguousCaseInsensitiveEmailsInsteadOfLinkingTheWrongAccount() {
+        when(identityRepository.findByProviderAndProviderSubject(IdentityProvider.GOOGLE, "google-sub"))
+                .thenReturn(Optional.empty());
+        when(accountRepository.findAllByEmailIgnoreCase("google@example.com")).thenReturn(List.of(
+                activeAccount(11L, "Google@Example.com"), activeAccount(12L, "google@example.com")));
+
+        AppException error = assertThrows(AppException.class,
+                () -> authService.loginWithGoogle(request(), "127.0.0.1", "Chrome", servletResponse));
+
+        assertEquals(ErrorCode.INVALID_CREDENTIALS, error.getErrorCode());
+        verify(accountRepository, never()).saveAndFlush(any(Account.class));
+        verify(linkService, never()).createChallenge(any(Account.class), any());
         verify(servletResponse, never()).addHeader(eq("Set-Cookie"), anyString());
     }
 
