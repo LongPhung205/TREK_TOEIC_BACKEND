@@ -2,8 +2,11 @@ package com.phungvanlong.trektoeic.auth.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.phungvanlong.trektoeic.auth.dto.request.LoginRequest;
+import com.phungvanlong.trektoeic.auth.dto.request.GoogleLoginRequest;
+import com.phungvanlong.trektoeic.account.enums.RoleType;
 import com.phungvanlong.trektoeic.auth.dto.request.RegisterRequest;
 import com.phungvanlong.trektoeic.auth.dto.response.AuthResponse;
+import com.phungvanlong.trektoeic.auth.dto.response.GoogleLoginResult;
 import com.phungvanlong.trektoeic.auth.dto.response.RegisterResponse;
 import com.phungvanlong.trektoeic.auth.dto.response.UserInfoResponse;
 import com.phungvanlong.trektoeic.auth.service.AuthService;
@@ -19,6 +22,7 @@ import org.springframework.http.MediaType;
 import jakarta.servlet.http.Cookie;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -128,5 +132,49 @@ class AuthControllerTest {
                 .andExpect(jsonPath("$.code").value(1000));
 
         verify(authService).logout(eq("my-jwt-token"), eq("my-refresh-token"), any());
+    }
+
+    @Test
+    void googleConfigReturnsOnlyPublicClientId() throws Exception {
+        ReflectionTestUtils.setField(authController, "googleClientId", "public-web-client-id");
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/auth/google/config"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.clientId").value("public-web-client-id"))
+                .andExpect(jsonPath("$.data.clientSecret").doesNotExist());
+    }
+
+    @Test
+    void googleLoginLinkRequiredReturnsChallengeWithoutTokens() throws Exception {
+        GoogleLoginResult challenge = GoogleLoginResult.builder().state(GoogleLoginResult.State.LINK_REQUIRED)
+                .challengeId("opaque-challenge").maskedEmail("us***@example.com").build();
+        when(authService.loginWithGoogle(any(GoogleLoginRequest.class), anyString(), any(), any())).thenReturn(challenge);
+
+        mockMvc.perform(post("/auth/google")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"credential\":\"signed-id-token\",\"rememberMe\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.state").value("LINK_REQUIRED"))
+                .andExpect(jsonPath("$.data.challengeId").value("opaque-challenge"))
+                .andExpect(jsonPath("$.data.user").doesNotExist())
+                .andExpect(jsonPath("$.data.accessToken").doesNotExist())
+                .andExpect(jsonPath("$.data.refreshToken").doesNotExist());
+    }
+
+    @Test
+    void googleLoginReturnsOnlyUserDataWhenAuthenticated() throws Exception {
+        GoogleLoginResult result = GoogleLoginResult.builder().state(GoogleLoginResult.State.AUTHENTICATED)
+                .user(UserInfoResponse.builder().id(12L).email("google@example.com").role(RoleType.USER).build())
+                .build();
+        when(authService.loginWithGoogle(any(GoogleLoginRequest.class), anyString(), any(), any())).thenReturn(result);
+
+        mockMvc.perform(post("/auth/google")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"credential\":\"signed-id-token\",\"rememberMe\":false}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.state").value("AUTHENTICATED"))
+                .andExpect(jsonPath("$.data.user.email").value("google@example.com"))
+                .andExpect(jsonPath("$.data.accessToken").doesNotExist())
+                .andExpect(jsonPath("$.data.refreshToken").doesNotExist());
     }
 }
