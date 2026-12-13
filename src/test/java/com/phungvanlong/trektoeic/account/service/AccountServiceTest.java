@@ -153,6 +153,25 @@ class AccountServiceTest {
     }
 
     @Test
+    void googleAccountCanSetProfilePhone() {
+        studentAccount.setPhoneNumber(null);
+        UpdateProfileRequest request = UpdateProfileRequest.builder()
+                .fullName("Nguyen Van A")
+                .phoneNumber("0912345678")
+                .build();
+        when(accountRepository.findById(1L)).thenReturn(Optional.of(studentAccount));
+        when(userProfileRepository.findById(1L)).thenReturn(Optional.of(userProfile));
+        when(accountMapper.toAccountProfileResponse(any(), any(), any(), any()))
+                .thenReturn(AccountProfileResponse.builder().fullName("Nguyen Van A").build());
+
+        accountService.updateProfile(1L, request, "127.0.0.1", "Chrome");
+
+        assertEquals("0912345678", studentAccount.getPhoneNumber());
+        verify(accountRepository).existsByPhoneNumber("0912345678");
+        verify(accountRepository).save(studentAccount);
+    }
+
+    @Test
     void changePassword_WhenCorrectOldPassword_ShouldEncodeAndSendEmail() {
         ChangePasswordRequest request = ChangePasswordRequest.builder()
                 .currentPassword("OldPassword123@")

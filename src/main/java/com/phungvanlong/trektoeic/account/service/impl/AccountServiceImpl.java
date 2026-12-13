@@ -53,6 +53,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
@@ -96,7 +97,7 @@ public class AccountServiceImpl implements AccountService {
         Account account = getAccountOrThrow(accountId);
 
         // Kiểm tra số điện thoại nếu thay đổi
-        if (!account.getPhoneNumber().equals(request.getPhoneNumber())) {
+        if (!Objects.equals(account.getPhoneNumber(), request.getPhoneNumber())) {
             if (accountRepository.existsByPhoneNumber(request.getPhoneNumber())) {
                 throw new AppException(ErrorCode.PHONE_EXISTED);
             }

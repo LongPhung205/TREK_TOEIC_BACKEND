@@ -39,10 +39,10 @@ public class Account extends BaseAuditEntity {
     @Column(name = "email", nullable = false, unique = true, length = 150)
     private String email;
 
-    @Column(name = "phone_number", nullable = false, unique = true, length = 10)
+    @Column(name = "phone_number", unique = true, length = 10)
     private String phoneNumber;
 
-    @Column(name = "password_hash", nullable = false)
+    @Column(name = "password_hash")
     private String passwordHash;
 
     @ManyToOne(fetch = FetchType.LAZY)
