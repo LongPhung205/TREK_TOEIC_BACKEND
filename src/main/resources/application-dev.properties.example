@@ -37,3 +37,5 @@ springdoc.swagger-ui.enabled=true
 springdoc.swagger-ui.path=/swagger-ui.html
 springdoc.swagger-ui.operationsSorter=method
 
+# Google Identity Services web client ID (same value must be configured as token audience).
+google.oauth.client-id=${GOOGLE_CLIENT_ID:}

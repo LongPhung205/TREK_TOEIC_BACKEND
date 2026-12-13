@@ -23,6 +23,8 @@ public interface EmailService {
      */
     void sendOtpEmail(String toEmail, String fullName, String otp, Locale locale);
 
+    void sendGoogleAccountLinkOtp(String toEmail, String fullName, String otp, Locale locale);
+
     /**
      * Send password reset email containing secure reset link.
      *

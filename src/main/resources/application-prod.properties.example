@@ -30,6 +30,9 @@ spring.mail.password=${MAIL_PASSWORD}
 # 4. JWT SECRET PRODUCTION
 jwt.secret=${JWT_SECRET}
 
+# Google Identity Services web client ID. Never put a client secret in the frontend.
+google.oauth.client-id=${GOOGLE_CLIENT_ID:}
+
 # 5. SWAGGER / OPENAPI 3.0 (TẮT trên môi trường Production)
 springdoc.api-docs.enabled=false
 springdoc.swagger-ui.enabled=false

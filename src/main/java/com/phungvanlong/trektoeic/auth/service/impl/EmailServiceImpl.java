@@ -81,6 +81,29 @@ public class EmailServiceImpl implements EmailService {
 
     @Async
     @Override
+    public void sendGoogleAccountLinkOtp(String toEmail, String fullName, String otp, Locale locale) {
+        Locale targetLocale = locale != null ? locale : DEFAULT_LOCALE;
+        try {
+            Context context = new Context(targetLocale);
+            context.setVariable("fullName", fullName);
+            context.setVariable("otp", otp);
+            String html = templateEngine.process("email/google-account-link-otp", context);
+            MimeMessage message = mailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(message, false, StandardCharsets.UTF_8.name());
+            helper.setFrom(fromEmail, fromName);
+            helper.setTo(toEmail);
+            helper.setSubject(targetLocale.getLanguage().equals("vi")
+                    ? "[TREK TOEIC] Xác nhận liên kết tài khoản Google"
+                    : "[TREK TOEIC] Confirm your Google account link");
+            helper.setText(html, true);
+            mailSender.send(message);
+        } catch (Exception ex) {
+            log.error("Failed to send Google account link OTP to {}: {}", toEmail, ex.getMessage());
+        }
+    }
+
+    @Async
+    @Override
     public void sendResetPasswordEmail(String toEmail, String fullName, String resetLink) {
         sendResetPasswordEmail(toEmail, fullName, resetLink, DEFAULT_LOCALE);
     }

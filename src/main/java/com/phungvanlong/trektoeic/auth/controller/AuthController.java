@@ -1,6 +1,8 @@
 package com.phungvanlong.trektoeic.auth.controller;
 
 import com.phungvanlong.trektoeic.auth.dto.request.ForgotPasswordRequest;
+import com.phungvanlong.trektoeic.auth.dto.request.GoogleLinkVerificationRequest;
+import com.phungvanlong.trektoeic.auth.dto.request.GoogleLoginRequest;
 import com.phungvanlong.trektoeic.auth.dto.request.LoginRequest;
 import com.phungvanlong.trektoeic.auth.dto.request.RefreshTokenRequest;
 import com.phungvanlong.trektoeic.auth.dto.request.RegisterRequest;
@@ -8,6 +10,8 @@ import com.phungvanlong.trektoeic.auth.dto.request.ResendOtpRequest;
 import com.phungvanlong.trektoeic.auth.dto.request.ResetPasswordRequest;
 import com.phungvanlong.trektoeic.auth.dto.request.VerifyOtpRequest;
 import com.phungvanlong.trektoeic.auth.dto.response.AuthResponse;
+import com.phungvanlong.trektoeic.auth.dto.response.GoogleClientConfigResponse;
+import com.phungvanlong.trektoeic.auth.dto.response.GoogleLoginResult;
 import com.phungvanlong.trektoeic.auth.dto.response.RegisterResponse;
 import com.phungvanlong.trektoeic.auth.dto.response.UserInfoResponse;
 import com.phungvanlong.trektoeic.auth.service.AuthService;
@@ -30,6 +34,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -42,6 +47,37 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
 
     private final AuthService authService;
+
+    @Value("${google.oauth.client-id:}")
+    private String googleClientId;
+
+    @GetMapping("/google/config")
+    @Operation(summary = "Get the public Google Identity Services client ID")
+    public ResponseEntity<ApiResponse<GoogleClientConfigResponse>> googleConfig() {
+        return ResponseEntity.ok(ApiResponse.success(new GoogleClientConfigResponse(googleClientId)));
+    }
+
+    @PostMapping("/google")
+    @Operation(summary = "Sign in with a verified Google ID token")
+    public ResponseEntity<ApiResponse<GoogleLoginResult>> googleLogin(
+            @Valid @RequestBody GoogleLoginRequest request,
+            HttpServletRequest servletRequest,
+            HttpServletResponse servletResponse) {
+        GoogleLoginResult result = authService.loginWithGoogle(request, extractClientIp(servletRequest),
+                servletRequest.getHeader("User-Agent"), servletResponse);
+        return ResponseEntity.ok(ApiResponse.success(result));
+    }
+
+    @PostMapping("/google/link/verify")
+    @Operation(summary = "Verify the email OTP to link an existing account with Google")
+    public ResponseEntity<ApiResponse<AuthResponse>> verifyGoogleLink(
+            @Valid @RequestBody GoogleLinkVerificationRequest request,
+            HttpServletRequest servletRequest,
+            HttpServletResponse servletResponse) {
+        AuthResponse result = authService.verifyGoogleLink(request, extractClientIp(servletRequest),
+                servletRequest.getHeader("User-Agent"), servletResponse);
+        return ResponseEntity.ok(ApiResponse.success(MessageUtils.getMessage("auth.login_success"), result));
+    }
 
     @GetMapping("/csrf")
     @Operation(summary = "Lấy CSRF token cho ứng dụng web")

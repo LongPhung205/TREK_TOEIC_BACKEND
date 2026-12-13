@@ -1,16 +1,21 @@
 package com.phungvanlong.trektoeic.auth.service.impl;
 
 import com.phungvanlong.trektoeic.account.entity.Account;
+import com.phungvanlong.trektoeic.account.entity.AccountIdentity;
 import com.phungvanlong.trektoeic.account.entity.Role;
 import com.phungvanlong.trektoeic.account.entity.StudentProfile;
 import com.phungvanlong.trektoeic.account.entity.UserProfile;
 import com.phungvanlong.trektoeic.account.enums.AccountStatus;
+import com.phungvanlong.trektoeic.account.enums.IdentityProvider;
 import com.phungvanlong.trektoeic.account.enums.RoleType;
+import com.phungvanlong.trektoeic.account.repository.AccountIdentityRepository;
 import com.phungvanlong.trektoeic.account.repository.AccountRepository;
 import com.phungvanlong.trektoeic.account.repository.RoleRepository;
 import com.phungvanlong.trektoeic.account.repository.StudentProfileRepository;
 import com.phungvanlong.trektoeic.account.repository.UserProfileRepository;
 import com.phungvanlong.trektoeic.auth.dto.request.ForgotPasswordRequest;
+import com.phungvanlong.trektoeic.auth.dto.request.GoogleLinkVerificationRequest;
+import com.phungvanlong.trektoeic.auth.dto.request.GoogleLoginRequest;
 import com.phungvanlong.trektoeic.auth.dto.request.LoginRequest;
 import com.phungvanlong.trektoeic.auth.dto.request.RefreshTokenRequest;
 import com.phungvanlong.trektoeic.auth.dto.request.RegisterRequest;
@@ -19,6 +24,7 @@ import com.phungvanlong.trektoeic.auth.dto.request.ResendOtpRequest;
 import com.phungvanlong.trektoeic.auth.dto.request.ResetPasswordRequest;
 import com.phungvanlong.trektoeic.auth.dto.request.VerifyOtpRequest;
 import com.phungvanlong.trektoeic.auth.dto.response.AuthResponse;
+import com.phungvanlong.trektoeic.auth.dto.response.GoogleLoginResult;
 import com.phungvanlong.trektoeic.auth.dto.response.RegisterResponse;
 import com.phungvanlong.trektoeic.auth.dto.response.UserInfoResponse;
 import com.phungvanlong.trektoeic.auth.entity.AccountSession;
@@ -27,6 +33,9 @@ import com.phungvanlong.trektoeic.auth.mapper.AuthMapper;
 import com.phungvanlong.trektoeic.auth.repository.AccountSessionRepository;
 import com.phungvanlong.trektoeic.auth.repository.PasswordResetTokenRepository;
 import com.phungvanlong.trektoeic.auth.service.AuthService;
+import com.phungvanlong.trektoeic.auth.google.GoogleAccountLinkService;
+import com.phungvanlong.trektoeic.auth.google.GoogleCredentialVerifier;
+import com.phungvanlong.trektoeic.auth.google.GoogleIdentityClaims;
 import com.phungvanlong.trektoeic.auth.cookie.AuthCookieFactory;
 import com.phungvanlong.trektoeic.auth.service.EmailService;
 import com.phungvanlong.trektoeic.auth.service.OtpService;
@@ -42,6 +51,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.i18n.LocaleContextHolder;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.http.ResponseCookie;
 import org.springframework.stereotype.Service;
@@ -60,6 +70,7 @@ import java.time.Duration;
 public class AuthServiceImpl implements AuthService {
 
     private final AccountRepository accountRepository;
+    private final AccountIdentityRepository accountIdentityRepository;
     private final RoleRepository roleRepository;
     private final UserProfileRepository userProfileRepository;
     private final StudentProfileRepository studentProfileRepository;
@@ -72,6 +83,8 @@ public class AuthServiceImpl implements AuthService {
     private final JwtTokenProvider tokenProvider;
     private final PasswordEncoder passwordEncoder;
     private final AuthMapper authMapper;
+    private final GoogleCredentialVerifier googleCredentialVerifier;
+    private final GoogleAccountLinkService googleAccountLinkService;
 
     @Value("${app.base-url:http://localhost:4200}")
     private String baseUrl;
@@ -229,7 +242,7 @@ public class AuthServiceImpl implements AuthService {
             throw new AppException(ErrorCode.ACCOUNT_BANNED);
         }
 
-        if (!passwordEncoder.matches(request.getPassword(), account.getPasswordHash())) {
+        if (account.getPasswordHash() == null || !passwordEncoder.matches(request.getPassword(), account.getPasswordHash())) {
             int attempts = account.getFailedAttempts() + 1;
             account.setFailedAttempts(attempts);
 
@@ -249,54 +262,67 @@ public class AuthServiceImpl implements AuthService {
         // Đăng nhập thành công -> reset failed attempts
         account.setFailedAttempts(0);
         account.setLockUntil(null);
+        return issueSessionTokens(account, request.isRememberMe(), clientIp, userAgent, servletResponse);
+    }
+
+    @Override
+    @Transactional(noRollbackFor = AppException.class)
+    public GoogleLoginResult loginWithGoogle(GoogleLoginRequest request, String clientIp, String userAgent, HttpServletResponse response) {
+        GoogleIdentityClaims claims = googleCredentialVerifier.verify(request.getCredential());
+        Account account = accountIdentityRepository.findByProviderAndProviderSubject(IdentityProvider.GOOGLE, claims.getSubject())
+                .map(AccountIdentity::getAccount).orElse(null);
+        if (account == null) {
+            account = accountRepository.findByEmail(claims.getEmail()).orElse(null);
+            if (account == null) {
+                Role role = roleRepository.findByRoleCode(RoleType.USER).orElseThrow(() -> new IllegalStateException("USER role is not configured"));
+                try {
+                    account = accountRepository.saveAndFlush(Account.builder().email(claims.getEmail()).role(role).statusAccount(AccountStatus.ACTIVE).build());
+                    userProfileRepository.save(UserProfile.builder().account(account)
+                            .fullName(StringUtils.hasText(claims.getFullName()) ? claims.getFullName() : claims.getEmail())
+                            .avatarUrl(claims.getPictureUrl()).build());
+                    accountIdentityRepository.saveAndFlush(AccountIdentity.builder().account(account).provider(IdentityProvider.GOOGLE)
+                            .providerSubject(claims.getSubject()).build());
+                } catch (DataIntegrityViolationException conflict) {
+                    throw new AppException(ErrorCode.INVALID_CREDENTIALS);
+                }
+            } else {
+                if (account.isDeleted() || account.getStatusAccount() != AccountStatus.ACTIVE) throw new AppException(ErrorCode.INVALID_CREDENTIALS);
+                return googleAccountLinkService.createChallenge(account, claims);
+            }
+        }
+        if (account.isDeleted() || account.getStatusAccount() != AccountStatus.ACTIVE) throw new AppException(ErrorCode.INVALID_CREDENTIALS);
+        AuthResponse auth = issueSessionTokens(account, request.isRememberMe(), clientIp, userAgent, response);
+        return GoogleLoginResult.builder().state(GoogleLoginResult.State.AUTHENTICATED).user(auth.getUser()).build();
+    }
+
+    @Override
+    @Transactional
+    public AuthResponse verifyGoogleLink(GoogleLinkVerificationRequest request, String clientIp, String userAgent, HttpServletResponse response) {
+        Account account = googleAccountLinkService.verifyAndLink(request.getChallengeId(), request.getOtp());
+        return issueSessionTokens(account, request.isRememberMe(), clientIp, userAgent, response);
+    }
+
+    @Override
+    @Transactional
+    public AuthResponse issueSessionTokens(Account account, boolean rememberMe, String clientIp, String userAgent, HttpServletResponse response) {
         account.setLastLoginAt(LocalDateTime.now());
         account.setLastLoginIp(clientIp);
         accountRepository.saveAndFlush(account);
-
-        // Sinh cặp JWT tokens
-        String accessToken = tokenProvider.generateAccessToken(
-                account.getId(),
-                account.getEmail(),
-                account.getRole().getRoleCode()
-        );
-
-        String refreshToken = tokenProvider.generateRefreshToken(
-                account.getEmail(),
-                request.isRememberMe()
-        );
-
-        long refreshTtl = request.isRememberMe()
-                ? tokenProvider.getRememberMeRefreshTokenExpirationInMs()
-                : tokenProvider.getRefreshTokenExpirationInMs();
-
-        // 1. Lưu refresh token vào Redis (Single Source of Truth)
+        String accessToken = tokenProvider.generateAccessToken(account.getId(), account.getEmail(), account.getRole().getRoleCode());
+        String refreshToken = tokenProvider.generateRefreshToken(account.getEmail(), rememberMe);
+        long refreshTtl = rememberMe ? tokenProvider.getRememberMeRefreshTokenExpirationInMs() : tokenProvider.getRefreshTokenExpirationInMs();
         tokenBlacklistService.saveRefreshToken(account.getEmail(), refreshToken, refreshTtl);
-
-        // 2. Lưu session vào PostgreSQL
-        String refreshHash = SecurityUtils.hashSha256(refreshToken);
-        AccountSession session = AccountSession.builder()
-                .account(account)
-                .refreshTokenHash(refreshHash)
+        AccountSession session = AccountSession.builder().account(account).refreshTokenHash(SecurityUtils.hashSha256(refreshToken))
                 .deviceName(userAgent != null ? (userAgent.length() > 100 ? userAgent.substring(0, 100) : userAgent) : "Unknown")
-                .ipAddress(clientIp != null ? clientIp : "127.0.0.1")
-                .lastActiveAt(LocalDateTime.now())
-                .expiresAt(LocalDateTime.now().plusSeconds(refreshTtl / 1000))
-                .isRevoked(false)
-                .build();
+                .ipAddress(clientIp != null ? clientIp : "127.0.0.1").lastActiveAt(LocalDateTime.now())
+                .expiresAt(LocalDateTime.now().plusSeconds(refreshTtl / 1000)).isRevoked(false).build();
         accountSessionRepository.save(session);
-
         UserProfile profile = userProfileRepository.findById(account.getId()).orElse(null);
         StudentProfile studentProfile = studentProfileRepository.findById(account.getId()).orElse(null);
-        UserInfoResponse userInfo = authMapper.toUserInfoResponse(account, profile, studentProfile);
-
-        AuthResponse authResponse = AuthResponse.builder()
-                .accessToken(accessToken)
-                .refreshToken(refreshToken)
-                .tokenType("Bearer")
-                .user(userInfo)
-                .build();
-        writeAuthenticationCookies(servletResponse, authResponse, request.isRememberMe());
-        return authResponse;
+        AuthResponse auth = AuthResponse.builder().accessToken(accessToken).refreshToken(refreshToken).tokenType("Bearer")
+                .user(authMapper.toUserInfoResponse(account, profile, studentProfile)).build();
+        writeAuthenticationCookies(response, auth, rememberMe);
+        return auth;
     }
 
     @Override

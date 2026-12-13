@@ -5,6 +5,7 @@ import com.phungvanlong.trektoeic.account.entity.Role;
 import com.phungvanlong.trektoeic.account.enums.AccountStatus;
 import com.phungvanlong.trektoeic.account.enums.RoleType;
 import com.phungvanlong.trektoeic.account.repository.AccountRepository;
+import com.phungvanlong.trektoeic.account.repository.AccountIdentityRepository;
 import com.phungvanlong.trektoeic.account.repository.RoleRepository;
 import com.phungvanlong.trektoeic.account.repository.StudentProfileRepository;
 import com.phungvanlong.trektoeic.account.repository.UserProfileRepository;
@@ -22,6 +23,8 @@ import com.phungvanlong.trektoeic.auth.mapper.AuthMapper;
 import com.phungvanlong.trektoeic.auth.repository.AccountSessionRepository;
 import com.phungvanlong.trektoeic.auth.repository.PasswordResetTokenRepository;
 import com.phungvanlong.trektoeic.auth.service.impl.AuthServiceImpl;
+import com.phungvanlong.trektoeic.auth.google.GoogleAccountLinkService;
+import com.phungvanlong.trektoeic.auth.google.GoogleCredentialVerifier;
 import com.phungvanlong.trektoeic.common.exception.AppException;
 import com.phungvanlong.trektoeic.common.exception.ErrorCode;
 import com.phungvanlong.trektoeic.security.jwt.JwtTokenProvider;
@@ -47,6 +50,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -54,6 +58,8 @@ class AuthServiceTest {
 
     @Mock
     private AccountRepository accountRepository;
+    @Mock
+    private AccountIdentityRepository accountIdentityRepository;
     @Mock
     private RoleRepository roleRepository;
     @Mock
@@ -77,6 +83,10 @@ class AuthServiceTest {
     private PasswordEncoder passwordEncoder;
     @Mock
     private AuthMapper authMapper;
+    @Mock
+    private GoogleCredentialVerifier googleCredentialVerifier;
+    @Mock
+    private GoogleAccountLinkService googleAccountLinkService;
     @Mock
     private HttpServletResponse servletResponse;
 
@@ -328,6 +338,21 @@ class AuthServiceTest {
         assertTrue(resetToken.isUsed());
         verify(accountRepository).save(account);
         verify(passwordResetTokenRepository).save(resetToken);
+    }
+
+    @Test
+    void googleOnlyAccountCannotUsePasswordLogin() {
+        Account account = Account.builder().id(21L).email("google@test.com").phoneNumber(null)
+                .passwordHash(null).role(userRole).statusAccount(AccountStatus.ACTIVE).build();
+        when(accountRepository.findByIdentifier("google@test.com")).thenReturn(Optional.of(account));
+
+        AppException exception = assertThrows(AppException.class, () -> authService.login(
+                LoginRequest.builder().identifier("google@test.com").password("not-a-password").build(),
+                "127.0.0.1", "Chrome", servletResponse));
+
+        assertEquals(ErrorCode.INVALID_CREDENTIALS, exception.getErrorCode());
+        verify(passwordEncoder, never()).matches(anyString(), anyString());
+        verify(accountSessionRepository, never()).save(any());
     }
 }
 
