@@ -13,6 +13,7 @@ import com.phungvanlong.trektoeic.schedule.enums.SessionStatus;
 import com.phungvanlong.trektoeic.schedule.enums.SessionType;
 import com.phungvanlong.trektoeic.schedule.repository.ScheduledSessionRepository;
 import com.phungvanlong.trektoeic.timetable.dto.TimetableGridResponse;
+import com.phungvanlong.trektoeic.timetable.mapper.TimetableMapper;
 import com.phungvanlong.trektoeic.timetable.service.TimetableExcelExportService;
 import com.phungvanlong.trektoeic.timetable.service.impl.TimetableServiceImpl;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
@@ -47,6 +48,9 @@ class TimetableServiceTest {
 
     @Spy
     private TimetableExcelExportService excelExportService = new TimetableExcelExportService();
+
+    @Spy
+    private TimetableMapper timetableMapper = new TimetableMapper();
 
     @InjectMocks
     private TimetableServiceImpl timetableService;

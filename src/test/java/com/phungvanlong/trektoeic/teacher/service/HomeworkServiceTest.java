@@ -1,6 +1,7 @@
 package com.phungvanlong.trektoeic.teacher.service;
 
 import com.phungvanlong.trektoeic.account.entity.Account;
+import com.phungvanlong.trektoeic.account.enums.RoleType;
 import com.phungvanlong.trektoeic.account.repository.AccountRepository;
 import com.phungvanlong.trektoeic.common.exception.AppException;
 import com.phungvanlong.trektoeic.common.exception.ErrorCode;
@@ -8,6 +9,7 @@ import com.phungvanlong.trektoeic.course.entity.CourseClass;
 import com.phungvanlong.trektoeic.course.repository.CourseClassRepository;
 import com.phungvanlong.trektoeic.course.repository.CurriculumLessonRepository;
 import com.phungvanlong.trektoeic.enrollment.repository.CourseEnrollmentRepository;
+import com.phungvanlong.trektoeic.enrollment.entity.CourseEnrollment;
 import com.phungvanlong.trektoeic.teacher.dto.request.CreateHomeworkRequest;
 import com.phungvanlong.trektoeic.teacher.dto.request.GradeSubmissionRequest;
 import com.phungvanlong.trektoeic.teacher.dto.request.SubmitHomeworkRequest;
@@ -22,6 +24,8 @@ import com.phungvanlong.trektoeic.teacher.mapper.TeacherMapper;
 import com.phungvanlong.trektoeic.teacher.repository.HomeworkAssignmentRepository;
 import com.phungvanlong.trektoeic.teacher.repository.StudentHomeworkSubmissionRepository;
 import com.phungvanlong.trektoeic.teacher.service.impl.HomeworkServiceImpl;
+import com.phungvanlong.trektoeic.security.user.UserPrincipal;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -29,6 +33,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -72,11 +78,17 @@ class HomeworkServiceTest {
     private Account student;
     private HomeworkAssignment assignment;
 
+    @AfterEach
+    void tearDown() {
+        SecurityContextHolder.clearContext();
+    }
+
     @BeforeEach
     void setUp() {
-        courseClass = CourseClass.builder().id(100L).classCode("TOEIC-K1").build();
+        courseClass = CourseClass.builder().id(100L).classCode("TOEIC-K1").teacherId(2L).build();
         teacher = Account.builder().id(2L).email("teacher@trektoeic.com").build();
         student = Account.builder().id(50L).email("student@trektoeic.com").build();
+        authenticateAs(RoleType.TEACHER, 2L, "teacher@trektoeic.com");
 
         assignment = HomeworkAssignment.builder()
                 .id(10L)
@@ -120,7 +132,7 @@ class HomeworkServiceTest {
 
     @Test
     void getHomeworkByClass_Success() {
-        when(courseClassRepository.existsById(100L)).thenReturn(true);
+        when(courseClassRepository.findByIdAndIsDeletedFalse(100L)).thenReturn(Optional.of(courseClass));
         when(homeworkAssignmentRepository.findByCourseClassIdAndIsDeletedFalseOrderByDueDateDesc(100L))
                 .thenReturn(List.of(assignment));
 
@@ -133,6 +145,7 @@ class HomeworkServiceTest {
 
     @Test
     void submitHomework_OnTime_Success() {
+        authenticateAs(RoleType.STUDENT, 50L, "student@trektoeic.com");
         SubmitHomeworkRequest req = SubmitHomeworkRequest.builder()
                 .submissionData("{\"answers\": [\"A\", \"B\", \"C\"]}")
                 .score(90.0)
@@ -140,6 +153,8 @@ class HomeworkServiceTest {
 
         when(homeworkAssignmentRepository.findByIdAndIsDeletedFalse(10L)).thenReturn(Optional.of(assignment));
         when(accountRepository.findById(50L)).thenReturn(Optional.of(student));
+        when(courseEnrollmentRepository.findByCourseClassIdAndAccountIdAndIsDeletedFalse(100L, 50L))
+                .thenReturn(Optional.of(CourseEnrollment.builder().id(500L).accountId(50L).courseClass(courseClass).build()));
         when(studentHomeworkSubmissionRepository.findByAssignmentIdAndStudentIdAndIsDeletedFalse(10L, 50L))
                 .thenReturn(Optional.empty());
         when(studentHomeworkSubmissionRepository.save(any(StudentHomeworkSubmission.class)))
@@ -159,6 +174,7 @@ class HomeworkServiceTest {
 
     @Test
     void submitHomework_Late_DeductsTenPercent() {
+        authenticateAs(RoleType.STUDENT, 50L, "student@trektoeic.com");
         assignment.setDueDate(LocalDateTime.now().minusHours(2)); // Past due
 
         SubmitHomeworkRequest req = SubmitHomeworkRequest.builder()
@@ -168,6 +184,8 @@ class HomeworkServiceTest {
 
         when(homeworkAssignmentRepository.findByIdAndIsDeletedFalse(10L)).thenReturn(Optional.of(assignment));
         when(accountRepository.findById(50L)).thenReturn(Optional.of(student));
+        when(courseEnrollmentRepository.findByCourseClassIdAndAccountIdAndIsDeletedFalse(100L, 50L))
+                .thenReturn(Optional.of(CourseEnrollment.builder().id(500L).accountId(50L).courseClass(courseClass).build()));
         when(studentHomeworkSubmissionRepository.findByAssignmentIdAndStudentIdAndIsDeletedFalse(10L, 50L))
                 .thenReturn(Optional.empty());
         when(studentHomeworkSubmissionRepository.save(any(StudentHomeworkSubmission.class)))
@@ -186,6 +204,7 @@ class HomeworkServiceTest {
 
     @Test
     void submitHomework_PastDue_NotAllowed_ThrowsException() {
+        authenticateAs(RoleType.STUDENT, 50L, "student@trektoeic.com");
         assignment.setDueDate(LocalDateTime.now().minusHours(2));
         assignment.setAllowLateSubmission(false); // Disallow late submission
 
@@ -195,6 +214,8 @@ class HomeworkServiceTest {
 
         when(homeworkAssignmentRepository.findByIdAndIsDeletedFalse(10L)).thenReturn(Optional.of(assignment));
         when(accountRepository.findById(50L)).thenReturn(Optional.of(student));
+        when(courseEnrollmentRepository.findByCourseClassIdAndAccountIdAndIsDeletedFalse(100L, 50L))
+                .thenReturn(Optional.of(CourseEnrollment.builder().id(500L).accountId(50L).courseClass(courseClass).build()));
 
         AppException ex = assertThrows(AppException.class, () -> homeworkService.submitHomework(50L, 10L, req));
         assertEquals(ErrorCode.SUBMISSION_PAST_DUE, ex.getErrorCode());
@@ -225,6 +246,12 @@ class HomeworkServiceTest {
         assertEquals(85.0, sub.getScore());
         assertEquals("Làm bài rất tốt, chú ý từ vựng Part 3.", sub.getTeacherFeedback());
         assertEquals(SubmissionStatus.GRADED, sub.getStatus());
+    }
+
+    private void authenticateAs(RoleType role, Long accountId, String email) {
+        UserPrincipal principal = UserPrincipal.create(accountId, email, role);
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities()));
     }
 }
 

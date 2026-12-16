@@ -27,7 +27,7 @@ class JwtTokenProviderTest {
 
     @Test
     void generateAccessToken_ShouldContainRequiredClaimsAndValidSignature() {
-        String token = tokenProvider.generateAccessToken(1L, "student@trektoeic.com", RoleType.STUDENT);
+        String token = tokenProvider.generateAccessToken(1L, "student@trektoeic.com", RoleType.STUDENT, 0L);
 
         assertNotNull(token);
         assertTrue(tokenProvider.validateToken(token));

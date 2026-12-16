@@ -15,6 +15,7 @@ import com.phungvanlong.trektoeic.attendance.entity.ClassAttendance;
 import com.phungvanlong.trektoeic.attendance.enums.AttendanceStatus;
 import com.phungvanlong.trektoeic.attendance.mapper.AttendanceMapper;
 import com.phungvanlong.trektoeic.attendance.repository.ClassAttendanceRepository;
+import com.phungvanlong.trektoeic.attendance.repository.ClassAttendanceAuditRepository;
 import com.phungvanlong.trektoeic.attendance.service.impl.AttendanceServiceImpl;
 import com.phungvanlong.trektoeic.course.entity.Course;
 import com.phungvanlong.trektoeic.course.entity.CourseClass;
@@ -44,6 +45,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -51,6 +53,9 @@ class AttendanceServiceTest {
 
     @Mock
     private ClassAttendanceRepository classAttendanceRepository;
+
+    @Mock
+    private ClassAttendanceAuditRepository classAttendanceAuditRepository;
 
     @Mock
     private CourseClassRepository courseClassRepository;
@@ -79,6 +84,7 @@ class AttendanceServiceTest {
     void setUp() {
         Course course = Course.builder().id(1L).courseName("TOEIC 650+").totalSessions(24).build();
         courseClass = CourseClass.builder().id(100L).classCode("TOEIC-K1").className("Lớp TOEIC K1").course(course).build();
+        lenient().when(courseClassRepository.findByIdAndIsDeletedFalse(100L)).thenReturn(Optional.of(courseClass));
         teacher = Account.builder().id(2L).email("teacher@trektoeic.com").build();
         student = Account.builder().id(50L).email("student@trektoeic.com").build();
 
@@ -119,8 +125,6 @@ class AttendanceServiceTest {
                 .notes("Đúng giờ")
                 .recordedBy(teacher)
                 .build();
-
-        when(courseClassRepository.findById(100L)).thenReturn(Optional.of(courseClass));
         when(accountRepository.findById(2L)).thenReturn(Optional.of(teacher));
         when(accountRepository.findAllById(anyList())).thenReturn(List.of(student));
         when(classAttendanceRepository.saveAll(anyList())).thenAnswer(inv -> inv.getArgument(0));
@@ -167,8 +171,6 @@ class AttendanceServiceTest {
                                 .build()
                 ))
                 .build();
-
-        when(courseClassRepository.findById(100L)).thenReturn(Optional.of(courseClass));
         when(accountRepository.findById(2L)).thenReturn(Optional.of(teacher));
         when(accountRepository.findAllById(anyList())).thenReturn(List.of(student));
         when(classAttendanceRepository.saveAll(anyList())).thenAnswer(inv -> inv.getArgument(0));
@@ -187,7 +189,6 @@ class AttendanceServiceTest {
 
     @Test
     void getClassRoster_Success() {
-        when(courseClassRepository.findById(100L)).thenReturn(Optional.of(courseClass));
         when(courseEnrollmentRepository.findByCourseClassIdAndIsDeletedFalse(100L)).thenReturn(List.of(enrollment));
 
         ClassRosterResponse roster = attendanceService.getClassRoster(100L);
@@ -217,7 +218,6 @@ class AttendanceServiceTest {
 
     @Test
     void getAttendanceSessionData_Success() {
-        when(courseClassRepository.existsById(100L)).thenReturn(true);
         when(courseEnrollmentRepository.findByCourseClassIdAndStatusAndIsDeletedFalse(100L, EnrollmentStatus.PAID))
                 .thenReturn(List.of(enrollment));
         when(classAttendanceRepository.findByCourseClassIdAndSessionOrderAndIsDeletedFalse(100L, 1))
@@ -246,14 +246,10 @@ class AttendanceServiceTest {
                                 .build()
                 ))
                 .build();
-
-        when(courseClassRepository.findById(100L)).thenReturn(Optional.of(courseClass));
         when(accountRepository.findById(2L)).thenReturn(Optional.of(teacher));
         when(accountRepository.findAllById(anyList())).thenReturn(List.of(student));
         when(scheduledSessionRepository.findByCourseClassIdAndIsDeletedFalseOrderBySessionNumberAsc(100L))
                 .thenReturn(List.of());
-
-        when(courseClassRepository.existsById(100L)).thenReturn(true);
         when(courseEnrollmentRepository.findByCourseClassIdAndStatusAndIsDeletedFalse(100L, EnrollmentStatus.PAID))
                 .thenReturn(List.of(enrollment));
         when(courseEnrollmentRepository.findByCourseClassIdAndIsDeletedFalse(100L))
@@ -274,7 +270,6 @@ class AttendanceServiceTest {
     void getAtRiskStudents_Success() {
         enrollment.setRiskWarningLevel(RiskWarningLevel.WARNING_ATTENDANCE);
         enrollment.setAttendanceRate(66.7);
-        when(courseClassRepository.findById(100L)).thenReturn(Optional.of(courseClass));
         when(courseEnrollmentRepository.findByCourseClassIdAndStatusAndIsDeletedFalse(100L, EnrollmentStatus.PAID))
                 .thenReturn(List.of(enrollment));
         when(classAttendanceRepository.findByCourseClassIdAndIsDeletedFalseOrderBySessionOrderAsc(100L))
@@ -292,7 +287,6 @@ class AttendanceServiceTest {
     void getAtRiskStudents_ExcludesSafeStudents() {
         enrollment.setRiskWarningLevel(RiskWarningLevel.NORMAL);
         enrollment.setAttendanceRate(100.0);
-        when(courseClassRepository.findById(100L)).thenReturn(Optional.of(courseClass));
         when(courseEnrollmentRepository.findByCourseClassIdAndStatusAndIsDeletedFalse(100L, EnrollmentStatus.PAID))
                 .thenReturn(List.of(enrollment));
         when(classAttendanceRepository.findByCourseClassIdAndIsDeletedFalseOrderBySessionOrderAsc(100L))
@@ -313,8 +307,6 @@ class AttendanceServiceTest {
                 .sessionOrder(1)
                 .status(AttendanceStatus.LEFT_EARLY)
                 .build();
-
-        when(courseClassRepository.findById(100L)).thenReturn(Optional.of(courseClass));
         when(courseEnrollmentRepository.findByCourseClassIdAndIsDeletedFalse(100L)).thenReturn(List.of(enrollment));
         when(classAttendanceRepository.findByCourseClassIdAndIsDeletedFalseOrderBySessionOrderAsc(100L))
                 .thenReturn(List.of(leftEarlyAtt));
@@ -328,7 +320,6 @@ class AttendanceServiceTest {
 
     @Test
     void exportAttendanceCsv_Success() {
-        when(courseClassRepository.findById(100L)).thenReturn(Optional.of(courseClass));
         when(courseEnrollmentRepository.findByCourseClassIdAndStatusAndIsDeletedFalse(100L, EnrollmentStatus.PAID))
                 .thenReturn(List.of(enrollment));
 

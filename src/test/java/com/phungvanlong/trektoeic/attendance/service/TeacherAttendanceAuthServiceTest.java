@@ -15,10 +15,10 @@ import com.phungvanlong.trektoeic.attendance.repository.AttendanceAdjustmentRepo
 import com.phungvanlong.trektoeic.attendance.repository.AttendanceRecordRepository;
 import com.phungvanlong.trektoeic.attendance.repository.TeachingShiftRepository;
 import com.phungvanlong.trektoeic.attendance.service.impl.TeacherAttendanceAuthServiceImpl;
+import com.phungvanlong.trektoeic.attendance.service.impl.TeachingShiftSyncService;
 import com.phungvanlong.trektoeic.classroom.entity.CampusEntity;
 import com.phungvanlong.trektoeic.attendance.mapper.AttendanceMapper;
 import com.phungvanlong.trektoeic.classroom.entity.Classroom;
-import com.phungvanlong.trektoeic.classroom.repository.CampusRepository;
 import com.phungvanlong.trektoeic.common.exception.AppException;
 import com.phungvanlong.trektoeic.common.exception.ErrorCode;
 import com.phungvanlong.trektoeic.course.entity.CourseClass;
@@ -73,11 +73,11 @@ class TeacherAttendanceAuthServiceTest {
     @Mock
     private ScheduledSessionRepository scheduledSessionRepository;
 
-    @Mock
-    private CampusRepository campusRepository;
-
     @Spy
     private AttendanceMapper attendanceMapper = new AttendanceMapper();
+
+    @Mock
+    private TeachingShiftSyncService teachingShiftSyncService;
 
     @InjectMocks
     private TeacherAttendanceAuthServiceImpl service;
@@ -137,11 +137,6 @@ class TeacherAttendanceAuthServiceTest {
         LocalDate today = LocalDate.now();
         when(scheduledSessionRepository.findTeacherSessionsBetween(eq(102L), eq(today), eq(today)))
                 .thenReturn(List.of(session));
-        when(shiftRepository.existsByClassSessionIdAndIsDeletedFalse(974L))
-                .thenReturn(false);
-        when(campusRepository.findByCodeAndIsDeletedFalse("BACH_KHOA"))
-                .thenReturn(Optional.of(campus));
-
         TeachingShift savedShift = TeachingShift.builder()
                 .id(1L)
                 .shiftCode("SFT-20261119-102-974")
@@ -165,7 +160,7 @@ class TeacherAttendanceAuthServiceTest {
         List<TeachingShiftResponse> result = service.getTodayShifts(102L);
 
         // Assert
-        verify(shiftRepository).save(any(TeachingShift.class));
+        verify(teachingShiftSyncService).syncIfAbsent(session, 102L);
         assertNotNull(result);
         assertEquals(1, result.size());
 
@@ -184,8 +179,6 @@ class TeacherAttendanceAuthServiceTest {
         LocalDate today = LocalDate.now();
         when(scheduledSessionRepository.findTeacherSessionsBetween(eq(102L), eq(today), eq(today)))
                 .thenReturn(List.of(session));
-        when(shiftRepository.existsByClassSessionIdAndIsDeletedFalse(974L))
-                .thenReturn(true);
 
         TeachingShift existingShift = TeachingShift.builder()
                 .id(1L)
@@ -208,6 +201,7 @@ class TeacherAttendanceAuthServiceTest {
         List<TeachingShiftResponse> result = service.getTodayShifts(102L);
 
         // Assert
+        verify(teachingShiftSyncService).syncIfAbsent(session, 102L);
         verify(shiftRepository, never()).save(any(TeachingShift.class));
         assertEquals(1, result.size());
     }

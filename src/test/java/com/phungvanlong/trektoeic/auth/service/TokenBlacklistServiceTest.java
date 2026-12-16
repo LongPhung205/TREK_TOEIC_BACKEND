@@ -7,6 +7,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 
 import java.time.Duration;
@@ -25,13 +26,16 @@ class TokenBlacklistServiceTest {
     private RedisTemplate<String, Object> redisTemplate;
 
     @Mock
+    private StringRedisTemplate stringRedisTemplate;
+
+    @Mock
     private ValueOperations<String, Object> valueOperations;
 
     private TokenBlacklistService tokenBlacklistService;
 
     @BeforeEach
     void setUp() {
-        tokenBlacklistService = new TokenBlacklistServiceImpl(redisTemplate);
+        tokenBlacklistService = new TokenBlacklistServiceImpl(redisTemplate, stringRedisTemplate);
     }
 
     @Test
