@@ -45,5 +45,11 @@ public interface TokenBlacklistService {
      * @param refreshToken Raw JWT refresh token
      */
     void deleteRefreshToken(String refreshToken);
+
+    long getAccountAccessTokenVersion(Long accountId);
+
+    long incrementAccountAccessTokenVersion(Long accountId);
+
+    boolean isAccountAccessTokenVersionCurrent(Long accountId, long tokenVersion);
 }
 

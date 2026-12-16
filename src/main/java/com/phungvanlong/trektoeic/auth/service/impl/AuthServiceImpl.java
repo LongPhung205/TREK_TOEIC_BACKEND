@@ -310,7 +310,8 @@ public class AuthServiceImpl implements AuthService {
         account.setLastLoginAt(LocalDateTime.now());
         account.setLastLoginIp(clientIp);
         accountRepository.saveAndFlush(account);
-        String accessToken = tokenProvider.generateAccessToken(account.getId(), account.getEmail(), account.getRole().getRoleCode());
+        String accessToken = tokenProvider.generateAccessToken(account.getId(), account.getEmail(), account.getRole().getRoleCode(),
+                tokenBlacklistService.getAccountAccessTokenVersion(account.getId()));
         String refreshToken = tokenProvider.generateRefreshToken(account.getEmail(), rememberMe);
         long refreshTtl = rememberMe ? tokenProvider.getRememberMeRefreshTokenExpirationInMs() : tokenProvider.getRefreshTokenExpirationInMs();
         tokenBlacklistService.saveRefreshToken(account.getEmail(), refreshToken, refreshTtl);
@@ -344,6 +345,11 @@ public class AuthServiceImpl implements AuthService {
                 && claims.getExpiration().getTime() - claims.getIssuedAt().getTime()
                 > tokenProvider.getRefreshTokenExpirationInMs();
 
+        String oldHash = SecurityUtils.hashSha256(oldRefreshToken);
+        AccountSession oldSession = accountSessionRepository.findByRefreshTokenHashAndIsRevokedFalse(oldHash)
+                .filter(session -> session.getAccount().getEmail().equalsIgnoreCase(emailFromToken))
+                .orElseThrow(() -> new AppException(ErrorCode.TOKEN_EXPIRED));
+
         // BƯỚC 2: Kiểm tra nguồn tin cậy trên Redis
         String emailFromRedis = tokenBlacklistService.getRefreshTokenEmail(oldRefreshToken);
         if (emailFromRedis == null || !emailFromRedis.equals(emailFromToken)) {
@@ -354,12 +360,8 @@ public class AuthServiceImpl implements AuthService {
         // BƯỚC 3: Xóa token cũ ngay lập tức (Refresh Token Rotation)
         tokenBlacklistService.deleteRefreshToken(oldRefreshToken);
 
-        String oldHash = SecurityUtils.hashSha256(oldRefreshToken);
-        accountSessionRepository.findByRefreshTokenHashAndIsRevokedFalse(oldHash)
-                .ifPresent(session -> {
-                    session.setRevoked(true);
-                    accountSessionRepository.save(session);
-                });
+        oldSession.setRevoked(true);
+        accountSessionRepository.save(oldSession);
 
         // BƯỚC 4: Load thông tin người dùng và cấp cặp token mới
         Account account = accountRepository.findByEmail(emailFromToken)
@@ -372,7 +374,8 @@ public class AuthServiceImpl implements AuthService {
         String newAccessToken = tokenProvider.generateAccessToken(
                 account.getId(),
                 account.getEmail(),
-                account.getRole().getRoleCode()
+                account.getRole().getRoleCode(),
+                tokenBlacklistService.getAccountAccessTokenVersion(account.getId())
         );
 
         String newRefreshToken = tokenProvider.generateRefreshToken(account.getEmail(), rememberMe);

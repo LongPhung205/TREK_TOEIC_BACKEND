@@ -13,6 +13,10 @@ public interface FileStorageService {
      */
     String uploadFile(String folder, MultipartFile file);
 
+    String uploadPrivateFile(String folder, MultipartFile file);
+
+    String createPrivateDownloadUrl(String objectName);
+
     /**
      * Tải tệp đa phương tiện (hình ảnh, âm thanh) lên storage có xác thực định dạng và dung lượng
      *
@@ -30,4 +34,3 @@ public interface FileStorageService {
      */
     void deleteFile(String fileUrl);
 }
-

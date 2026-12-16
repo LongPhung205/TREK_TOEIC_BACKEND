@@ -5,6 +5,8 @@ import com.phungvanlong.trektoeic.attendance.dto.request.RecordAttendanceSession
 import com.phungvanlong.trektoeic.attendance.dto.request.SendWarningAlertRequest;
 import com.phungvanlong.trektoeic.attendance.dto.response.AtRiskStudentResponse;
 import com.phungvanlong.trektoeic.attendance.dto.response.AttendanceRecordResponse;
+import com.phungvanlong.trektoeic.attendance.dto.response.AttendanceAuditEntryResponse;
+import com.phungvanlong.trektoeic.attendance.dto.response.AttendanceOverviewResponse;
 import com.phungvanlong.trektoeic.attendance.dto.response.AttendanceSessionDataResponse;
 import com.phungvanlong.trektoeic.attendance.dto.response.ClassRosterResponse;
 import com.phungvanlong.trektoeic.attendance.service.AttendanceService;
@@ -51,8 +53,8 @@ public class TeacherAttendanceController {
     @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN', 'ACADEMIC')")
     @Operation(summary = "Lấy dữ liệu điểm danh theo buổi của lớp học dành cho giao diện giảng viên (KH03)")
     public ResponseEntity<ApiResponse<AttendanceSessionDataResponse>> getAttendanceSessionData(
-            @PathVariable Long classId,
-            @RequestParam(defaultValue = "1") Integer sessionNumber
+        @PathVariable Long classId,
+        @RequestParam(defaultValue = "1") Integer sessionNumber
     ) {
         AttendanceSessionDataResponse data = attendanceService.getAttendanceSessionData(classId, sessionNumber);
         return ResponseEntity.ok(ApiResponse.success(data));
@@ -62,19 +64,51 @@ public class TeacherAttendanceController {
     @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN', 'ACADEMIC')")
     @Operation(summary = "Lưu kết quả điểm danh buổi học từ giao diện sổ điểm danh (KH03)")
     public ResponseEntity<ApiResponse<AttendanceSessionDataResponse>> recordSessionAttendance(
-            @PathVariable Long classId,
-            @Valid @RequestBody RecordAttendanceSessionRequest request
+        @PathVariable Long classId,
+        @Valid @RequestBody RecordAttendanceSessionRequest request
     ) {
         Long teacherId = SecurityUtils.getCurrentUserId();
         AttendanceSessionDataResponse data = attendanceService.recordSessionAttendance(classId, teacherId, request);
         return ResponseEntity.ok(ApiResponse.success("Lưu kết quả điểm danh thành công", data));
     }
 
+    @GetMapping("/{classId}/attendance/history")
+    @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN', 'ACADEMIC')")
+    @Operation(summary = "Get the audit history for a class attendance session")
+    public ResponseEntity<ApiResponse<List<AttendanceAuditEntryResponse>>> getAttendanceAuditHistory(
+        @PathVariable Long classId,
+        @RequestParam(defaultValue = "1") Integer sessionNumber
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            attendanceService.getAttendanceAuditHistory(classId, sessionNumber)
+        ));
+    }
+
+    @GetMapping("/{classId}/attendance/marked-sessions")
+    @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN', 'ACADEMIC')")
+    @Operation(summary = "Get the class sessions that have attendance records")
+    public ResponseEntity<ApiResponse<List<Integer>>> getMarkedAttendanceSessionNumbers(
+        @PathVariable Long classId
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            attendanceService.getMarkedAttendanceSessionNumbers(classId)
+        ));
+    }
+
+    @GetMapping("/{classId}/attendance/overview")
+    @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN', 'ACADEMIC')")
+    @Operation(summary = "Get attendance statistics across all sessions in a class")
+    public ResponseEntity<ApiResponse<AttendanceOverviewResponse>> getAttendanceOverview(
+        @PathVariable Long classId
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(attendanceService.getAttendanceOverview(classId)));
+    }
+
     @GetMapping("/{classId}/attendance/at-risk")
     @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN', 'ACADEMIC')")
     @Operation(summary = "Lấy danh sách học viên có nguy cơ bỏ học / cảnh báo chuyên cần (KH01 & KH03)")
     public ResponseEntity<ApiResponse<List<AtRiskStudentResponse>>> getAtRiskStudents(
-            @PathVariable Long classId
+        @PathVariable Long classId
     ) {
         List<AtRiskStudentResponse> students = attendanceService.getAtRiskStudents(classId);
         return ResponseEntity.ok(ApiResponse.success(students));
@@ -84,9 +118,9 @@ public class TeacherAttendanceController {
     @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN', 'ACADEMIC')")
     @Operation(summary = "Gửi cảnh báo học tập tới học viên có nguy cơ (KH-M04)")
     public ResponseEntity<ApiResponse<Void>> sendAtRiskWarning(
-            @PathVariable Long classId,
-            @PathVariable Long studentId,
-            @Valid @RequestBody SendWarningAlertRequest request
+        @PathVariable Long classId,
+        @PathVariable Long studentId,
+        @Valid @RequestBody SendWarningAlertRequest request
     ) {
         attendanceService.sendWarningAlert(classId, studentId, request);
         return ResponseEntity.ok(ApiResponse.success("Gửi cảnh báo học tập thành công", null));
@@ -98,9 +132,9 @@ public class TeacherAttendanceController {
     public ResponseEntity<byte[]> exportAttendanceCsv(@PathVariable Long classId) {
         byte[] csvBytes = attendanceService.exportAttendanceCsv(classId);
         return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=attendance_class_" + classId + ".csv")
-                .contentType(MediaType.parseMediaType("text/csv; charset=UTF-8"))
-                .body(csvBytes);
+            .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=attendance_class_" + classId + ".csv")
+            .contentType(MediaType.parseMediaType("text/csv; charset=UTF-8"))
+            .body(csvBytes);
     }
 
     // --- Core Attendance & Roster Tracking endpoints ---
@@ -117,8 +151,8 @@ public class TeacherAttendanceController {
     @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN', 'ACADEMIC')")
     @Operation(summary = "Lấy dữ liệu điểm danh theo buổi học cụ thể")
     public ResponseEntity<ApiResponse<List<AttendanceRecordResponse>>> getSessionAttendance(
-            @PathVariable Long classId,
-            @PathVariable Integer sessionOrder
+        @PathVariable Long classId,
+        @PathVariable Integer sessionOrder
     ) {
         List<AttendanceRecordResponse> records = attendanceService.getSessionAttendance(classId, sessionOrder);
         return ResponseEntity.ok(ApiResponse.success(records));
@@ -128,8 +162,8 @@ public class TeacherAttendanceController {
     @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN', 'ACADEMIC')")
     @Operation(summary = "Thực hiện điểm danh và tự động tính toán lại tỷ lệ chuyên cần & cảnh báo At-Risk")
     public ResponseEntity<ApiResponse<List<AttendanceRecordResponse>>> recordAttendance(
-            @PathVariable Long classId,
-            @Valid @RequestBody RecordAttendanceRequest request
+        @PathVariable Long classId,
+        @Valid @RequestBody RecordAttendanceRequest request
     ) {
         Long teacherId = SecurityUtils.getCurrentUserId();
         List<AttendanceRecordResponse> records = attendanceService.recordAttendance(classId, teacherId, request);
@@ -140,9 +174,9 @@ public class TeacherAttendanceController {
     @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN', 'ACADEMIC')")
     @Operation(summary = "Gửi thông báo cảnh báo chuyên cần / nguy cơ bỏ học tới học viên")
     public ResponseEntity<ApiResponse<Void>> sendWarningAlert(
-            @PathVariable Long classId,
-            @PathVariable Long studentId,
-            @Valid @RequestBody SendWarningAlertRequest request
+        @PathVariable Long classId,
+        @PathVariable Long studentId,
+        @Valid @RequestBody SendWarningAlertRequest request
     ) {
         attendanceService.sendWarningAlert(classId, studentId, request);
         return ResponseEntity.ok(ApiResponse.success("Gửi cảnh báo học tập thành công", null));
@@ -152,10 +186,10 @@ public class TeacherAttendanceController {
     @PreAuthorize("hasAnyRole('ADMIN', 'ACADEMIC', 'TEACHER')")
     @Operation(summary = "Cập nhật trạng thái học vụ học viên (ACTIVE, SUSPENDED, DROPPED, GRADUATED)")
     public ResponseEntity<ApiResponse<Void>> updateStudentAcademicStatus(
-            @PathVariable Long classId,
-            @PathVariable Long studentId,
-            @RequestParam AcademicStatus newStatus,
-            @RequestParam(required = false) String notes
+        @PathVariable Long classId,
+        @PathVariable Long studentId,
+        @RequestParam AcademicStatus newStatus,
+        @RequestParam(required = false) String notes
     ) {
         attendanceService.updateStudentAcademicStatus(classId, studentId, newStatus, notes);
         return ResponseEntity.ok(ApiResponse.success("Cập nhật trạng thái học vụ thành công", null));

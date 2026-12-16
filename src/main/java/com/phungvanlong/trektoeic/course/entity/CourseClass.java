@@ -23,9 +23,12 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+
 import jakarta.persistence.CascadeType;
 import com.phungvanlong.trektoeic.schedule.entity.ClassSchedule;
 import com.phungvanlong.trektoeic.schedule.entity.ScheduledSession;
+
 import java.util.List;
 import java.util.ArrayList;
 
@@ -78,6 +81,18 @@ public class CourseClass extends BaseAuditEntity {
 
     @Column(name = "banner_url", length = 500)
     private String bannerUrl;
+
+    @Column(name = "curriculum_file_name", length = 255)
+    private String curriculumFileName;
+
+    @Column(name = "curriculum_file_url", length = 1000)
+    private String curriculumFileUrl;
+
+    @Column(name = "curriculum_file_size")
+    private Long curriculumFileSize;
+
+    @Column(name = "curriculum_file_updated_at")
+    private LocalDateTime curriculumFileUpdatedAt;
 
     @Column(name = "start_date", nullable = false)
     private LocalDate startDate;

@@ -79,25 +79,29 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     return;
                 }
 
-                // BƯỚC 4: Xây dựng UserPrincipal từ claims - ZERO DB hit
-                try {
-                    String email = claims.getSubject();
-                    Number userIdNum = claims.get("userId", Number.class);
-                    String roleStr = claims.get("role", String.class);
+                String email = claims.getSubject();
+                Number userIdNum = claims.get("userId", Number.class);
+                String roleStr = claims.get("role", String.class);
 
-                    if (userIdNum != null && email != null && roleStr != null) {
-                        Long userId = userIdNum.longValue();
-                        RoleType role = RoleType.valueOf(roleStr);
-                        UserPrincipal principal = UserPrincipal.create(userId, email, role);
-
-                        UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
-                                principal, null, principal.getAuthorities());
-                        authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
-
-                        SecurityContextHolder.getContext().setAuthentication(authentication);
+                if (userIdNum != null && email != null && roleStr != null) {
+                    Long userId = userIdNum.longValue();
+                    Number tokenVersionClaim = claims.get("tokenVersion", Number.class);
+                    long tokenVersion = tokenVersionClaim == null ? 0 : tokenVersionClaim.longValue();
+                    if (!tokenBlacklistService.isAccountAccessTokenVersionCurrent(userId, tokenVersion)) {
+                        log.warn("Rejected access token from a revoked account session: userId={}", userId);
+                    } else {
+                        // BƯỚC 4: Xây dựng UserPrincipal từ claims - không truy vấn DB
+                        try {
+                            RoleType role = RoleType.valueOf(roleStr);
+                            UserPrincipal principal = UserPrincipal.create(userId, email, role);
+                            UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
+                                    principal, null, principal.getAuthorities());
+                            authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+                            SecurityContextHolder.getContext().setAuthentication(authentication);
+                        } catch (Exception ex) {
+                            log.error("Failed to set user authentication in security context: {}", ex.getMessage());
+                        }
                     }
-                } catch (Exception ex) {
-                    log.error("Failed to set user authentication in security context: {}", ex.getMessage());
                 }
             }
         }

@@ -21,6 +21,7 @@ public class CampusMapper {
                 .name(campus.getName())
                 .address(campus.getAddress())
                 .phone(campus.getPhone())
+                .imageUrl(campus.getImageUrl())
                 .status(campus.getStatus())
                 .classroomCount(classroomCount)
                 .latitude(campus.getLatitude())

@@ -5,14 +5,12 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.phungvanlong.trektoeic.common.exception.AppException;
 import com.phungvanlong.trektoeic.common.exception.ErrorCode;
-import com.phungvanlong.trektoeic.payment.dto.request.MomoIpnPayload;
 import com.phungvanlong.trektoeic.payment.dto.request.SepayWebhookPayload;
 import com.phungvanlong.trektoeic.payment.service.PaymentService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -51,13 +49,6 @@ public class PaymentWebhookController {
         log.info("Received SePay IPN webhook: id={}, orderCode={}, content={}, amount={}",
                 legacyPayload.getId(), legacyPayload.getOrderCode(), legacyPayload.getContent(), legacyPayload.getTransferAmount());
         return ResponseEntity.ok(paymentService.processSepayWebhook(authHeader, legacyPayload, rawPayload));
-    }
-
-    @PostMapping("/momo/ipn")
-    @Operation(summary = "MoMo Sandbox IPN")
-    public ResponseEntity<Void> handleMomoIpn(@RequestBody MomoIpnPayload payload) {
-        paymentService.processMomoIpn(payload);
-        return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
     }
 
     @PostMapping("/payos/webhook")

@@ -1,0 +1,2 @@
+ALTER TABLE campuses
+    ADD COLUMN IF NOT EXISTS image_url VARCHAR(500);

@@ -60,93 +60,92 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         CookieCsrfTokenRepository csrfTokenRepository = CookieCsrfTokenRepository.withHttpOnlyFalse();
         csrfTokenRepository.setCookieCustomizer(cookie -> cookie
-                .path("/")
-                .secure(authCookieSecure)
-                .sameSite("Lax"));
+            .path("/")
+            .secure(authCookieSecure)
+            .sameSite("Lax"));
 
         http
-                .cors(Customizer.withDefaults())
-                .csrf(csrf -> csrf
-                        .csrfTokenRepository(csrfTokenRepository)
-                        .csrfTokenRequestHandler(new SpaCsrfTokenRequestHandler())
-                        .ignoringRequestMatchers(
-                                "/payment/momo/ipn", "/api/v1/payment/momo/ipn",
-                                "/payment/payos/webhook", "/api/v1/payment/payos/webhook",
-                                "/payment/sepay/webhook", "/api/v1/payment/sepay/webhook"))
-                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .exceptionHandling(exception -> exception
-                        .authenticationEntryPoint(jwtAuthenticationEntryPoint)
-                        .accessDeniedHandler(jwtAccessDeniedHandler)
-                )
-                .authorizeHttpRequests(authorize -> authorize
-                        // 1. Authenticated user actions
-                        .requestMatchers(
-                                "/auth/me",
-                                "/api/v1/auth/me",
-                                "/enrollments/my",
-                                "/api/v1/enrollments/my",
-                                "/exam/my-attempts",
-                                "/api/v1/exam/my-attempts",
-                                "/api/exam/my-attempts",
-                                "/exam/practice/start",
-                                "/api/v1/exam/practice/start",
-                                "/api/exam/practice/start",
-                                "/exam/attempts/**",
-                                "/api/v1/exam/attempts/**",
-                                "/api/exam/attempts/**"
-                        ).authenticated()
-                        .requestMatchers(HttpMethod.POST,
-                                "/enrollments",
-                                "/api/v1/enrollments",
-                                "/exam/tests/*/start",
-                                "/api/v1/exam/tests/*/start",
-                                "/api/exam/tests/*/start"
-                        ).authenticated()
+            .cors(Customizer.withDefaults())
+            .csrf(csrf -> csrf
+                .csrfTokenRepository(csrfTokenRepository)
+                .csrfTokenRequestHandler(new SpaCsrfTokenRequestHandler())
+                .ignoringRequestMatchers(
+                    "/payment/payos/webhook", "/api/v1/payment/payos/webhook",
+                    "/payment/sepay/webhook", "/api/v1/payment/sepay/webhook"))
+            .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            .exceptionHandling(exception -> exception
+                .authenticationEntryPoint(jwtAuthenticationEntryPoint)
+                .accessDeniedHandler(jwtAccessDeniedHandler)
+            )
+            .authorizeHttpRequests(authorize -> authorize
+                // 1. Authenticated user actions
+                .requestMatchers(
+                    "/auth/me",
+                    "/api/v1/auth/me",
+                    "/enrollments/my",
+                    "/api/v1/enrollments/my",
+                    "/exam/my-attempts",
+                    "/api/v1/exam/my-attempts",
+                    "/api/exam/my-attempts",
+                    "/exam/practice/start",
+                    "/api/v1/exam/practice/start",
+                    "/api/exam/practice/start",
+                    "/exam/attempts/**",
+                    "/api/v1/exam/attempts/**",
+                    "/api/exam/attempts/**"
+                ).authenticated()
+                .requestMatchers(HttpMethod.POST,
+                    "/enrollments",
+                    "/api/v1/enrollments",
+                    "/exam/tests/*/start",
+                    "/api/v1/exam/tests/*/start",
+                    "/api/exam/tests/*/start"
+                ).authenticated()
 
-                        // 2. Public common endpoints
-                        .requestMatchers(
-                                "/auth/**",
-                                "/api/v1/auth/**",
-                                "/live/webhook",
-                                "/api/v1/live/webhook",
-                                "/payment/sepay/webhook",
-                                "/api/v1/payment/sepay/webhook",
-                                "/payment/momo/ipn",
-                                "/api/v1/payment/momo/ipn",
-                                "/payment/payos/webhook",
-                                "/api/v1/payment/payos/webhook",
-                                "/v3/api-docs/**",
-                                "/swagger-ui/**",
-                                "/swagger-ui.html",
-                                "/actuator/**"
-                        ).permitAll()
-                        .requestMatchers(HttpMethod.POST,
-                                "/enrollments/apply-voucher",
-                                "/api/v1/enrollments/apply-voucher"
-                        ).permitAll()
-                        .requestMatchers(HttpMethod.GET,
-                                "/courses/**",
-                                "/api/v1/courses/**",
-                                "/enrollments/*",
-                                "/api/v1/enrollments/*",
-                                "/exam/tests",
-                                "/api/v1/exam/tests",
-                                "/api/exam/tests",
-                                "/exam/tests/*",
-                                "/api/v1/exam/tests/*",
-                                "/api/exam/tests/*",
-                                "/exam/series",
-                                "/api/v1/exam/series",
-                                "/api/exam/series",
-                                "/exam/series/**",
-                                "/api/v1/exam/series/**",
-                                "/api/exam/series/**"
-                        ).permitAll()
-                        .requestMatchers("/live/**", "/api/v1/live/**")
-                        .hasAnyRole("STUDENT", "TEACHER", "ADMIN")
-                        .anyRequest().authenticated()
-                )
-                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+                // 2. Public common endpoints
+                .requestMatchers(
+                    "/auth/**",
+                    "/api/v1/auth/**",
+                    "/live/webhook",
+                    "/api/v1/live/webhook",
+                    "/payment/sepay/webhook",
+                    "/api/v1/payment/sepay/webhook",
+                    "/payment/payos/webhook",
+                    "/api/v1/payment/payos/webhook",
+                    "/v3/api-docs/**",
+                    "/swagger-ui/**",
+                    "/swagger-ui.html",
+                    "/actuator/**"
+                ).permitAll()
+                .requestMatchers(HttpMethod.POST,
+                    "/enrollments/apply-voucher",
+                    "/api/v1/enrollments/apply-voucher",
+                    "/consultation-requests",
+                    "/api/v1/consultation-requests"
+                ).permitAll()
+                .requestMatchers(HttpMethod.GET,
+                    "/courses/**",
+                    "/api/v1/courses/**",
+                    "/enrollments/*",
+                    "/api/v1/enrollments/*",
+                    "/exam/tests",
+                    "/api/v1/exam/tests",
+                    "/api/exam/tests",
+                    "/exam/tests/*",
+                    "/api/v1/exam/tests/*",
+                    "/api/exam/tests/*",
+                    "/exam/series",
+                    "/api/v1/exam/series",
+                    "/api/exam/series",
+                    "/exam/series/**",
+                    "/api/v1/exam/series/**",
+                    "/api/exam/series/**"
+                ).permitAll()
+                .requestMatchers("/live/**", "/api/v1/live/**")
+                .hasAnyRole("STUDENT", "TEACHER", "ADMIN")
+                .anyRequest().authenticated()
+            )
+            .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
     }

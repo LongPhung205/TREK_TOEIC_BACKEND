@@ -48,7 +48,9 @@ import java.time.ZoneId;
 import java.time.LocalTime;
 import java.util.*;
 import java.util.stream.Collectors;
+
 import org.springframework.scheduling.annotation.Scheduled;
+
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.sql.Date;
@@ -82,7 +84,7 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
 
     @Override
     public List<ScheduledSession> generatePreviewSessions(CourseClass courseClass, List<ClassSchedule> schedules,
-            int totalSessions) {
+                                                          int totalSessions) {
         if (courseClass == null || schedules == null || schedules.isEmpty() || totalSessions <= 0) {
             throw new AppException(ErrorCode.VALIDATION_FAILED, "Thông tin lớp học hoặc cấu hình lịch không hợp lệ");
         }
@@ -103,7 +105,7 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
             if (!isHoliday && schedulesByDayOfWeek.containsKey(vnDayOfWeek)) {
                 List<ClassSchedule> daySchedules = schedulesByDayOfWeek.get(vnDayOfWeek);
                 sessionCount = generateSessionsForDay(
-                        currentDate, daySchedules, sessionCount, totalSessions, courseClass, assignedTeacher, generatedSessions);
+                    currentDate, daySchedules, sessionCount, totalSessions, courseClass, assignedTeacher, generatedSessions);
             }
 
             currentDate = currentDate.plusDays(1);
@@ -112,8 +114,8 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
 
         if (sessionCount < totalSessions) {
             throw new AppException(ErrorCode.VALIDATION_FAILED,
-                    String.format("Không thể xếp đủ %d buổi học trong vòng 365 ngày kể từ ngày khai giảng",
-                            totalSessions));
+                String.format("Không thể xếp đủ %d buổi học trong vòng 365 ngày kể từ ngày khai giảng",
+                    totalSessions));
         }
 
         return generatedSessions;
@@ -122,7 +124,7 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
     private Map<Integer, List<ClassSchedule>> groupSchedulesByDayOfWeek(List<ClassSchedule> schedules) {
         List<ClassSchedule> sortedSchedules = new ArrayList<>(schedules);
         sortedSchedules.sort(Comparator.comparingInt(ClassSchedule::getDayOfWeek)
-                .thenComparing(ClassSchedule::getStartTime));
+            .thenComparing(ClassSchedule::getStartTime));
 
         Map<Integer, List<ClassSchedule>> map = new HashMap<>();
         for (ClassSchedule schedule : sortedSchedules) {
@@ -140,13 +142,13 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
     }
 
     private int generateSessionsForDay(
-            LocalDate currentDate,
-            List<ClassSchedule> daySchedules,
-            int currentSessionCount,
-            int totalSessions,
-            CourseClass courseClass,
-            Account assignedTeacher,
-            List<ScheduledSession> generatedSessions
+        LocalDate currentDate,
+        List<ClassSchedule> daySchedules,
+        int currentSessionCount,
+        int totalSessions,
+        CourseClass courseClass,
+        Account assignedTeacher,
+        List<ScheduledSession> generatedSessions
     ) {
         int count = currentSessionCount;
         for (ClassSchedule schedule : daySchedules) {
@@ -155,19 +157,19 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
             }
             count++;
             ScheduledSession session = ScheduledSession.builder()
-                    .courseClass(courseClass)
-                    .sessionNumber(count)
-                    .sessionDate(currentDate)
-                    .startTime(schedule.getStartTime())
-                    .endTime(schedule.getEndTime())
-                    .classroom(schedule.getDefaultClassroom())
-                    .teacher(assignedTeacher)
-                    .isSubstitute(false)
-                    .originalTeacher(null)
-                    .sessionType(SessionType.REGULAR)
-                    .status(SessionStatus.SCHEDULED)
-                    .livekitRoomName(courseClass.getClassCode() + "-SESSION-" + count)
-                    .build();
+                .courseClass(courseClass)
+                .sessionNumber(count)
+                .sessionDate(currentDate)
+                .startTime(schedule.getStartTime())
+                .endTime(schedule.getEndTime())
+                .classroom(schedule.getDefaultClassroom())
+                .teacher(assignedTeacher)
+                .isSubstitute(false)
+                .originalTeacher(null)
+                .sessionType(SessionType.REGULAR)
+                .status(SessionStatus.SCHEDULED)
+                .livekitRoomName(courseClass.getClassCode() + "-SESSION-" + count)
+                .build();
 
             generatedSessions.add(session);
         }
@@ -178,11 +180,11 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
     @Transactional
     public List<ScheduledSession> generateAndPersistSessions(Long classId, List<ClassSchedule> schedules) {
         CourseClass courseClass = courseClassRepository.findByIdAndIsDeletedFalse(classId)
-                .orElseThrow(() -> new AppException(ErrorCode.CLASS_NOT_FOUND));
+            .orElseThrow(() -> new AppException(ErrorCode.CLASS_NOT_FOUND));
 
         int totalSessions = (courseClass.getCourse() != null && courseClass.getCourse().getTotalSessions() != null)
-                ? courseClass.getCourse().getTotalSessions()
-                : 24;
+            ? courseClass.getCourse().getTotalSessions()
+            : 24;
 
         // 1. Sinh danh sách buổi học tự động
         List<ScheduledSession> sessions = generatePreviewSessions(courseClass, schedules, totalSessions);
@@ -199,19 +201,19 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
             if (session.getClassroom() != null) {
                 conflictValidator.validateRoomCapacity(session.getClassroom(), courseClass.getMaxStudents());
                 conflictValidator.validateRoomAvailability(
-                        session.getClassroom().getId(),
-                        session.getSessionDate(),
-                        session.getStartTime(),
-                        session.getEndTime(),
-                        null);
+                    session.getClassroom().getId(),
+                    session.getSessionDate(),
+                    session.getStartTime(),
+                    session.getEndTime(),
+                    null);
             }
             if (session.getTeacher() != null) {
                 conflictValidator.validateTeacherAvailability(
-                        session.getTeacher().getId(),
-                        session.getSessionDate(),
-                        session.getStartTime(),
-                        session.getEndTime(),
-                        null);
+                    session.getTeacher().getId(),
+                    session.getSessionDate(),
+                    session.getStartTime(),
+                    session.getEndTime(),
+                    null);
             }
         }
 
@@ -238,29 +240,29 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
     @Transactional(readOnly = true)
     public PreviewScheduleResponse previewSchedule(PreviewScheduleRequest request) {
         Course course = courseRepository.findByIdAndIsDeletedFalse(request.getCourseId())
-                .orElseThrow(() -> new AppException(ErrorCode.COURSE_NOT_FOUND));
+            .orElseThrow(() -> new AppException(ErrorCode.COURSE_NOT_FOUND));
 
         int totalSessions = course.getTotalSessions() != null ? course.getTotalSessions() : 24;
 
         CourseClass tempClass = CourseClass.builder()
-                .course(course)
-                .classCode("PREVIEW")
-                .startDate(request.getStartDate())
-                .build();
+            .course(course)
+            .classCode("PREVIEW")
+            .startDate(request.getStartDate())
+            .build();
 
         List<ClassSchedule> scheduleEntities = mapScheduleItemsToEntities(tempClass, request.getSchedules());
         List<ScheduledSession> previewSessions = generatePreviewSessions(tempClass, scheduleEntities, totalSessions);
 
         List<ScheduledSessionResponse> sessionResponses = previewSessions.stream()
-                .map(this::mapSessionToResponse)
-                .collect(Collectors.toList());
+            .map(this::mapSessionToResponse)
+            .collect(Collectors.toList());
 
         LocalDate endDate = previewSessions.get(previewSessions.size() - 1).getSessionDate();
 
         // Trích xuất các ngày lễ đã né trong khoảng thời gian diễn ra khóa học
         Set<Integer> classDaysOfWeek = scheduleEntities.stream()
-                .map(ClassSchedule::getDayOfWeek)
-                .collect(Collectors.toSet());
+            .map(ClassSchedule::getDayOfWeek)
+            .collect(Collectors.toSet());
 
         List<SkippedHolidayDto> skippedHolidays = new ArrayList<>();
         LocalDate scan = request.getStartDate();
@@ -278,37 +280,28 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
                     case 8 -> "Chủ Nhật";
                     default -> "Thứ " + vnDayOfWeek;
                 };
-                skippedHolidays.add(SkippedHolidayDto.builder()
-                        .date(scan)
-                        .holidayName(holidayName)
-                        .reason("Bỏ qua ca học " + dayName)
-                        .build());
+                skippedHolidays.add(scheduleMapper.toSkippedHoliday(scan, holidayName, "Bỏ qua ca học " + dayName));
             }
             scan = scan.plusDays(1);
         }
 
-        return PreviewScheduleResponse.builder()
-                .totalSessions(totalSessions)
-                .startDate(request.getStartDate())
-                .calculatedEndDate(endDate)
-                .sessions(sessionResponses)
-                .skippedHolidays(skippedHolidays)
-                .build();
+        return scheduleMapper.toPreviewResponse(totalSessions, request.getStartDate(), endDate,
+            sessionResponses, skippedHolidays);
     }
 
     @Override
     @Transactional
     public List<ScheduledSessionResponse> getClassSessions(Long classId) {
         CourseClass courseClass = courseClassRepository.findByIdAndIsDeletedFalse(classId)
-                .orElseThrow(() -> new AppException(ErrorCode.CLASS_NOT_FOUND));
+            .orElseThrow(() -> new AppException(ErrorCode.CLASS_NOT_FOUND));
 
         List<ScheduledSession> sessions = scheduledSessionRepository
-                .findByCourseClassIdAndIsDeletedFalseOrderBySessionNumberAsc(classId);
+            .findByCourseClassIdAndIsDeletedFalseOrderBySessionNumberAsc(classId);
 
         // Self-healing: Neu lop chua co buoi hoc nao nhung co schedule_text hoac class_schedules, tu dong sinh buoi hoc
         if (sessions.isEmpty()) {
             List<ClassSchedule> existingSchedules = classScheduleRepository
-                    .findByCourseClassIdAndIsDeletedFalseOrderByDayOfWeekAscStartTimeAsc(classId);
+                .findByCourseClassIdAndIsDeletedFalseOrderByDayOfWeekAscStartTimeAsc(classId);
             if (existingSchedules.isEmpty() && courseClass.getScheduleText() != null && !courseClass.getScheduleText().isBlank()) {
                 Long defaultRoomId = resolveDefaultClassroomId(courseClass.getRoomOrLink());
                 List<ClassScheduleItemRequest> items = parseScheduleTextToItems(courseClass.getScheduleText(), defaultRoomId);
@@ -322,8 +315,8 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
         }
 
         return sessions.stream()
-                .map(this::mapSessionToResponse)
-                .collect(Collectors.toList());
+            .map(this::mapSessionToResponse)
+            .collect(Collectors.toList());
     }
 
     @Override
@@ -336,15 +329,10 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
 
         List<CourseClass> classes = courseClassRepository.findByIsDeletedFalseOrderByStartDateAsc();
         long totalStudents = classes.stream()
-                .mapToLong(c -> c.getCurrentStudents() != null ? c.getCurrentStudents() : 0)
-                .sum();
+            .mapToLong(c -> c.getCurrentStudents() != null ? c.getCurrentStudents() : 0)
+            .sum();
 
-        return ClassKpiStatsResponse.builder()
-                .totalClasses(totalClasses)
-                .openClasses(openClasses)
-                .inProgressClasses(inProgressClasses)
-                .totalStudents(totalStudents)
-                .build();
+        return scheduleMapper.toClassKpiStats(totalClasses, openClasses, inProgressClasses, totalStudents);
     }
 
     @Override
@@ -383,22 +371,22 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
         }
 
         List<ClassSummaryResponse> content = page.getContent().stream()
-                .map(c -> mapClassToSummaryResponse(
-                        c,
-                        completedMap.getOrDefault(c.getId(), 0L),
-                        schedulesMap.getOrDefault(c.getId(), Collections.emptyList()),
-                        firstDateMap.getOrDefault(c.getId(), c.getStartDate())
-                ))
-                .collect(Collectors.toList());
+            .map(c -> mapClassToSummaryResponse(
+                c,
+                completedMap.getOrDefault(c.getId(), 0L),
+                schedulesMap.getOrDefault(c.getId(), Collections.emptyList()),
+                firstDateMap.getOrDefault(c.getId(), c.getStartDate())
+            ))
+            .collect(Collectors.toList());
 
         return PageResponse.<ClassSummaryResponse>builder()
-                .content(content)
-                .pageNumber(page.getNumber())
-                .pageSize(page.getSize())
-                .totalElements(page.getTotalElements())
-                .totalPages(page.getTotalPages())
-                .isLast(page.isLast())
-                .build();
+            .content(content)
+            .pageNumber(page.getNumber())
+            .pageSize(page.getSize())
+            .totalElements(page.getTotalElements())
+            .totalPages(page.getTotalPages())
+            .isLast(page.isLast())
+            .build();
     }
 
     @Override
@@ -406,7 +394,7 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
     public ClassSummaryResponse getClassSummary(Long classId) {
         getSelf().autoTransitionStartedClasses();
         CourseClass courseClass = courseClassRepository.findByIdAndIsDeletedFalse(classId)
-                .orElseThrow(() -> new AppException(ErrorCode.CLASS_NOT_FOUND));
+            .orElseThrow(() -> new AppException(ErrorCode.CLASS_NOT_FOUND));
 
         return mapClassToSummaryResponse(courseClass);
     }
@@ -420,37 +408,37 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
         }
 
         Course course = courseRepository.findByIdAndIsDeletedFalse(request.getCourseId())
-                .orElseThrow(() -> new AppException(ErrorCode.COURSE_NOT_FOUND));
+            .orElseThrow(() -> new AppException(ErrorCode.COURSE_NOT_FOUND));
 
         List<ClassScheduleItemRequest> schedules = resolveCreateClassSchedules(request);
         validateCreateClassRooms(request, schedules);
 
         Account teacher = resolveTeacher(request.getTeacherId());
         String classNameEn = (request.getClassNameEn() != null && !request.getClassNameEn().isBlank())
-                ? request.getClassNameEn().trim()
-                : request.getClassName().trim();
+            ? request.getClassNameEn().trim()
+            : request.getClassName().trim();
 
         String scheduleText = resolveInitialScheduleText(request);
         LocalDate endDate = calculateEndDate(request.getStartDate(), request.getEndDate(), course);
         ClassStatus initialStatus = determineInitialStatus(request.getStartDate());
 
         CourseClass courseClass = CourseClass.builder()
-                .course(course)
-                .teacher(teacher)
-                .teacherId(teacher != null ? teacher.getId() : null)
-                .classCode(trimmedCode)
-                .className(request.getClassName().trim())
-                .classNameEn(classNameEn)
-                .learningFormat(request.getLearningFormat())
-                .scheduleText(scheduleText)
-                .roomOrLink(request.getRoomOrLink())
-                .startDate(request.getStartDate())
-                .endDate(endDate)
-                .maxStudents(request.getMaxStudents())
-                .currentStudents(0)
-                .status(initialStatus)
-                .bannerUrl(request.getBannerUrl() != null && !request.getBannerUrl().isBlank() ? request.getBannerUrl().trim() : null)
-                .build();
+            .course(course)
+            .teacher(teacher)
+            .teacherId(teacher != null ? teacher.getId() : null)
+            .classCode(trimmedCode)
+            .className(request.getClassName().trim())
+            .classNameEn(classNameEn)
+            .learningFormat(request.getLearningFormat())
+            .scheduleText(scheduleText)
+            .roomOrLink(request.getRoomOrLink())
+            .startDate(request.getStartDate())
+            .endDate(endDate)
+            .maxStudents(request.getMaxStudents())
+            .currentStudents(0)
+            .status(initialStatus)
+            .bannerUrl(request.getBannerUrl() != null && !request.getBannerUrl().isBlank() ? request.getBannerUrl().trim() : null)
+            .build();
 
         CourseClass savedClass = courseClassRepository.save(courseClass);
         log.info("Mở lớp học mới thành công: code={}, course={}", savedClass.getClassCode(), course.getCourseCode());
@@ -467,17 +455,17 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
     @Transactional(readOnly = true)
     public String getNextClassCode(Long courseId) {
         Course course = courseRepository.findByIdAndIsDeletedFalse(courseId)
-                .orElseThrow(() -> new AppException(ErrorCode.COURSE_NOT_FOUND));
+            .orElseThrow(() -> new AppException(ErrorCode.COURSE_NOT_FOUND));
         String prefix = course.getCourseCode().trim().toUpperCase() + "-K";
         Pattern pattern = Pattern.compile("^" + Pattern.quote(prefix) + "(\\d+)$", Pattern.CASE_INSENSITIVE);
         int maxSequence = courseClassRepository.findByCourseIdOrderByStartDateAsc(courseId).stream()
-                .map(CourseClass::getClassCode)
-                .filter(Objects::nonNull)
-                .map(pattern::matcher)
-                .filter(Matcher::matches)
-                .mapToInt(matcher -> Integer.parseInt(matcher.group(1)))
-                .max()
-                .orElse(0);
+            .map(CourseClass::getClassCode)
+            .filter(Objects::nonNull)
+            .map(pattern::matcher)
+            .filter(Matcher::matches)
+            .mapToInt(matcher -> Integer.parseInt(matcher.group(1)))
+            .max()
+            .orElse(0);
 
         int sequence = maxSequence + 1;
         String candidate;
@@ -501,8 +489,8 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
                 throw new AppException(ErrorCode.VALIDATION_FAILED, "Vui lòng chọn phòng cho tất cả ca học trực tiếp");
             }
             Classroom room = classroomRepository.findById(schedule.getDefaultClassroomId())
-                    .filter(classroom -> !classroom.isDeleted() && classroom.getStatus() == ClassroomStatus.AVAILABLE)
-                    .orElseThrow(() -> new AppException(ErrorCode.VALIDATION_FAILED, "Phòng học không tồn tại hoặc không khả dụng"));
+                .filter(classroom -> !classroom.isDeleted() && classroom.getStatus() == ClassroomStatus.AVAILABLE)
+                .orElseThrow(() -> new AppException(ErrorCode.VALIDATION_FAILED, "Phòng học không tồn tại hoặc không khả dụng"));
             if (room.getRoomType() != RoomType.OFFLINE) {
                 throw new AppException(ErrorCode.VALIDATION_FAILED, "Vui lòng chọn phòng trực tiếp");
             }
@@ -522,7 +510,7 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
             return null;
         }
         return accountRepository.findById(teacherId)
-                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+            .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
     }
 
     private String resolveInitialScheduleText(CreateClassRequest request) {
@@ -538,8 +526,8 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
             return requestedEndDate;
         }
         int durationWeeks = (course.getDurationWeeks() != null && course.getDurationWeeks() > 0)
-                ? course.getDurationWeeks()
-                : 12;
+            ? course.getDurationWeeks()
+            : 12;
         return startDate.plusWeeks(durationWeeks);
     }
 
@@ -563,7 +551,7 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
     @Transactional
     public ClassSummaryResponse updateClassWithSchedule(Long classId, UpdateClassRequest request) {
         CourseClass courseClass = courseClassRepository.findByIdAndIsDeletedFalse(classId)
-                .orElseThrow(() -> new AppException(ErrorCode.CLASS_NOT_FOUND));
+            .orElseThrow(() -> new AppException(ErrorCode.CLASS_NOT_FOUND));
 
         updateClassFields(courseClass, request);
         courseClassRepository.save(courseClass);
@@ -579,7 +567,7 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
         ClassStatus previousStatus = courseClass.getStatus();
         if (request.getTeacherId() != null) {
             Account teacher = accountRepository.findById(request.getTeacherId())
-                    .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
             courseClass.setTeacher(teacher);
             courseClass.setTeacherId(teacher.getId());
         }
@@ -608,13 +596,13 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
                 int currentStudents = courseClass.getCurrentStudents() == null ? 0 : courseClass.getCurrentStudents();
                 int maxStudents = request.getMaxStudents();
                 targetStatus = currentStudents >= maxStudents
-                        ? ClassStatus.FULL
-                        : registrationWindow.isClosed(newStartDate)
-                                ? ClassStatus.REGISTRATION_CLOSED
-                                : ClassStatus.OPEN;
+                    ? ClassStatus.FULL
+                    : registrationWindow.isClosed(newStartDate)
+                    ? ClassStatus.REGISTRATION_CLOSED
+                    : ClassStatus.OPEN;
             }
         } else if ((targetStatus == null || targetStatus == ClassStatus.OPEN || targetStatus == ClassStatus.FULL)
-                && request.getStartDate() != null && !request.getStartDate().isAfter(registrationWindow.currentTime().toLocalDate())) {
+            && request.getStartDate() != null && !request.getStartDate().isAfter(registrationWindow.currentTime().toLocalDate())) {
             targetStatus = ClassStatus.IN_PROGRESS;
         }
         courseClass.setStatus(targetStatus != null ? targetStatus : courseClass.getStatus());
@@ -635,15 +623,15 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
             getSelf().generateAndPersistSessions(classId, scheduleEntities);
         } else {
             List<ClassSchedule> existing = classScheduleRepository
-                    .findByCourseClassIdAndIsDeletedFalseOrderByDayOfWeekAscStartTimeAsc(classId);
+                .findByCourseClassIdAndIsDeletedFalseOrderByDayOfWeekAscStartTimeAsc(classId);
             if (!existing.isEmpty()) {
                 List<ClassSchedule> scheduleEntities = existing.stream().map(s -> ClassSchedule.builder()
-                        .courseClass(courseClass)
-                        .dayOfWeek(s.getDayOfWeek())
-                        .startTime(s.getStartTime())
-                        .endTime(s.getEndTime())
-                        .defaultClassroom(s.getDefaultClassroom())
-                        .build()).collect(Collectors.toList());
+                    .courseClass(courseClass)
+                    .dayOfWeek(s.getDayOfWeek())
+                    .startTime(s.getStartTime())
+                    .endTime(s.getEndTime())
+                    .defaultClassroom(s.getDefaultClassroom())
+                    .build()).collect(Collectors.toList());
                 getSelf().generateAndPersistSessions(classId, scheduleEntities);
             }
         }
@@ -653,7 +641,7 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
     @Transactional
     public void updateClassStatus(Long classId, ClassStatus status) {
         CourseClass courseClass = courseClassRepository.findByIdAndIsDeletedFalse(classId)
-                .orElseThrow(() -> new AppException(ErrorCode.CLASS_NOT_FOUND));
+            .orElseThrow(() -> new AppException(ErrorCode.CLASS_NOT_FOUND));
         courseClass.setStatus(status);
         courseClassRepository.save(courseClass);
         log.info("Cập nhật trạng thái lớp {}: {}", courseClass.getClassCode(), status);
@@ -663,7 +651,7 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
     @Transactional
     public void deleteClass(Long classId) {
         CourseClass courseClass = courseClassRepository.findByIdAndIsDeletedFalse(classId)
-                .orElseThrow(() -> new AppException(ErrorCode.CLASS_NOT_FOUND));
+            .orElseThrow(() -> new AppException(ErrorCode.CLASS_NOT_FOUND));
 
         if (courseClass.getCurrentStudents() != null && courseClass.getCurrentStudents() > 0) {
             throw new AppException(ErrorCode.CLASS_HAS_ACTIVE_STUDENTS);
@@ -679,9 +667,9 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
     public int autoTransitionStartedClasses() {
         LocalDate today = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
         int updated = courseClassRepository.autoTransitionClassesToStatus(
-                today,
-                List.of(ClassStatus.OPEN, ClassStatus.FULL, ClassStatus.REGISTRATION_CLOSED),
-                ClassStatus.IN_PROGRESS
+            today,
+            List.of(ClassStatus.OPEN, ClassStatus.FULL, ClassStatus.REGISTRATION_CLOSED),
+            ClassStatus.IN_PROGRESS
         );
         if (updated > 0) {
             log.info("Đã tự động chuyển đổi {} lớp học đến ngày khai giảng sang trạng thái IN_PROGRESS (đang dạy)", updated);
@@ -700,23 +688,23 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
     // ===================================================================
 
     private List<ClassSchedule> mapScheduleItemsToEntities(CourseClass courseClass,
-            List<ClassScheduleItemRequest> items) {
+                                                           List<ClassScheduleItemRequest> items) {
         List<ClassSchedule> list = new ArrayList<>();
         for (ClassScheduleItemRequest item : items) {
             Classroom classroom = null;
             if (item.getDefaultClassroomId() != null) {
                 classroom = classroomRepository.findById(item.getDefaultClassroomId())
-                        .filter(c -> !c.isDeleted())
-                        .orElse(null);
+                    .filter(c -> !c.isDeleted())
+                    .orElse(null);
             }
 
             ClassSchedule cs = ClassSchedule.builder()
-                    .courseClass(courseClass)
-                    .dayOfWeek(item.getDayOfWeek())
-                    .startTime(item.getStartTime())
-                    .endTime(item.getEndTime())
-                    .defaultClassroom(classroom)
-                    .build();
+                .courseClass(courseClass)
+                .dayOfWeek(item.getDayOfWeek())
+                .startTime(item.getStartTime())
+                .endTime(item.getEndTime())
+                .defaultClassroom(classroom)
+                .build();
             list.add(cs);
         }
         return list;
@@ -731,81 +719,31 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
     }
 
     private ClassSummaryResponse mapClassToSummaryResponse(
-            CourseClass c,
-            Long completedSessionsOpt,
-            List<ClassSchedule> schedulesOpt,
-            LocalDate firstSessionDateOpt
+        CourseClass c,
+        Long completedSessionsOpt,
+        List<ClassSchedule> schedulesOpt,
+        LocalDate firstSessionDateOpt
     ) {
-        int max = c.getMaxStudents() != null ? c.getMaxStudents() : 0;
-        int current = c.getCurrentStudents() != null ? c.getCurrentStudents() : 0;
-        int remaining = Math.max(0, max - current);
-        double occupancy = max > 0 ? (double) current / max * 100.0 : 0.0;
-
-        String teacherName = resolveTeacherName(c.getTeacher());
         long completedSessions = resolveCompletedSessions(c.getId(), completedSessionsOpt);
-        int totalSessions = resolveTotalSessions(c.getCourse());
         List<ClassScheduleResponse> scheduleResponses = resolveScheduleResponses(c, schedulesOpt);
         LocalDate firstSessionDate = resolveFirstSessionDate(c, firstSessionDateOpt);
-        String bannerUrl = resolveBannerUrl(c);
-
-        return ClassSummaryResponse.builder()
-                .id(c.getId())
-                .courseId(c.getCourse() != null ? c.getCourse().getId() : null)
-                .courseCode(c.getCourse() != null ? c.getCourse().getCourseCode() : null)
-                .courseName(c.getCourse() != null ? c.getCourse().getCourseName() : null)
-                .courseNameEn(c.getCourse() != null ? c.getCourse().getCourseNameEn() : null)
-                .classCode(c.getClassCode())
-                .className(c.getClassName())
-                .classNameEn(c.getClassNameEn())
-                .learningFormat(c.getLearningFormat())
-                .scheduleText(c.getScheduleText())
-                .roomOrLink(c.getRoomOrLink())
-                .bannerUrl(bannerUrl)
-                .startDate(c.getStartDate())
-                .firstSessionDate(firstSessionDate)
-                .endDate(c.getEndDate())
-                .maxStudents(max)
-                .currentStudents(current)
-                .remainingSeats(remaining)
-                .occupancyRate(Math.round(occupancy * 10.0) / 10.0)
-                .status(c.getStatus())
-                .teacherId(c.getTeacherId())
-                .teacherName(teacherName)
-                .completedSessions((int) completedSessions)
-                .totalSessions(totalSessions)
-                .schedules(scheduleResponses)
-                .build();
-    }
-
-    private String resolveTeacherName(Account teacher) {
-        if (teacher == null) {
-            return null;
-        }
-        return teacher.getUserProfile() != null
-                ? teacher.getUserProfile().getFullName()
-                : teacher.getEmail();
+        return scheduleMapper.toClassSummaryResponse(c, completedSessions, firstSessionDate, scheduleResponses);
     }
 
     private long resolveCompletedSessions(Long classId, Long completedSessionsOpt) {
         return completedSessionsOpt != null
-                ? completedSessionsOpt
-                : scheduledSessionRepository.countByCourseClassIdAndStatusAndIsDeletedFalse(classId, SessionStatus.COMPLETED);
-    }
-
-    private int resolveTotalSessions(Course course) {
-        return (course != null && course.getTotalSessions() != null)
-                ? course.getTotalSessions()
-                : 24;
+            ? completedSessionsOpt
+            : scheduledSessionRepository.countByCourseClassIdAndStatusAndIsDeletedFalse(classId, SessionStatus.COMPLETED);
     }
 
     private List<ClassScheduleResponse> resolveScheduleResponses(CourseClass c, List<ClassSchedule> schedulesOpt) {
         List<ClassSchedule> schedules = schedulesOpt != null
-                ? schedulesOpt
-                : classScheduleRepository.findByCourseClassIdAndIsDeletedFalseOrderByDayOfWeekAscStartTimeAsc(c.getId());
+            ? schedulesOpt
+            : classScheduleRepository.findByCourseClassIdAndIsDeletedFalseOrderByDayOfWeekAscStartTimeAsc(c.getId());
 
         List<ClassScheduleResponse> scheduleResponses = schedules.stream()
-                .map(this::mapScheduleToResponse)
-                .collect(Collectors.toList());
+            .map(this::mapScheduleToResponse)
+            .collect(Collectors.toList());
 
         if (scheduleResponses.isEmpty() && c.getScheduleText() != null && !c.getScheduleText().isBlank()) {
             scheduleResponses = parseScheduleTextToResponses(c.getScheduleText());
@@ -814,31 +752,16 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
     }
 
     private ClassScheduleResponse mapScheduleToResponse(ClassSchedule s) {
-        return ClassScheduleResponse.builder()
-                .id(s.getId())
-                .dayOfWeek(s.getDayOfWeek())
-                .startTime(s.getStartTime())
-                .endTime(s.getEndTime())
-                .classroomId(s.getDefaultClassroom() != null ? s.getDefaultClassroom().getId() : null)
-                .classroomCode(s.getDefaultClassroom() != null ? s.getDefaultClassroom().getCode() : null)
-                .classroomCampus(s.getDefaultClassroom() != null ? s.getDefaultClassroom().getCampus() : null)
-                .build();
+        return scheduleMapper.toScheduleResponse(s);
     }
 
     private LocalDate resolveFirstSessionDate(CourseClass c, LocalDate firstSessionDateOpt) {
         return firstSessionDateOpt != null
-                ? firstSessionDateOpt
-                : scheduledSessionRepository
-                        .findFirstByCourseClassIdAndIsDeletedFalseOrderBySessionNumberAsc(c.getId())
-                        .map(ScheduledSession::getSessionDate)
-                        .orElse(c.getStartDate());
-    }
-
-    private String resolveBannerUrl(CourseClass c) {
-        if (c.getBannerUrl() != null && !c.getBannerUrl().isBlank()) {
-            return c.getBannerUrl();
-        }
-        return c.getCourse() != null ? c.getCourse().getBannerUrl() : null;
+            ? firstSessionDateOpt
+            : scheduledSessionRepository
+            .findFirstByCourseClassIdAndIsDeletedFalseOrderBySessionNumberAsc(c.getId())
+            .map(ScheduledSession::getSessionDate)
+            .orElse(c.getStartDate());
     }
 
     private String buildScheduleText(List<ClassScheduleItemRequest> items) {
@@ -860,7 +783,7 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
         sb.append(String.join("-", days));
         if (!items.isEmpty()) {
             sb.append(" (").append(items.get(0).getStartTime()).append(" - ").append(items.get(0).getEndTime())
-                    .append(")");
+                .append(")");
         }
         return sb.toString();
     }
@@ -873,7 +796,7 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
         LocalTime startTime = LocalTime.of(18, 0);
         LocalTime endTime = LocalTime.of(20, 0);
         Matcher timeMatcher = Pattern
-                .compile("(\\d{1,2}:\\d{2})\\s*[-–]\\s*(\\d{1,2}:\\d{2})").matcher(text);
+            .compile("(\\d{1,2}:\\d{2})\\s*[-–]\\s*(\\d{1,2}:\\d{2})").matcher(text);
         if (timeMatcher.find()) {
             String s1 = timeMatcher.group(1).length() == 4 ? "0" + timeMatcher.group(1) : timeMatcher.group(1);
             String s2 = timeMatcher.group(2).length() == 4 ? "0" + timeMatcher.group(2) : timeMatcher.group(2);
@@ -885,7 +808,7 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
         List<Integer> days = new ArrayList<>();
 
         if (Pattern.compile("chủ nhật|cn", Pattern.CASE_INSENSITIVE).matcher(dayPart)
-                .find()) {
+            .find()) {
             days.add(8);
         }
 
@@ -902,12 +825,8 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
         final LocalTime finalStart = startTime;
         final LocalTime finalEnd = endTime;
         return days.stream()
-                .map(d -> ClassScheduleResponse.builder()
-                        .dayOfWeek(d)
-                        .startTime(finalStart)
-                        .endTime(finalEnd)
-                        .build())
-                .collect(Collectors.toList());
+            .map(d -> scheduleMapper.toScheduleResponse(d, finalStart, finalEnd))
+            .collect(Collectors.toList());
     }
 
     @Override
@@ -921,16 +840,16 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
             List<Classroom> allRooms = classroomRepository.findByIsDeletedFalseOrderByCampusAscCodeAsc();
             for (Classroom room : allRooms) {
                 if (trimmed.toLowerCase().contains(room.getCode().toLowerCase())
-                        || room.getCode().toLowerCase().contains(trimmed.toLowerCase())) {
+                    || room.getCode().toLowerCase().contains(trimmed.toLowerCase())) {
                     return room.getId();
                 }
             }
         }
         return classroomRepository.findByIsDeletedFalseOrderByCampusAscCodeAsc().stream()
-                .filter(r -> r.getStatus() == ClassroomStatus.AVAILABLE)
-                .map(Classroom::getId)
-                .findFirst()
-                .orElse(null);
+            .filter(r -> r.getStatus() == ClassroomStatus.AVAILABLE)
+            .map(Classroom::getId)
+            .findFirst()
+            .orElse(null);
     }
 
     @Override
@@ -942,7 +861,7 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
         LocalTime startTime = LocalTime.of(18, 0);
         LocalTime endTime = LocalTime.of(20, 0);
         Matcher timeMatcher = Pattern
-                .compile("(\\d{1,2}:\\d{2})\\s*[-–]\\s*(\\d{1,2}:\\d{2})").matcher(text);
+            .compile("(\\d{1,2}:\\d{2})\\s*[-–]\\s*(\\d{1,2}:\\d{2})").matcher(text);
         if (timeMatcher.find()) {
             String s1 = timeMatcher.group(1).length() == 4 ? "0" + timeMatcher.group(1) : timeMatcher.group(1);
             String s2 = timeMatcher.group(2).length() == 4 ? "0" + timeMatcher.group(2) : timeMatcher.group(2);
@@ -954,7 +873,7 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
         List<Integer> days = new ArrayList<>();
 
         if (Pattern.compile("chủ nhật|cn", Pattern.CASE_INSENSITIVE).matcher(dayPart)
-                .find()) {
+            .find()) {
             days.add(8);
         }
 
@@ -975,20 +894,20 @@ public class ClassSessionSchedulerServiceImpl implements ClassSessionSchedulerSe
         final LocalTime finalStart = startTime;
         final LocalTime finalEnd = endTime;
         return days.stream()
-                .map(d -> ClassScheduleItemRequest.builder()
-                        .dayOfWeek(d)
-                        .startTime(finalStart)
-                        .endTime(finalEnd)
-                        .defaultClassroomId(defaultClassroomId)
-                        .build())
-                .collect(Collectors.toList());
+            .map(d -> ClassScheduleItemRequest.builder()
+                .dayOfWeek(d)
+                .startTime(finalStart)
+                .endTime(finalEnd)
+                .defaultClassroomId(defaultClassroomId)
+                .build())
+            .collect(Collectors.toList());
     }
 
     @Override
     @Transactional
     public List<ScheduledSession> generateSessionsForClass(Long classId, List<ClassScheduleItemRequest> scheduleItems) {
         CourseClass courseClass = courseClassRepository.findByIdAndIsDeletedFalse(classId)
-                .orElseThrow(() -> new AppException(ErrorCode.CLASS_NOT_FOUND));
+            .orElseThrow(() -> new AppException(ErrorCode.CLASS_NOT_FOUND));
 
         List<ClassSchedule> scheduleEntities = mapScheduleItemsToEntities(courseClass, scheduleItems);
         return getSelf().generateAndPersistSessions(classId, scheduleEntities);

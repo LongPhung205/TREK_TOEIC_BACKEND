@@ -57,9 +57,9 @@ public class EmailServiceImpl implements EmailService {
 
             MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(
-                    message,
-                    MimeMessageHelper.MULTIPART_MODE_MIXED_RELATED,
-                    StandardCharsets.UTF_8.name()
+                message,
+                MimeMessageHelper.MULTIPART_MODE_MIXED_RELATED,
+                StandardCharsets.UTF_8.name()
             );
 
             String subject = MessageUtils.getMessage("email.otp.subject", null, targetLocale);
@@ -92,9 +92,13 @@ public class EmailServiceImpl implements EmailService {
             MimeMessageHelper helper = new MimeMessageHelper(message, false, StandardCharsets.UTF_8.name());
             helper.setFrom(fromEmail, fromName);
             helper.setTo(toEmail);
-            helper.setSubject(targetLocale.getLanguage().equals("vi")
+            String subject = MessageUtils.getMessage("email.google_link.subject", null, targetLocale);
+            if (subject == null || subject.equals("email.google_link.subject")) {
+                subject = targetLocale.getLanguage().equals("vi")
                     ? "[TREK TOEIC] Xác nhận liên kết tài khoản Google"
-                    : "[TREK TOEIC] Confirm your Google account link");
+                    : "[TREK TOEIC] Confirm your Google account link";
+            }
+            helper.setSubject(subject);
             helper.setText(html, true);
             mailSender.send(message);
         } catch (Exception ex) {
@@ -123,9 +127,9 @@ public class EmailServiceImpl implements EmailService {
 
             MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(
-                    message,
-                    MimeMessageHelper.MULTIPART_MODE_MIXED_RELATED,
-                    StandardCharsets.UTF_8.name()
+                message,
+                MimeMessageHelper.MULTIPART_MODE_MIXED_RELATED,
+                StandardCharsets.UTF_8.name()
             );
 
             String subject = MessageUtils.getMessage("email.reset.subject", null, targetLocale);
@@ -167,9 +171,9 @@ public class EmailServiceImpl implements EmailService {
 
             MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(
-                    message,
-                    MimeMessageHelper.MULTIPART_MODE_MIXED_RELATED,
-                    StandardCharsets.UTF_8.name()
+                message,
+                MimeMessageHelper.MULTIPART_MODE_MIXED_RELATED,
+                StandardCharsets.UTF_8.name()
             );
 
             String subject = MessageUtils.getMessage("email.password_changed.subject", null, targetLocale);
@@ -192,14 +196,14 @@ public class EmailServiceImpl implements EmailService {
     @Async
     @Override
     public void sendEnrollmentHoldEmail(
-            String toEmail,
-            String studentName,
-            String enrollmentCode,
-            String courseName,
-            String className,
-            String scheduleText,
-            BigDecimal finalFee,
-            LocalDateTime holdExpiresAt
+        String toEmail,
+        String studentName,
+        String enrollmentCode,
+        String courseName,
+        String className,
+        String scheduleText,
+        BigDecimal finalFee,
+        LocalDateTime holdExpiresAt
     ) {
         sendEnrollmentHoldEmail(toEmail, studentName, enrollmentCode, courseName, className, scheduleText, finalFee, holdExpiresAt, DEFAULT_LOCALE);
     }
@@ -207,15 +211,15 @@ public class EmailServiceImpl implements EmailService {
     @Async
     @Override
     public void sendEnrollmentHoldEmail(
-            String toEmail,
-            String studentName,
-            String enrollmentCode,
-            String courseName,
-            String className,
-            String scheduleText,
-            BigDecimal finalFee,
-            LocalDateTime holdExpiresAt,
-            Locale locale
+        String toEmail,
+        String studentName,
+        String enrollmentCode,
+        String courseName,
+        String className,
+        String scheduleText,
+        BigDecimal finalFee,
+        LocalDateTime holdExpiresAt,
+        Locale locale
     ) {
         Locale targetLocale = (locale != null) ? locale : DEFAULT_LOCALE;
         log.info("Sending enrollment hold confirmation email for code {} to {} with locale {}", enrollmentCode, toEmail, targetLocale);
@@ -238,9 +242,9 @@ public class EmailServiceImpl implements EmailService {
 
             MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(
-                    message,
-                    MimeMessageHelper.MULTIPART_MODE_MIXED_RELATED,
-                    StandardCharsets.UTF_8.name()
+                message,
+                MimeMessageHelper.MULTIPART_MODE_MIXED_RELATED,
+                StandardCharsets.UTF_8.name()
             );
 
             helper.setFrom(fromEmail, fromName);

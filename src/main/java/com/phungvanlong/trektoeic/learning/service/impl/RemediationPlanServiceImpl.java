@@ -24,6 +24,7 @@ import com.phungvanlong.trektoeic.learning.entity.RemediationPlanDay;
 import com.phungvanlong.trektoeic.learning.entity.RemediationPlanDayStatus;
 import com.phungvanlong.trektoeic.learning.entity.RemediationPlanDayType;
 import com.phungvanlong.trektoeic.learning.entity.RemediationPlanStatus;
+import com.phungvanlong.trektoeic.learning.mapper.LearningMapper;
 import com.phungvanlong.trektoeic.learning.repository.RemediationPlanDayRepository;
 import com.phungvanlong.trektoeic.learning.repository.RemediationPlanRepository;
 import com.phungvanlong.trektoeic.learning.service.RemediationPlanService;
@@ -65,19 +66,20 @@ public class RemediationPlanServiceImpl implements RemediationPlanService {
     private final TestQuestionRepository testQuestionRepository;
     private final ToeicTestRepository testRepository;
     private final StudentExamService studentExamService;
+    private final LearningMapper learningMapper;
 
     @Override
     @Transactional
     public RemediationPlanResponse createPlan(CreateRemediationPlanRequest request) {
         Long accountId = SecurityUtils.getCurrentUserId();
         ExamAttempt baseline = attemptRepository.findByIdAndAccountId(request.getBaselineAttemptId(), accountId)
-                .orElseThrow(() -> new AppException(ErrorCode.ATTEMPT_NOT_FOUND));
+            .orElseThrow(() -> new AppException(ErrorCode.ATTEMPT_NOT_FOUND));
         if (baseline.getStatus() != AttemptStatus.COMPLETED) {
             throw new AppException(ErrorCode.ATTEMPT_NOT_COMPLETED);
         }
 
         Account account = accountRepository.findById(accountId)
-                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+            .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
         AttemptDiagnosticResponse diagnostic = studentExamService.getAttemptDiagnostic(baseline.getId());
         List<DiagnosticGroupDto> priorities = diagnostic.getWrongGroups();
 
@@ -131,12 +133,12 @@ public class RemediationPlanServiceImpl implements RemediationPlanService {
     public List<RemediationPlanResponse> getMyPlans() {
         Long accountId = SecurityUtils.getCurrentUserId();
         return planRepository.findByAccount_IdAndIsDeletedFalseOrderByCreatedAtDesc(accountId).stream()
-                .map(plan -> {
-                    synchronizeProgress(plan);
-                    AttemptDiagnosticResponse baseline = studentExamService.getAttemptDiagnostic(plan.getBaselineAttempt().getId());
-                    return toResponse(plan, baseline);
-                })
-                .toList();
+            .map(plan -> {
+                synchronizeProgress(plan);
+                AttemptDiagnosticResponse baseline = studentExamService.getAttemptDiagnostic(plan.getBaselineAttempt().getId());
+                return toResponse(plan, baseline);
+            })
+            .toList();
     }
 
     @Override
@@ -147,14 +149,14 @@ public class RemediationPlanServiceImpl implements RemediationPlanService {
         synchronizeProgress(plan);
         List<RemediationPlanDay> days = dayRepository.findByPlan_IdAndIsDeletedFalseOrderByDayNumberAsc(planId);
         RemediationPlanDay day = days.stream().filter(candidate -> candidate.getDayNumber().equals(dayNumber))
-                .findFirst().orElseThrow(() -> new AppException(ErrorCode.REMEDIATION_DAY_NOT_AVAILABLE));
+            .findFirst().orElseThrow(() -> new AppException(ErrorCode.REMEDIATION_DAY_NOT_AVAILABLE));
 
         if (day.getAttempt() != null && day.getAttempt().getStatus() == AttemptStatus.IN_PROGRESS) {
             return sessionResponse(planId, day, studentExamService.getInProgressAttemptStart(day.getAttempt().getId()));
         }
         if (plan.getStatus() == RemediationPlanStatus.COMPLETED
-                || day.getStatus() == RemediationPlanDayStatus.COMPLETED
-                || !Integer.valueOf(nextDayNumber(days)).equals(dayNumber)) {
+            || day.getStatus() == RemediationPlanDayStatus.COMPLETED
+            || !Integer.valueOf(nextDayNumber(days)).equals(dayNumber)) {
             throw new AppException(ErrorCode.REMEDIATION_DAY_NOT_AVAILABLE);
         }
 
@@ -172,7 +174,7 @@ public class RemediationPlanServiceImpl implements RemediationPlanService {
         }
 
         ExamAttempt savedAttempt = attemptRepository.findByIdAndAccountId(attempt.getAttemptId(), accountId)
-                .orElseThrow(() -> new AppException(ErrorCode.ATTEMPT_NOT_FOUND));
+            .orElseThrow(() -> new AppException(ErrorCode.ATTEMPT_NOT_FOUND));
         day.setAttempt(savedAttempt);
         day.setStatus(RemediationPlanDayStatus.IN_PROGRESS);
         dayRepository.save(day);
@@ -181,22 +183,22 @@ public class RemediationPlanServiceImpl implements RemediationPlanService {
 
     private RemediationPlan getOwnedPlan(Long planId, Long accountId) {
         return planRepository.findByIdAndAccount_IdAndIsDeletedFalse(planId, accountId)
-                .orElseThrow(() -> new AppException(ErrorCode.ACCESS_DENIED));
+            .orElseThrow(() -> new AppException(ErrorCode.ACCESS_DENIED));
     }
 
     private int nextDayNumber(List<RemediationPlanDay> days) {
         return days.stream()
-                .filter(day -> day.getStatus() != RemediationPlanDayStatus.COMPLETED)
-                .map(RemediationPlanDay::getDayNumber)
-                .min(Integer::compareTo)
-                .orElse(Integer.MAX_VALUE);
+            .filter(day -> day.getStatus() != RemediationPlanDayStatus.COMPLETED)
+            .map(RemediationPlanDay::getDayNumber)
+            .min(Integer::compareTo)
+            .orElse(Integer.MAX_VALUE);
     }
 
     private List<DiagnosticGroupDto> synchronizeProgress(RemediationPlan plan) {
         List<RemediationPlanDay> days = dayRepository
-                .findByPlan_IdAndIsDeletedFalseOrderByDayNumberAsc(plan.getId());
+            .findByPlan_IdAndIsDeletedFalseOrderByDayNumberAsc(plan.getId());
         List<DiagnosticGroupDto> priorities = studentExamService
-                .getAttemptDiagnostic(plan.getBaselineAttempt().getId()).getWrongGroups();
+            .getAttemptDiagnostic(plan.getBaselineAttempt().getId()).getWrongGroups();
         Set<GroupKey> mastered = new HashSet<>();
         int nextPriorityIndex = 0;
 
@@ -206,8 +208,8 @@ public class RemediationPlanServiceImpl implements RemediationPlanService {
                 List<ExamAnswer> answers = answerRepository.findByAttemptId(attempt.getId());
                 int answered = (int) answers.stream().filter(RemediationPlanServiceImpl::wasAnswered).count();
                 int correct = (int) answers.stream()
-                        .filter(answer -> RemediationPlanServiceImpl.wasAnswered(answer)
-                                && Boolean.TRUE.equals(answer.getIsCorrect())).count();
+                    .filter(answer -> RemediationPlanServiceImpl.wasAnswered(answer)
+                        && Boolean.TRUE.equals(answer.getIsCorrect())).count();
                 day.setAnsweredCount(answered);
                 day.setCorrectCount(correct);
                 day.setStatus(RemediationPlanDayStatus.COMPLETED);
@@ -246,14 +248,14 @@ public class RemediationPlanServiceImpl implements RemediationPlanService {
                 } else {
                     applyFocus(day, focus);
                     nextPriorityIndex = (indexOf(priorities, GroupKey.of(focus), nextPriorityIndex) + 1)
-                            % priorities.size();
+                        % priorities.size();
                 }
             }
             dayRepository.save(day);
         }
 
         boolean complete = !days.isEmpty()
-                && days.stream().allMatch(day -> day.getStatus() == RemediationPlanDayStatus.COMPLETED);
+            && days.stream().allMatch(day -> day.getStatus() == RemediationPlanDayStatus.COMPLETED);
         plan.setStatus(complete ? RemediationPlanStatus.COMPLETED : RemediationPlanStatus.ACTIVE);
         planRepository.save(plan);
         return priorities == null ? List.of() : priorities;
@@ -261,18 +263,18 @@ public class RemediationPlanServiceImpl implements RemediationPlanService {
 
     private List<DiagnosticGroupDto> latestPriorities(RemediationPlan plan, List<RemediationPlanDay> days) {
         RemediationPlanDay latestCompletedFullTest = days.stream()
-                .filter(day -> day.getDayType() == RemediationPlanDayType.FULL_TEST
-                        && day.getAttempt() != null
-                        && day.getAttempt().getStatus() == AttemptStatus.COMPLETED)
-                .max(Comparator.comparing(RemediationPlanDay::getDayNumber))
-                .orElse(null);
+            .filter(day -> day.getDayType() == RemediationPlanDayType.FULL_TEST
+                && day.getAttempt() != null
+                && day.getAttempt().getStatus() == AttemptStatus.COMPLETED)
+            .max(Comparator.comparing(RemediationPlanDay::getDayNumber))
+            .orElse(null);
         Long attemptId = latestCompletedFullTest == null
-                ? plan.getBaselineAttempt().getId() : latestCompletedFullTest.getAttempt().getId();
+            ? plan.getBaselineAttempt().getId() : latestCompletedFullTest.getAttempt().getId();
         return studentExamService.getAttemptDiagnostic(attemptId).getWrongGroups();
     }
 
     private static DiagnosticGroupDto nextFocus(List<DiagnosticGroupDto> priorities, Set<GroupKey> mastered,
-                                                  int startIndex) {
+                                                int startIndex) {
         if (priorities == null || priorities.isEmpty()) return null;
         for (int offset = 0; offset < priorities.size(); offset++) {
             DiagnosticGroupDto group = priorities.get((startIndex + offset) % priorities.size());
@@ -313,16 +315,16 @@ public class RemediationPlanServiceImpl implements RemediationPlanService {
                                                  List<DiagnosticGroupDto> priorities) {
         Set<Long> excluded = new HashSet<>();
         answerRepository.findByAttemptId(plan.getBaselineAttempt().getId()).stream()
-                .map(answer -> answer.getQuestion().getId()).forEach(excluded::add);
+            .map(answer -> answer.getQuestion().getId()).forEach(excluded::add);
         for (RemediationPlanDay previous : days) {
             if (previous.getDayNumber() >= day.getDayNumber() || previous.getAttempt() == null
-                    || previous.getAttempt().getMode() != AttemptMode.PRACTICE_REMEDIATION) continue;
+                || previous.getAttempt().getMode() != AttemptMode.PRACTICE_REMEDIATION) continue;
             parseStoredIds(previous.getAttempt().getPracticeQuestionIds()).forEach(excluded::add);
         }
 
         if (day.getFocusPartNumber() != null) {
             List<Question> candidates = testQuestionRepository.findPublishedPracticeQuestions(TestStatus.PUBLISHED,
-                    day.getFocusPartNumber(), day.getFocusQuestionType(), day.getFocusTopicTag());
+                day.getFocusPartNumber(), day.getFocusQuestionType(), day.getFocusTopicTag());
             return chooseFresh(candidates, excluded).stream().map(Question::getId).toList();
         }
         return selectWeightedReviewQuestions(priorities, excluded).stream().map(Question::getId).toList();
@@ -331,14 +333,14 @@ public class RemediationPlanServiceImpl implements RemediationPlanService {
     private List<Question> selectWeightedReviewQuestions(List<DiagnosticGroupDto> priorities, Set<Long> excluded) {
         if (priorities == null || priorities.isEmpty()) {
             return chooseFresh(testQuestionRepository.findAllPublishedLibraryQuestions(TestStatus.PUBLISHED), excluded)
-                    .stream().limit(SESSION_QUESTION_LIMIT).toList();
+                .stream().limit(SESSION_QUESTION_LIMIT).toList();
         }
         List<List<Question>> groups = new ArrayList<>();
         Set<Long> seen = new HashSet<>();
         List<Question> freshUnion = new ArrayList<>();
         for (DiagnosticGroupDto priority : priorities) {
             List<Question> candidates = testQuestionRepository.findPublishedPracticeQuestions(TestStatus.PUBLISHED,
-                    priority.getPartNumber(), priority.getQuestionType(), priority.getTopicTag());
+                priority.getPartNumber(), priority.getQuestionType(), priority.getTopicTag());
             List<Question> distinct = candidates.stream().filter(question -> seen.add(question.getId())).toList();
             groups.add(distinct);
             freshUnion.addAll(distinct.stream().filter(question -> !excluded.contains(question.getId())).toList());
@@ -362,8 +364,9 @@ public class RemediationPlanServiceImpl implements RemediationPlanService {
         List<Integer> byRemainder = new ArrayList<>();
         for (int index = 0; index < priorities.size(); index++) byRemainder.add(index);
         byRemainder.sort(Comparator.comparingDouble((Integer index) -> remainder[index]).reversed()
-                .thenComparingInt(Integer::intValue));
-        for (int index = 0; allocated < target; index++, allocated++) quota[byRemainder.get(index % byRemainder.size())]++;
+            .thenComparingInt(Integer::intValue));
+        for (int index = 0; allocated < target; index++, allocated++)
+            quota[byRemainder.get(index % byRemainder.size())]++;
 
         LinkedHashMap<Long, Question> selected = new LinkedHashMap<>();
         for (int index = 0; index < groups.size(); index++) {
@@ -411,79 +414,53 @@ public class RemediationPlanServiceImpl implements RemediationPlanService {
     private ToeicTest selectFullTest(Long accountId, List<RemediationPlanDay> days) {
         List<ToeicTest> published = testRepository.findByStatusAndTestTypeAndIsDeletedFalseOrderByIdAsc(
                 TestStatus.PUBLISHED, TestType.FULL_TEST).stream()
-                .filter(test -> testQuestionRepository.countByTestId(test.getId()) > 0)
-                .toList();
+            .filter(test -> testQuestionRepository.countByTestId(test.getId()) > 0)
+            .toList();
         if (published.isEmpty()) throw new AppException(ErrorCode.REMEDIATION_SESSION_UNAVAILABLE);
 
         List<Long> testIds = published.stream().map(ToeicTest::getId).toList();
         Map<Long, LocalDateTime> lastUsed = new HashMap<>();
         attemptRepository.findByAccountIdAndTestIdInOrderByStartedAtDesc(accountId, testIds)
-                .forEach(attempt -> lastUsed.putIfAbsent(attempt.getTest().getId(), attempt.getStartedAt()));
+            .forEach(attempt -> lastUsed.putIfAbsent(attempt.getTest().getId(), attempt.getStartedAt()));
         Set<Long> planTests = days.stream()
-                .filter(day -> day.getAttempt() != null && day.getDayType() == RemediationPlanDayType.FULL_TEST)
-                .map(day -> day.getAttempt().getTest().getId())
-                .collect(Collectors.toSet());
+            .filter(day -> day.getAttempt() != null && day.getDayType() == RemediationPlanDayType.FULL_TEST)
+            .map(day -> day.getAttempt().getTest().getId())
+            .collect(Collectors.toSet());
         for (ToeicTest test : published) {
             if (!lastUsed.containsKey(test.getId()) && !planTests.contains(test.getId())) return test;
         }
         return published.stream()
-                .min(Comparator.comparing(test -> lastUsed.getOrDefault(test.getId(),
-                        LocalDateTime.MIN)))
-                .orElseThrow(() -> new AppException(ErrorCode.REMEDIATION_SESSION_UNAVAILABLE));
+            .min(Comparator.comparing(test -> lastUsed.getOrDefault(test.getId(),
+                LocalDateTime.MIN)))
+            .orElseThrow(() -> new AppException(ErrorCode.REMEDIATION_SESSION_UNAVAILABLE));
     }
 
     private static List<Long> parseStoredIds(String value) {
         if (value == null || value.isBlank()) return List.of();
         return Arrays.stream(value.split(","))
-                .map(String::trim)
-                .filter(id -> !id.isEmpty())
-                .map(Long::parseLong)
-                .toList();
+            .map(String::trim)
+            .filter(id -> !id.isEmpty())
+            .map(Long::parseLong)
+            .toList();
     }
 
     private static boolean wasAnswered(ExamAnswer answer) {
         return answer.getSelectedOption() != null && !answer.getSelectedOption().isBlank();
     }
 
-    private static PlanSessionStartResponse sessionResponse(Long planId, RemediationPlanDay day,
-                                                             AttemptStartResponse attempt) {
-        return PlanSessionStartResponse.builder()
-                .planId(planId)
-                .dayNumber(day.getDayNumber())
-                .attempt(attempt)
-                .build();
+    private PlanSessionStartResponse sessionResponse(Long planId, RemediationPlanDay day,
+                                                     AttemptStartResponse attempt) {
+        return learningMapper.toSessionStartResponse(planId, day, attempt);
     }
 
-    private static RemediationPlanResponse toResponse(RemediationPlan plan, AttemptDiagnosticResponse diagnostic) {
+    private RemediationPlanResponse toResponse(RemediationPlan plan, AttemptDiagnosticResponse diagnostic) {
         List<RemediationPlanDayResponse> days = plan.getDays().stream().map(day -> {
             int answered = day.getAnsweredCount() == null ? 0 : day.getAnsweredCount();
             int correct = day.getCorrectCount() == null ? 0 : day.getCorrectCount();
             double accuracy = answered == 0 ? 0.0 : Math.round(correct * 1000.0 / answered) / 10.0;
-            return RemediationPlanDayResponse.builder()
-                    .id(day.getId())
-                    .dayNumber(day.getDayNumber())
-                    .dayType(day.getDayType())
-                    .focusPartNumber(day.getFocusPartNumber())
-                    .focusQuestionType(day.getFocusQuestionType())
-                    .focusTopicTag(day.getFocusTopicTag())
-                    .focusLabel(day.getFocusLabel())
-                    .attemptId(day.getAttempt() == null ? null : day.getAttempt().getId())
-                    .status(day.getStatus())
-                    .answeredCount(answered)
-                    .correctCount(correct)
-                    .accuracyPercentage(accuracy)
-                    .mastered(day.isMastered())
-                    .build();
+            return learningMapper.toPlanDayResponse(day, answered, correct, accuracy);
         }).toList();
-        return RemediationPlanResponse.builder()
-                .id(plan.getId())
-                .baselineAttemptId(plan.getBaselineAttempt().getId())
-                .baselineTestTitle(plan.getBaselineAttempt().getTest().getTitle())
-                .targetDays(plan.getTargetDays())
-                .status(plan.getStatus())
-                .baselineWrongGroups(diagnostic.getWrongGroups())
-                .days(days)
-                .build();
+        return learningMapper.toPlanResponse(plan, diagnostic, days);
     }
 
     private record GroupKey(Short partNumber, String questionType, String topicTag) {

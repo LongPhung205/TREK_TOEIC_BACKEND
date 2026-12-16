@@ -10,6 +10,7 @@ import com.phungvanlong.trektoeic.live.dto.response.LiveQuizResponse;
 import com.phungvanlong.trektoeic.live.entity.LiveRoom;
 import com.phungvanlong.trektoeic.live.entity.LiveToeicQuiz;
 import com.phungvanlong.trektoeic.live.entity.LiveToeicQuizAnswer;
+import com.phungvanlong.trektoeic.live.mapper.LiveMapper;
 import com.phungvanlong.trektoeic.live.repository.LiveRoomRepository;
 import com.phungvanlong.trektoeic.live.repository.LiveToeicQuizAnswerRepository;
 import com.phungvanlong.trektoeic.live.repository.LiveToeicQuizRepository;
@@ -28,19 +29,22 @@ public class LiveQuizService {
     private final LiveRoomRepository liveRoomRepository;
     private final LiveToeicQuizRepository quizRepository;
     private final LiveToeicQuizAnswerRepository answerRepository;
+    private final LiveMapper liveMapper;
 
     public LiveQuizService(LiveRoomRepository liveRoomRepository,
                            LiveToeicQuizRepository quizRepository,
-                           LiveToeicQuizAnswerRepository answerRepository) {
+                           LiveToeicQuizAnswerRepository answerRepository,
+                           LiveMapper liveMapper) {
         this.liveRoomRepository = liveRoomRepository;
         this.quizRepository = quizRepository;
         this.answerRepository = answerRepository;
+        this.liveMapper = liveMapper;
     }
 
     @Transactional
     public LiveQuizResponse createQuiz(Long roomId, Long teacherId, CreateLiveQuizRequest request) {
         LiveRoom room = liveRoomRepository.findById(roomId)
-                .orElseThrow(() -> new AppException(ErrorCode.LIVE_ROOM_NOT_FOUND));
+            .orElseThrow(() -> new AppException(ErrorCode.LIVE_ROOM_NOT_FOUND));
 
         if (!room.getHostUserId().equals(teacherId)) {
             log.warn("User {} attempted to create quiz in room {} without host permission", teacherId, roomId);
@@ -60,17 +64,17 @@ public class LiveQuizService {
         liveRoomRepository.save(room);
 
         LiveToeicQuiz quiz = LiveToeicQuiz.builder()
-                .roomId(roomId)
-                .partNumber(request.getPartNumber() != null ? request.getPartNumber() : (short) 1)
-                .questionText(request.getQuestionText())
-                .audioUrl(request.getAudioUrl())
-                .optionA(request.getOptionA())
-                .optionB(request.getOptionB())
-                .optionC(request.getOptionC())
-                .optionD(request.getOptionD())
-                .correctOption(request.getCorrectOption().toUpperCase())
-                .quizStatus("ACTIVE")
-                .build();
+            .roomId(roomId)
+            .partNumber(request.getPartNumber() != null ? request.getPartNumber() : (short) 1)
+            .questionText(request.getQuestionText())
+            .audioUrl(request.getAudioUrl())
+            .optionA(request.getOptionA())
+            .optionB(request.getOptionB())
+            .optionC(request.getOptionC())
+            .optionD(request.getOptionD())
+            .correctOption(request.getCorrectOption().toUpperCase())
+            .quizStatus("ACTIVE")
+            .build();
 
         LiveToeicQuiz saved = quizRepository.save(quiz);
         log.info("Created active TOEIC quiz {} for room {}", saved.getId(), roomId);
@@ -81,7 +85,7 @@ public class LiveQuizService {
     @Transactional
     public LiveQuizAnswerResponse submitAnswer(Long roomId, Long quizId, Long studentId, SubmitQuizAnswerRequest request) {
         LiveToeicQuiz quiz = quizRepository.findById(quizId)
-                .orElseThrow(() -> new AppException(ErrorCode.LIVE_QUIZ_NOT_FOUND));
+            .orElseThrow(() -> new AppException(ErrorCode.LIVE_QUIZ_NOT_FOUND));
 
         if (!quiz.getRoomId().equals(roomId)) {
             throw new AppException(ErrorCode.LIVE_QUIZ_NOT_FOUND);
@@ -95,32 +99,25 @@ public class LiveQuizService {
         boolean isCorrect = chosen.equalsIgnoreCase(quiz.getCorrectOption());
 
         LiveToeicQuizAnswer answer = answerRepository.findByQuizIdAndStudentId(quizId, studentId)
-                .orElseGet(() -> LiveToeicQuizAnswer.builder()
-                        .quizId(quizId)
-                        .studentId(studentId)
-                        .build());
+            .orElseGet(() -> LiveToeicQuizAnswer.builder()
+                .quizId(quizId)
+                .studentId(studentId)
+                .build());
 
         answer.setChosenOption(chosen);
         answer.setIsCorrect(isCorrect);
 
         LiveToeicQuizAnswer saved = answerRepository.save(answer);
         log.info("Student {} submitted answer {} for quiz {} in room {} (isCorrect: {})",
-                studentId, chosen, quizId, roomId, isCorrect);
+            studentId, chosen, quizId, roomId, isCorrect);
 
-        return LiveQuizAnswerResponse.builder()
-                .id(saved.getId())
-                .quizId(saved.getQuizId())
-                .studentId(saved.getStudentId())
-                .chosenOption(saved.getChosenOption())
-                .isCorrect(saved.getIsCorrect())
-                .answeredAt(saved.getAnsweredAt() != null ? saved.getAnsweredAt() : LocalDateTime.now())
-                .build();
+        return liveMapper.toQuizAnswerResponse(saved, LocalDateTime.now());
     }
 
     @Transactional(readOnly = true)
     public LiveQuizPollResultResponse getPollResults(Long roomId, Long quizId) {
         LiveToeicQuiz quiz = quizRepository.findById(quizId)
-                .orElseThrow(() -> new AppException(ErrorCode.LIVE_QUIZ_NOT_FOUND));
+            .orElseThrow(() -> new AppException(ErrorCode.LIVE_QUIZ_NOT_FOUND));
 
         if (!quiz.getRoomId().equals(roomId)) {
             throw new AppException(ErrorCode.LIVE_QUIZ_NOT_FOUND);
@@ -137,44 +134,31 @@ public class LiveQuizService {
         double percentC = total > 0 ? Math.round((double) countC / total * 1000.0) / 10.0 : 0.0;
         double percentD = total > 0 ? Math.round((double) countD / total * 1000.0) / 10.0 : 0.0;
 
-        return LiveQuizPollResultResponse.builder()
-                .quizId(quizId)
-                .roomId(roomId)
-                .totalAnswers(total)
-                .countA(countA)
-                .countB(countB)
-                .countC(countC)
-                .countD(countD)
-                .percentA(percentA)
-                .percentB(percentB)
-                .percentC(percentC)
-                .percentD(percentD)
-                .correctOption(quiz.getCorrectOption())
-                .quizStatus(quiz.getQuizStatus())
-                .build();
+        return liveMapper.toQuizPollResultResponse(quiz, roomId, countA, countB, countC, countD,
+            percentA, percentB, percentC, percentD);
     }
 
     @Transactional(readOnly = true)
     public Optional<LiveQuizResponse> getActiveQuiz(Long roomId, Long currentUserId) {
         LiveRoom room = liveRoomRepository.findById(roomId)
-                .orElseThrow(() -> new AppException(ErrorCode.LIVE_ROOM_NOT_FOUND));
+            .orElseThrow(() -> new AppException(ErrorCode.LIVE_ROOM_NOT_FOUND));
 
         boolean isHost = room.getHostUserId().equals(currentUserId);
         return quizRepository.findFirstByRoomIdAndQuizStatusOrderByCreatedAtDesc(roomId, "ACTIVE")
-                .map(quiz -> toQuizResponse(quiz, isHost));
+            .map(quiz -> toQuizResponse(quiz, isHost));
     }
 
     @Transactional
     public LiveQuizPollResultResponse closeQuiz(Long roomId, Long quizId, Long teacherId) {
         LiveRoom room = liveRoomRepository.findById(roomId)
-                .orElseThrow(() -> new AppException(ErrorCode.LIVE_ROOM_NOT_FOUND));
+            .orElseThrow(() -> new AppException(ErrorCode.LIVE_ROOM_NOT_FOUND));
 
         if (!room.getHostUserId().equals(teacherId)) {
             throw new AppException(ErrorCode.ACCESS_DENIED);
         }
 
         LiveToeicQuiz quiz = quizRepository.findById(quizId)
-                .orElseThrow(() -> new AppException(ErrorCode.LIVE_QUIZ_NOT_FOUND));
+            .orElseThrow(() -> new AppException(ErrorCode.LIVE_QUIZ_NOT_FOUND));
 
         if (!quiz.getRoomId().equals(roomId)) {
             throw new AppException(ErrorCode.LIVE_QUIZ_NOT_FOUND);
@@ -192,20 +176,6 @@ public class LiveQuizService {
 
     private LiveQuizResponse toQuizResponse(LiveToeicQuiz quiz, boolean revealCorrectOption) {
         long totalAnswers = answerRepository.countByQuizId(quiz.getId());
-        return LiveQuizResponse.builder()
-                .id(quiz.getId())
-                .roomId(quiz.getRoomId())
-                .partNumber(quiz.getPartNumber())
-                .questionText(quiz.getQuestionText())
-                .audioUrl(quiz.getAudioUrl())
-                .optionA(quiz.getOptionA())
-                .optionB(quiz.getOptionB())
-                .optionC(quiz.getOptionC())
-                .optionD(quiz.getOptionD())
-                .correctOption(revealCorrectOption ? quiz.getCorrectOption() : null)
-                .quizStatus(quiz.getQuizStatus())
-                .createdAt(quiz.getCreatedAt())
-                .totalAnswers(totalAnswers)
-                .build();
+        return liveMapper.toQuizResponse(quiz, revealCorrectOption, totalAnswers);
     }
 }

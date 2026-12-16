@@ -9,7 +9,6 @@ import com.phungvanlong.trektoeic.payment.dto.request.InitSepayPaymentRequest;
 import com.phungvanlong.trektoeic.payment.dto.response.PaymentReceiptResponse;
 import com.phungvanlong.trektoeic.payment.dto.response.PaymentTransactionResponse;
 import com.phungvanlong.trektoeic.payment.dto.response.SepayInitResponse;
-import com.phungvanlong.trektoeic.payment.dto.response.MomoInitResponse;
 import com.phungvanlong.trektoeic.payment.service.PaymentService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -38,15 +37,6 @@ public class PaymentController {
         Long currentUserId = SecurityUtils.getCurrentUserId();
         SepayInitResponse response = paymentService.initSepayCheckout(currentUserId, request);
         return ResponseEntity.ok(ApiResponse.success("Khởi tạo thanh toán SePay thành công", response));
-    }
-
-    @PostMapping("/momo/init")
-    @Operation(summary = "Khởi tạo giao dịch MoMo Sandbox")
-    public ResponseEntity<ApiResponse<MomoInitResponse>> initMomoPayment(
-            @Valid @RequestBody InitSepayPaymentRequest request) {
-        Long currentUserId = SecurityUtils.getCurrentUserId();
-        MomoInitResponse response = paymentService.initMomoCheckout(currentUserId, request);
-        return ResponseEntity.ok(ApiResponse.success("Khởi tạo thanh toán MoMo thành công", response));
     }
 
     @PostMapping("/payos/init")

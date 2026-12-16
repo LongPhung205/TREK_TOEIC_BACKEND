@@ -46,7 +46,7 @@ public class JwtTokenProvider {
         this.signingKey = Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8));
     }
 
-    public String generateAccessToken(Long userId, String email, RoleType role) {
+    public String generateAccessToken(Long userId, String email, RoleType role, long tokenVersion) {
         Date now = new Date();
         Date expiryDate = new Date(now.getTime() + accessTokenExpirationInMs);
 
@@ -56,6 +56,7 @@ public class JwtTokenProvider {
                 .claim("email", email)
                 .claim("role", role.name())
                 .claim("tokenType", "ACCESS")
+                .claim("tokenVersion", tokenVersion)
                 .issuedAt(now)
                 .expiration(expiryDate)
                 .signWith(signingKey)

@@ -16,6 +16,21 @@ services:
   redis:
     image: 'redis:7-alpine'
     container_name: trek_toeic_redis
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --appendfsync
+      - everysec
+      - --save
+      - "3600"
+      - "1"
+      - --save
+      - "300"
+      - "100"
+      - --save
+      - "60"
+      - "10000"
     ports:
       - '6379:6379'
     volumes:

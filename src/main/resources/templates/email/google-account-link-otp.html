@@ -1,10 +1,107 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
-<body style="font-family:Arial,sans-serif;color:#18233b;line-height:1.5">
-  <h2>Liên kết tài khoản Google</h2>
-  <p>Xin chào <span th:text="${fullName}">bạn</span>,</p>
-  <p>Mã xác nhận để liên kết Google với tài khoản TREK TOEIC hiện tại của bạn là:</p>
-  <p style="font-size:28px;font-weight:bold;letter-spacing:6px" th:text="${otp}">000000</p>
-  <p>Mã có hiệu lực trong 5 phút. Nếu bạn không yêu cầu, hãy bỏ qua email này.</p>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="#{email.google_link.title}">Xác nhận liên kết Google - TREK TOEIC</title>
+</head>
+<body style="margin:0;padding:24px 12px;background-color:#f1f5f9;font-family:'Segoe UI',Arial,sans-serif;-webkit-font-smoothing:antialiased;">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"
+       style="max-width:620px;margin:0 auto;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden;background:#ffffff;box-shadow:0 8px 28px rgba(15,23,42,.08);">
+    <tr>
+        <td align="center"
+            style="padding:32px 24px;background-color:#1e40af;background-image:linear-gradient(135deg,#1e40af 0%,#2563eb 55%,#3b82f6 100%);">
+            <div style="font-size:24px;line-height:1.2;font-weight:900;letter-spacing:1.2px;color:#ffffff;">TREK <span
+                    style="color:#facc15;">TOEIC</span></div>
+            <div th:text="#{email.google_link.subtitle}"
+                 style="margin-top:10px;color:#dbeafe;font-size:12px;font-weight:700;letter-spacing:2px;">BẢO MẬT TÀI
+                KHOẢN
+            </div>
+            <div style="width:54px;height:3px;margin:18px auto 0;background:#facc15;border-radius:4px;"></div>
+        </td>
+    </tr>
+    <tr>
+        <td style="padding:32px 28px 24px;">
+            <h1 th:text="#{email.google_link.title}"
+                style="margin:0 0 18px;color:#0f172a;font-size:22px;line-height:1.3;font-weight:800;">Xác nhận liên kết
+                Google - TREK TOEIC</h1>
+            <p th:text="#{email.google_link.greeting(${fullName})}"
+               style="margin:0 0 12px;color:#1e293b;font-size:15px;line-height:1.6;">Xin chào bạn,</p>
+            <p th:text="#{email.google_link.message}" style="margin:0;color:#475569;font-size:14px;line-height:1.7;">Bạn
+                đã yêu cầu liên kết tài khoản Google với tài khoản TREK TOEIC hiện có. Nhập mã bên dưới để xác nhận.</p>
+
+            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"
+                   style="margin:26px 0 24px;background:#eff6ff;border:2px dashed #3b82f6;border-radius:12px;">
+                <tr>
+                    <td align="center" style="padding:22px 16px;">
+                        <div th:text="#{email.google_link.code_label}"
+                             style="margin-bottom:10px;color:#1d4ed8;font-size:11px;line-height:1.4;font-weight:800;letter-spacing:1.4px;">
+                            MÃ XÁC NHẬN LIÊN KẾT GOOGLE
+                        </div>
+                        <div th:text="${otp}"
+                             style="color:#1e40af;font-family:Consolas,'Courier New',monospace;font-size:38px;line-height:1.2;font-weight:900;letter-spacing:10px;">
+                            123456
+                        </div>
+                        <div th:text="#{email.google_link.validity}"
+                             style="max-width:420px;margin:12px auto 0;color:#64748b;font-size:12px;line-height:1.6;">Mã
+                            có hiệu lực trong 5 phút. Vì lý do bảo mật, vui lòng không chia sẻ mã này với bất kỳ ai.
+                        </div>
+                    </td>
+                </tr>
+            </table>
+
+            <h2 th:text="#{email.google_link.details}"
+                style="margin:26px 0 10px;padding-bottom:9px;border-bottom:2px solid #f1f5f9;color:#0f172a;font-size:13px;line-height:1.4;font-weight:800;letter-spacing:.6px;">
+                CHI TIẾT XÁC NHẬN</h2>
+            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"
+                   style="border-collapse:collapse;color:#334155;font-size:13px;">
+                <tr>
+                    <td th:text="#{email.google_link.recipient}"
+                        style="padding:10px 0;border-bottom:1px solid #f1f5f9;color:#64748b;">Tài khoản
+                    </td>
+                    <td th:text="${fullName}" align="right"
+                        style="padding:10px 0;border-bottom:1px solid #f1f5f9;color:#1e293b;font-weight:700;">Học viên
+                    </td>
+                </tr>
+                <tr>
+                    <td th:text="#{email.google_link.purpose}"
+                        style="padding:10px 0;border-bottom:1px solid #f1f5f9;color:#64748b;">Thao tác
+                    </td>
+                    <td th:text="#{email.google_link.purpose_value}" align="right"
+                        style="padding:10px 0;border-bottom:1px solid #f1f5f9;color:#2563eb;font-weight:700;">Liên kết
+                        Google với TREK TOEIC
+                    </td>
+                </tr>
+                <tr>
+                    <td th:text="#{email.google_link.expiry}" style="padding:10px 0;color:#64748b;">Hiệu lực</td>
+                    <td th:text="#{email.google_link.expiry_value}" align="right"
+                        style="padding:10px 0;color:#0f172a;font-weight:700;">5 phút
+                    </td>
+                </tr>
+            </table>
+
+            <div style="margin-top:22px;padding:14px 16px;border-left:4px solid #f59e0b;border-radius:6px;background:#fffbeb;">
+                <div th:text="#{email.google_link.security_title}"
+                     style="margin-bottom:4px;color:#92400e;font-size:13px;font-weight:800;">Lưu ý bảo mật
+                </div>
+                <div th:text="#{email.google_link.security_text}" style="color:#78350f;font-size:12px;line-height:1.6;">
+                    TREK TOEIC sẽ không bao giờ yêu cầu bạn gửi mã OTP qua điện thoại, tin nhắn hoặc mạng xã hội.
+                </div>
+            </div>
+            <p th:text="#{email.google_link.ignore}"
+               style="margin:18px 0 0;color:#64748b;font-size:12px;line-height:1.6;">Nếu bạn không yêu cầu liên kết này,
+                hãy bỏ qua email. Tài khoản hiện tại của bạn vẫn không thay đổi.</p>
+        </td>
+    </tr>
+    <tr>
+        <td align="center" style="padding:18px 24px;background:#f8fafc;border-top:1px solid #e2e8f0;">
+            <p th:text="#{email.footer.brand}" style="margin:0 0 6px;color:#475569;font-size:12px;font-weight:700;">TREK
+                TOEIC CENTER</p>
+            <p th:text="#{email.google_link.footer_note}"
+               style="margin:0;color:#94a3b8;font-size:11px;line-height:1.5;">Email được gửi tự động. Vui lòng không trả
+                lời email này.</p>
+        </td>
+    </tr>
+</table>
 </body>
 </html>

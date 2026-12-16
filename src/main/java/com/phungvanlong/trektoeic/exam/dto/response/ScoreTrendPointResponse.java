@@ -15,4 +15,6 @@ public class ScoreTrendPointResponse {
     private LocalDateTime submittedAt;
     private String testTitle;
     private Integer totalScore;
+    private Integer totalCorrect;
+    private Integer totalQuestions;
 }

@@ -210,6 +210,12 @@ public class AccountServiceImpl implements AccountService {
         account.setUpdatedAt(LocalDateTime.now());
         accountRepository.save(account);
 
+        List<AccountSession> activeSessions = accountSessionRepository.findByAccountIdAndIsRevokedFalse(accountId);
+        for (AccountSession session : activeSessions) {
+            session.setRevoked(true);
+        }
+        accountSessionRepository.saveAll(activeSessions);
+
         // 5. Ghi nhận Security Audit Log
         auditLogService.log(account, AuditActionType.CHANGE_PASSWORD, "Đổi mật khẩu tài khoản thành công", clientIp, userAgent, AuditStatus.SUCCESS);
 

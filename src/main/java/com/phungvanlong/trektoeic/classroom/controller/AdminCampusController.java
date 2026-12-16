@@ -8,15 +8,18 @@ import com.phungvanlong.trektoeic.classroom.dto.response.PublicIpResponse;
 import com.phungvanlong.trektoeic.classroom.service.CampusService;
 import com.phungvanlong.trektoeic.classroom.service.PublicIpService;
 import com.phungvanlong.trektoeic.common.dto.ApiResponse;
+import com.phungvanlong.trektoeic.common.storage.FileStorageService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -29,6 +32,7 @@ public class AdminCampusController {
 
     private final CampusService campusService;
     private final PublicIpService publicIpService;
+    private final FileStorageService fileStorageService;
 
     @GetMapping
     @Operation(summary = "Lấy danh sách tất cả cơ sở đào tạo")
@@ -64,6 +68,13 @@ public class AdminCampusController {
                 .message("Tạo cơ sở đào tạo thành công")
                 .data(response)
                 .build());
+    }
+
+    @PostMapping(value = "/upload-image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "Tải ảnh cơ sở đào tạo lên kho lưu trữ")
+    public ResponseEntity<ApiResponse<String>> uploadCampusImage(@RequestParam("file") MultipartFile file) {
+        String imageUrl = fileStorageService.uploadMedia("campuses", file, "image");
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(imageUrl));
     }
 
     @PutMapping("/{id}")

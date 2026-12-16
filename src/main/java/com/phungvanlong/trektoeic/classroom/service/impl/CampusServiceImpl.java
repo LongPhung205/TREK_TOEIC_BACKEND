@@ -86,6 +86,7 @@ public class CampusServiceImpl implements CampusService {
                 .name(request.getName().trim())
                 .address(request.getAddress() != null ? request.getAddress().trim() : null)
                 .phone(request.getPhone() != null ? request.getPhone().trim() : null)
+                .imageUrl(request.getImageUrl() != null && !request.getImageUrl().isBlank() ? request.getImageUrl().trim() : null)
                 .status(status)
                 .build();
 
@@ -105,6 +106,9 @@ public class CampusServiceImpl implements CampusService {
         campus.setName(request.getName().trim());
         campus.setAddress(request.getAddress() != null ? request.getAddress().trim() : null);
         campus.setPhone(request.getPhone() != null ? request.getPhone().trim() : null);
+        if (request.getImageUrl() != null) {
+            campus.setImageUrl(request.getImageUrl().isBlank() ? null : request.getImageUrl().trim());
+        }
         if (request.getStatus() != null && !request.getStatus().trim().isEmpty()) {
             campus.setStatus(request.getStatus().trim().toUpperCase());
         }

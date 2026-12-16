@@ -18,7 +18,6 @@ import com.phungvanlong.trektoeic.attendance.repository.AttendanceRecordReposito
 import com.phungvanlong.trektoeic.attendance.repository.TeachingShiftRepository;
 import com.phungvanlong.trektoeic.attendance.service.TeacherAttendanceAuthService;
 import com.phungvanlong.trektoeic.classroom.entity.CampusEntity;
-import com.phungvanlong.trektoeic.classroom.repository.CampusRepository;
 import com.phungvanlong.trektoeic.common.exception.AppException;
 import com.phungvanlong.trektoeic.common.exception.ErrorCode;
 import com.phungvanlong.trektoeic.common.util.IpAddressUtils;
@@ -40,7 +39,6 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -57,7 +55,7 @@ public class TeacherAttendanceAuthServiceImpl implements TeacherAttendanceAuthSe
     private final AccountRepository accountRepository;
     private final WebAuthnService webAuthnService;
     private final ScheduledSessionRepository scheduledSessionRepository;
-    private final CampusRepository campusRepository;
+    private final TeachingShiftSyncService teachingShiftSyncService;
     private final AttendanceMapper attendanceMapper;
 
     @Override
@@ -69,13 +67,13 @@ public class TeacherAttendanceAuthServiceImpl implements TeacherAttendanceAuthSe
         LocalDateTime endOfDay = LocalDate.now().atTime(LocalTime.MAX);
 
         List<TeachingShift> shifts = shiftRepository
-                .findByTeacherIdAndScheduledStartTimeBetweenAndIsDeletedFalseOrderByScheduledStartTimeAsc(
-                        teacherId, startOfDay, endOfDay
-                );
+            .findByTeacherIdAndScheduledStartTimeBetweenAndIsDeletedFalseOrderByScheduledStartTimeAsc(
+                teacherId, startOfDay, endOfDay
+            );
 
         return shifts.stream()
-                .map(this::mapToShiftResponse)
-                .collect(Collectors.toList());
+            .map(this::mapToShiftResponse)
+            .collect(Collectors.toList());
     }
 
     private synchronized void syncShiftsFromScheduledSessions(Long teacherId, LocalDate date) {
@@ -88,61 +86,13 @@ public class TeacherAttendanceAuthServiceImpl implements TeacherAttendanceAuthSe
             if (session.isDeleted() || session.getStatus() == SessionStatus.CANCELLED) {
                 continue;
             }
-            if (shiftRepository.existsByClassSessionIdAndIsDeletedFalse(session.getId())) {
-                continue;
-            }
-
-            CampusEntity campus = resolveCampusForSession(session);
-            if (campus == null) {
-                log.warn("Cannot auto-sync TeachingShift for session id={}: No active campus found", session.getId());
-                continue;
-            }
 
             try {
-                TeachingShift shift = buildTeachingShift(session, teacherId, campus);
-                shiftRepository.save(shift);
-                log.info("Auto-synced TeachingShift code={} for session id={}", shift.getShiftCode(), session.getId());
+                teachingShiftSyncService.syncIfAbsent(session, teacherId);
             } catch (Exception e) {
-                log.warn("Could not save auto-synced shift for session id={}: {}", session.getId(), e.getMessage());
+                log.warn("Could not auto-sync shift for session id={}", session.getId(), e);
             }
         }
-    }
-
-    private CampusEntity resolveCampusForSession(ScheduledSession session) {
-        CampusEntity campus = null;
-        if (session.getClassroom() != null && session.getClassroom().getCampus() != null) {
-            campus = campusRepository.findByCodeAndIsDeletedFalse(session.getClassroom().getCampus()).orElse(null);
-        }
-        if (campus == null) {
-            campus = campusRepository.findByIsDeletedFalseOrderByNameAsc().stream().findFirst().orElse(null);
-        }
-        return campus;
-    }
-
-    private TeachingShift buildTeachingShift(ScheduledSession session, Long teacherId, CampusEntity campus) {
-        String roomName = (session.getClassroom() != null && session.getClassroom().getCode() != null)
-                ? session.getClassroom().getCode()
-                : "Phòng học";
-
-        LocalDateTime startTime = LocalDateTime.of(session.getSessionDate(), session.getStartTime());
-        LocalDateTime endTime = LocalDateTime.of(session.getSessionDate(), session.getEndTime());
-        String shiftCode = String.format("SFT-%s-%d-%d",
-                session.getSessionDate().format(DateTimeFormatter.BASIC_ISO_DATE),
-                teacherId,
-                session.getId());
-
-        return TeachingShift.builder()
-                .shiftCode(shiftCode)
-                .classSession(session)
-                .teacher(session.getTeacher())
-                .campus(campus)
-                .roomName(roomName)
-                .scheduledStartTime(startTime)
-                .scheduledEndTime(endTime)
-                .shiftType(ShiftType.OFFLINE)
-                .shiftStatus(ShiftStatus.SCHEDULED)
-                .isDeleted(false)
-                .build();
     }
 
     @Override
@@ -150,7 +100,7 @@ public class TeacherAttendanceAuthServiceImpl implements TeacherAttendanceAuthSe
     public AttendanceRecordDetailResponse checkIn(Long teacherId, CheckInRequest request, String clientIp) {
         Account teacher = findAccountOrThrow(teacherId);
         TeachingShift shift = shiftRepository.findByIdAndTeacherIdWithLock(request.getShiftId(), teacherId)
-                .orElseThrow(() -> new AppException(ErrorCode.ATTENDANCE_SHIFT_NOT_FOUND));
+            .orElseThrow(() -> new AppException(ErrorCode.ATTENDANCE_SHIFT_NOT_FOUND));
 
         LocalDateTime now = LocalDateTime.now();
 
@@ -168,7 +118,7 @@ public class TeacherAttendanceAuthServiceImpl implements TeacherAttendanceAuthSe
             throw new AppException(ErrorCode.WEBAUTHN_ASSERTION_FAILED);
         }
         WebAuthnCredential credential = credentialRepository.findById(assertionResult.getCredentialDbId())
-                .orElseThrow(() -> new AppException(ErrorCode.WEBAUTHN_CREDENTIAL_NOT_FOUND));
+            .orElseThrow(() -> new AppException(ErrorCode.WEBAUTHN_CREDENTIAL_NOT_FOUND));
 
         // 3. GPS Geofencing (Haversine formula)
         CampusEntity campus = shift.getCampus();
@@ -180,14 +130,14 @@ public class TeacherAttendanceAuthServiceImpl implements TeacherAttendanceAuthSe
 
         // 5. Attendance Service Evaluation (Đúng giờ / Đi muộn)
         AttendanceRecordStatus status = now.isAfter(shift.getScheduledStartTime().plusMinutes(5))
-                ? AttendanceRecordStatus.LATE
-                : AttendanceRecordStatus.VALID;
+            ? AttendanceRecordStatus.LATE
+            : AttendanceRecordStatus.VALID;
 
         AttendanceRecord record = existingOpt.orElseGet(() -> AttendanceRecord.builder()
-                .shift(shift)
-                .teacher(teacher)
-                .campus(campus)
-                .build());
+            .shift(shift)
+            .teacher(teacher)
+            .campus(campus)
+            .build());
 
         record.setCheckInTime(now);
         record.setCheckInLat(request.getLatitude());
@@ -210,7 +160,7 @@ public class TeacherAttendanceAuthServiceImpl implements TeacherAttendanceAuthSe
 
     private void validateCheckInTime(TeachingShift shift, LocalDateTime now) {
         if (now.isBefore(shift.getScheduledStartTime().minusMinutes(30))
-                || now.isAfter(shift.getScheduledStartTime().plusMinutes(45))) {
+            || now.isAfter(shift.getScheduledStartTime().plusMinutes(45))) {
             throw new AppException(ErrorCode.ATTENDANCE_TIME_NOT_ALLOWED);
         }
     }
@@ -220,12 +170,12 @@ public class TeacherAttendanceAuthServiceImpl implements TeacherAttendanceAuthSe
             return 0.0;
         }
         double distanceMeters = calculateHaversineDistance(
-                latitude, longitude,
-                campus.getLatitude(), campus.getLongitude()
+            latitude, longitude,
+            campus.getLatitude(), campus.getLongitude()
         );
         int allowedRadius = (campus.getGeofenceRadiusMeters() != null)
-                ? campus.getGeofenceRadiusMeters()
-                : 50;
+            ? campus.getGeofenceRadiusMeters()
+            : 50;
 
         if (distanceMeters > allowedRadius) {
             log.warn("Teacher {} outside geofence: dist={}m, allowed={}m", teacherId, distanceMeters, allowedRadius);
@@ -253,10 +203,10 @@ public class TeacherAttendanceAuthServiceImpl implements TeacherAttendanceAuthSe
     @Transactional
     public AttendanceRecordDetailResponse checkOut(Long teacherId, CheckOutRequest request, String clientIp) {
         TeachingShift shift = shiftRepository.findByIdAndTeacherIdWithLock(request.getShiftId(), teacherId)
-                .orElseThrow(() -> new AppException(ErrorCode.ATTENDANCE_SHIFT_NOT_FOUND));
+            .orElseThrow(() -> new AppException(ErrorCode.ATTENDANCE_SHIFT_NOT_FOUND));
 
         AttendanceRecord record = attendanceRecordRepository.findByShiftId(shift.getId())
-                .orElseThrow(() -> new AppException(ErrorCode.ATTENDANCE_NOT_CHECKED_IN));
+            .orElseThrow(() -> new AppException(ErrorCode.ATTENDANCE_NOT_CHECKED_IN));
 
         if (record.getCheckInTime() == null) {
             throw new AppException(ErrorCode.ATTENDANCE_NOT_CHECKED_IN);
@@ -273,7 +223,7 @@ public class TeacherAttendanceAuthServiceImpl implements TeacherAttendanceAuthSe
             throw new AppException(ErrorCode.WEBAUTHN_ASSERTION_FAILED);
         }
         WebAuthnCredential credential = credentialRepository.findById(assertionResult.getCredentialDbId())
-                .orElseThrow(() -> new AppException(ErrorCode.WEBAUTHN_CREDENTIAL_NOT_FOUND));
+            .orElseThrow(() -> new AppException(ErrorCode.WEBAUTHN_CREDENTIAL_NOT_FOUND));
 
         // GPS Geofence Check
         CampusEntity campus = shift.getCampus();
@@ -313,17 +263,17 @@ public class TeacherAttendanceAuthServiceImpl implements TeacherAttendanceAuthSe
     @Transactional(readOnly = true)
     public List<AttendanceRecordDetailResponse> getAttendanceHistory(Long teacherId, Integer year, Integer month) {
         LocalDate startMonth = (year != null && month != null)
-                ? LocalDate.of(year, month, 1)
-                : LocalDate.now().withDayOfMonth(1);
+            ? LocalDate.of(year, month, 1)
+            : LocalDate.now().withDayOfMonth(1);
         LocalDateTime fromTime = startMonth.atStartOfDay();
         LocalDateTime toTime = startMonth.plusMonths(1).atStartOfDay();
 
         List<AttendanceRecord> records = attendanceRecordRepository
-                .findByTeacherIdAndCheckInTimeBetweenOrderByCheckInTimeDesc(teacherId, fromTime, toTime);
+            .findByTeacherIdAndCheckInTimeBetweenOrderByCheckInTimeDesc(teacherId, fromTime, toTime);
 
         return records.stream()
-                .map(this::mapToRecordDetailResponse)
-                .collect(Collectors.toList());
+            .map(this::mapToRecordDetailResponse)
+            .collect(Collectors.toList());
     }
 
     @Override
@@ -331,21 +281,21 @@ public class TeacherAttendanceAuthServiceImpl implements TeacherAttendanceAuthSe
     public AttendanceAdjustmentResponse submitAdjustment(Long teacherId, SubmitAdjustmentRequest request) {
         Account teacher = findAccountOrThrow(teacherId);
         AttendanceRecord attendance = attendanceRecordRepository.findById(request.getAttendanceId())
-                .orElseThrow(() -> new AppException(ErrorCode.ATTENDANCE_SHIFT_NOT_FOUND));
+            .orElseThrow(() -> new AppException(ErrorCode.ATTENDANCE_SHIFT_NOT_FOUND));
         TeachingShift shift = shiftRepository.findById(request.getShiftId())
-                .orElseThrow(() -> new AppException(ErrorCode.ATTENDANCE_SHIFT_NOT_FOUND));
+            .orElseThrow(() -> new AppException(ErrorCode.ATTENDANCE_SHIFT_NOT_FOUND));
 
         AttendanceAdjustment adjustment = AttendanceAdjustment.builder()
-                .attendance(attendance)
-                .shift(shift)
-                .teacher(teacher)
-                .adjustmentType(request.getAdjustmentType())
-                .requestedCheckIn(request.getRequestedCheckIn())
-                .requestedCheckOut(request.getRequestedCheckOut())
-                .reason(request.getReason())
-                .proofImageUrl(request.getProofImageUrl())
-                .approvalStatus(ApprovalStatus.PENDING)
-                .build();
+            .attendance(attendance)
+            .shift(shift)
+            .teacher(teacher)
+            .adjustmentType(request.getAdjustmentType())
+            .requestedCheckIn(request.getRequestedCheckIn())
+            .requestedCheckOut(request.getRequestedCheckOut())
+            .reason(request.getReason())
+            .proofImageUrl(request.getProofImageUrl())
+            .approvalStatus(ApprovalStatus.PENDING)
+            .build();
 
         AttendanceAdjustment saved = adjustmentRepository.save(adjustment);
         log.info("Teacher {} submitted attendance adjustment ID: {} for shift: {}", teacherId, saved.getId(), shift.getId());
@@ -356,13 +306,13 @@ public class TeacherAttendanceAuthServiceImpl implements TeacherAttendanceAuthSe
     @Transactional(readOnly = true)
     public List<AttendanceAdjustmentResponse> getMyAdjustments(Long teacherId) {
         return adjustmentRepository.findByTeacherIdOrderByCreatedAtDesc(teacherId).stream()
-                .map(this::mapToAdjustmentResponse)
-                .collect(Collectors.toList());
+            .map(this::mapToAdjustmentResponse)
+            .collect(Collectors.toList());
     }
 
     private Account findAccountOrThrow(Long userId) {
         return accountRepository.findById(userId)
-                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+            .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
     }
 
     private double calculateHaversineDistance(double lat1, double lng1, double lat2, double lng2) {
@@ -370,8 +320,8 @@ public class TeacherAttendanceAuthServiceImpl implements TeacherAttendanceAuthSe
         double dLat = Math.toRadians(lat2 - lat1);
         double dLng = Math.toRadians(lng2 - lng1);
         double a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
-                + Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2))
-                * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+            + Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2))
+            * Math.sin(dLng / 2) * Math.sin(dLng / 2);
         return R * 2 * Math.asin(Math.sqrt(a));
     }
 
@@ -390,8 +340,8 @@ public class TeacherAttendanceAuthServiceImpl implements TeacherAttendanceAuthSe
 
     private TeachingShiftResponse mapToShiftResponse(TeachingShift s) {
         AttendanceRecordDetailResponse recordResp = attendanceRecordRepository.findByShiftId(s.getId())
-                .map(this::mapToRecordDetailResponse)
-                .orElse(null);
+            .map(this::mapToRecordDetailResponse)
+            .orElse(null);
         return attendanceMapper.toShiftResponse(s, recordResp);
     }
 

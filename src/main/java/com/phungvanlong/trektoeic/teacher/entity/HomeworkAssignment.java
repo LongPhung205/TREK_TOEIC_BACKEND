@@ -7,6 +7,8 @@ import com.phungvanlong.trektoeic.course.entity.CurriculumLesson;
 import com.phungvanlong.trektoeic.teacher.enums.AssignmentStatus;
 import com.phungvanlong.trektoeic.teacher.enums.AssignmentType;
 import jakarta.persistence.Column;
+import jakarta.persistence.CollectionTable;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -15,6 +17,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.OrderColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
@@ -70,6 +73,25 @@ public class HomeworkAssignment extends BaseAuditEntity {
     @Column(name = "test_id")
     private Long testId;
 
+    @ElementCollection
+    @CollectionTable(name = "homework_assignment_test_parts", joinColumns = @JoinColumn(name = "assignment_id"))
+    @OrderColumn(name = "selection_order")
+    @Builder.Default
+    private List<HomeworkTestPart> testParts = new ArrayList<>();
+
+    @ElementCollection
+    @CollectionTable(name = "homework_assignment_questions", joinColumns = @JoinColumn(name = "assignment_id"))
+    @OrderColumn(name = "selection_order")
+    @Column(name = "question_id", nullable = false)
+    @Builder.Default
+    private List<Long> questionIds = new ArrayList<>();
+
+    @ElementCollection
+    @CollectionTable(name = "homework_assignment_attachments", joinColumns = @JoinColumn(name = "assignment_id"))
+    @OrderColumn(name = "selection_order")
+    @Builder.Default
+    private List<HomeworkAttachment> attachments = new ArrayList<>();
+
     @Column(name = "due_date", nullable = false)
     private LocalDateTime dueDate;
 
@@ -93,4 +115,3 @@ public class HomeworkAssignment extends BaseAuditEntity {
     @Builder.Default
     private List<StudentHomeworkSubmission> submissions = new ArrayList<>();
 }
-

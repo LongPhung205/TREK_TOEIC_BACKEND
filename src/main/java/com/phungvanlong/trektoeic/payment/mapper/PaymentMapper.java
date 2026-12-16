@@ -5,7 +5,6 @@ import com.phungvanlong.trektoeic.course.entity.CourseClass;
 import com.phungvanlong.trektoeic.enrollment.entity.CourseEnrollment;
 import com.phungvanlong.trektoeic.payment.dto.response.PaymentReceiptResponse;
 import com.phungvanlong.trektoeic.payment.dto.response.PaymentTransactionResponse;
-import com.phungvanlong.trektoeic.payment.dto.response.MomoInitResponse;
 import com.phungvanlong.trektoeic.payment.dto.response.SepayInitResponse;
 import com.phungvanlong.trektoeic.payment.entity.PaymentMethod;
 import com.phungvanlong.trektoeic.payment.entity.PaymentReceipt;
@@ -23,22 +22,6 @@ public class PaymentMapper {
                                                   String courseName, String className) {
         if (transaction == null || enrollment == null) return null;
         return SepayInitResponse.builder()
-                .transactionCode(transaction.getTransactionCode())
-                .checkoutUrl(transaction.getCheckoutUrl())
-                .amount(transaction.getAmount())
-                .referenceCode(transaction.getReferenceCode())
-                .expiresAt(transaction.getExpiresAt())
-                .enrollmentCode(enrollment.getEnrollmentCode())
-                .courseName(courseName)
-                .className(className)
-                .studentName(enrollment.getStudentName())
-                .build();
-    }
-
-    public MomoInitResponse toMomoInitResponse(PaymentTransaction transaction, CourseEnrollment enrollment,
-                                                String courseName, String className) {
-        if (transaction == null || enrollment == null) return null;
-        return MomoInitResponse.builder()
                 .transactionCode(transaction.getTransactionCode())
                 .checkoutUrl(transaction.getCheckoutUrl())
                 .amount(transaction.getAmount())

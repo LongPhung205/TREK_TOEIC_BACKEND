@@ -5,6 +5,8 @@ import com.phungvanlong.trektoeic.attendance.dto.request.RecordAttendanceSession
 import com.phungvanlong.trektoeic.attendance.dto.request.SendWarningAlertRequest;
 import com.phungvanlong.trektoeic.attendance.dto.response.AtRiskStudentResponse;
 import com.phungvanlong.trektoeic.attendance.dto.response.AttendanceRecordResponse;
+import com.phungvanlong.trektoeic.attendance.dto.response.AttendanceAuditEntryResponse;
+import com.phungvanlong.trektoeic.attendance.dto.response.AttendanceOverviewResponse;
 import com.phungvanlong.trektoeic.attendance.dto.response.AttendanceSessionDataResponse;
 import com.phungvanlong.trektoeic.attendance.dto.response.ClassRosterResponse;
 import com.phungvanlong.trektoeic.enrollment.enums.AcademicStatus;
@@ -27,8 +29,13 @@ public interface AttendanceService {
 
     AttendanceSessionDataResponse recordSessionAttendance(Long classId, Long teacherAccountId, RecordAttendanceSessionRequest request);
 
+    List<AttendanceAuditEntryResponse> getAttendanceAuditHistory(Long classId, Integer sessionNumber);
+
+    List<Integer> getMarkedAttendanceSessionNumbers(Long classId);
+
+    AttendanceOverviewResponse getAttendanceOverview(Long classId);
+
     List<AtRiskStudentResponse> getAtRiskStudents(Long classId);
 
     byte[] exportAttendanceCsv(Long classId);
 }
-

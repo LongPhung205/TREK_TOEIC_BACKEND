@@ -14,6 +14,8 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -50,11 +52,24 @@ public class TeacherHomeworkController {
         return ResponseEntity.ok(ApiResponse.success(assignment));
     }
 
+    @GetMapping("/{assignmentId}/attachments/{attachmentIndex}")
+    @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN')")
+    @Operation(summary = "Tải đáp án riêng tư của bài tập")
+    public ResponseEntity<Void> downloadHomeworkAttachment(
+        @PathVariable Long assignmentId,
+        @PathVariable Integer attachmentIndex
+    ) {
+        String downloadUrl = homeworkService.createAttachmentDownloadUrl(assignmentId, attachmentIndex);
+        return ResponseEntity.status(HttpStatus.FOUND)
+            .header(HttpHeaders.LOCATION, downloadUrl)
+            .build();
+    }
+
     @PostMapping
     @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN')")
     @Operation(summary = "Tạo mới bài tập về nhà cho lớp học (KH-M02)")
     public ResponseEntity<ApiResponse<HomeworkAssignmentResponse>> createHomework(
-            @Valid @RequestBody CreateHomeworkRequest request
+        @Valid @RequestBody CreateHomeworkRequest request
     ) {
         Long teacherId = SecurityUtils.getCurrentUserId();
         HomeworkAssignmentResponse created = homeworkService.createHomework(teacherId, request);
@@ -65,8 +80,8 @@ public class TeacherHomeworkController {
     @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN')")
     @Operation(summary = "Cập nhật bài tập về nhà")
     public ResponseEntity<ApiResponse<HomeworkAssignmentResponse>> updateHomework(
-            @PathVariable Long assignmentId,
-            @Valid @RequestBody UpdateHomeworkRequest request
+        @PathVariable Long assignmentId,
+        @Valid @RequestBody UpdateHomeworkRequest request
     ) {
         HomeworkAssignmentResponse updated = homeworkService.updateHomework(assignmentId, request);
         return ResponseEntity.ok(ApiResponse.success("Cập nhật bài tập thành công", updated));
@@ -92,8 +107,8 @@ public class TeacherHomeworkController {
     @PreAuthorize("hasRole('STUDENT')")
     @Operation(summary = "Học viên nộp bài làm trắc nghiệm hoặc bài nghe chép chính tả")
     public ResponseEntity<ApiResponse<HomeworkSubmissionResponse>> submitHomework(
-            @PathVariable Long assignmentId,
-            @Valid @RequestBody SubmitHomeworkRequest request
+        @PathVariable Long assignmentId,
+        @Valid @RequestBody SubmitHomeworkRequest request
     ) {
         Long studentId = SecurityUtils.getCurrentUserId();
         HomeworkSubmissionResponse submission = homeworkService.submitHomework(studentId, assignmentId, request);
@@ -104,8 +119,8 @@ public class TeacherHomeworkController {
     @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN')")
     @Operation(summary = "Giáo viên chấm điểm và nhập lời phê nhận xét bài làm học viên")
     public ResponseEntity<ApiResponse<HomeworkSubmissionResponse>> gradeSubmission(
-            @PathVariable Long submissionId,
-            @Valid @RequestBody GradeSubmissionRequest request
+        @PathVariable Long submissionId,
+        @Valid @RequestBody GradeSubmissionRequest request
     ) {
         Long teacherId = SecurityUtils.getCurrentUserId();
         HomeworkSubmissionResponse graded = homeworkService.gradeSubmission(teacherId, submissionId, request);
@@ -120,4 +135,3 @@ public class TeacherHomeworkController {
         return ResponseEntity.ok(ApiResponse.success("Đã gửi thông báo nhắc nhở nộp bài tập", null));
     }
 }
-

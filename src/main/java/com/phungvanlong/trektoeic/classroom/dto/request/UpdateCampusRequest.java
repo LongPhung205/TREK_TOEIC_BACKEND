@@ -21,6 +21,9 @@ public class UpdateCampusRequest {
     @Size(max = 20, message = "{validation.size_max}")
     private String phone;
 
+    @Size(max = 500, message = "{validation.size_max}")
+    private String imageUrl;
+
     @NotBlank(message = "{validation.not_blank}")
     private String status;
 }

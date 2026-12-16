@@ -27,6 +27,9 @@ public class CreateCampusRequest {
     @Size(max = 20, message = "{validation.size_max}")
     private String phone;
 
+    @Size(max = 500, message = "{validation.size_max}")
+    private String imageUrl;
+
     @Builder.Default
     private String status = "ACTIVE";
 }

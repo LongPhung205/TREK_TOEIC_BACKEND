@@ -1,5 +1,7 @@
 package com.phungvanlong.trektoeic.teacher.dto.response;
 
+import com.phungvanlong.trektoeic.teacher.dto.request.HomeworkTestPartRequest;
+import com.phungvanlong.trektoeic.teacher.dto.request.HomeworkAttachmentRequest;
 import com.phungvanlong.trektoeic.teacher.enums.AssignmentStatus;
 import com.phungvanlong.trektoeic.teacher.enums.AssignmentType;
 import lombok.AllArgsConstructor;
@@ -9,6 +11,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Getter
 @Setter
@@ -28,6 +31,9 @@ public class HomeworkAssignmentResponse {
     private AssignmentType assignmentType;
     private String assignmentTypeDescription;
     private Long testId;
+    private List<HomeworkTestPartRequest> testParts;
+    private List<Long> questionIds;
+    private List<HomeworkAttachmentRequest> attachments;
     private LocalDateTime dueDate;
     private Boolean allowLateSubmission;
     private Integer maxScore;
@@ -38,4 +44,3 @@ public class HomeworkAssignmentResponse {
     private Long totalGraded;
     private LocalDateTime createdAt;
 }
-

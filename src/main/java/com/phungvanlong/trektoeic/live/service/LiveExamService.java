@@ -18,6 +18,7 @@ import com.phungvanlong.trektoeic.live.entity.LiveExamSession;
 import com.phungvanlong.trektoeic.live.entity.LiveRoom;
 import com.phungvanlong.trektoeic.live.repository.LiveExamSessionRepository;
 import com.phungvanlong.trektoeic.live.repository.LiveRoomRepository;
+import com.phungvanlong.trektoeic.live.mapper.LiveMapper;
 import com.phungvanlong.trektoeic.live.repository.RoomParticipantRepository;
 import com.phungvanlong.trektoeic.question.entity.TestQuestion;
 import com.phungvanlong.trektoeic.question.entity.ToeicTest;
@@ -47,6 +48,7 @@ public class LiveExamService {
     private final TestQuestionRepository testQuestionRepository;
     private final ExamAttemptRepository attemptRepository;
     private final StudentExamService studentExamService;
+    private final LiveMapper liveMapper;
 
     @Transactional
     public LiveExamSessionResponse launch(Long roomId, CreateLiveExamSessionRequest request) {
@@ -58,36 +60,36 @@ public class LiveExamService {
         }
 
         ToeicTest test = testRepository.findById(request.getTestId())
-                .filter(candidate -> !candidate.isDeleted() && candidate.getStatus() == TestStatus.PUBLISHED)
-                .orElseThrow(() -> new AppException(ErrorCode.TEST_NOT_FOUND));
+            .filter(candidate -> !candidate.isDeleted() && candidate.getStatus() == TestStatus.PUBLISHED)
+            .orElseThrow(() -> new AppException(ErrorCode.TEST_NOT_FOUND));
         List<TestQuestion> allQuestions = testQuestionRepository.findByTestIdOrderByDisplayOrderAsc(test.getId());
         List<Integer> parts = request.getMode() == AttemptMode.PRACTICE_PART
-                ? normalizeParts(request.getParts()) : List.of();
+            ? normalizeParts(request.getParts()) : List.of();
         if (request.getMode() == AttemptMode.PRACTICE_PART && parts.isEmpty()) {
             throw new AppException(ErrorCode.INVALID_KEY);
         }
         List<TestQuestion> selectedQuestions = request.getMode() == AttemptMode.PRACTICE_PART
-                ? allQuestions.stream().filter(q -> parts.contains((int) q.getQuestion().getPartNumber())).toList()
-                : allQuestions;
+            ? allQuestions.stream().filter(q -> parts.contains((int) q.getQuestion().getPartNumber())).toList()
+            : allQuestions;
         if (selectedQuestions.isEmpty()) throw new AppException(ErrorCode.QUESTION_NOT_FOUND);
 
         sessionRepository.findFirstByRoomIdAndStatusOrderByStartedAtDesc(roomId, "ACTIVE")
-                .ifPresent(previous -> previous.setStatus("COMPLETED"));
+            .ifPresent(previous -> previous.setStatus("COMPLETED"));
 
         LocalDateTime startedAt = LocalDateTime.now();
         int durationSeconds = request.getMode() == AttemptMode.FULL_TEST
-                ? (test.getDurationMinutes() != null ? test.getDurationMinutes() : 120) * 60
-                : Math.max(300, selectedQuestions.size() * 60);
+            ? (test.getDurationMinutes() != null ? test.getDurationMinutes() : 120) * 60
+            : Math.max(300, selectedQuestions.size() * 60);
         LiveExamSession session = sessionRepository.save(LiveExamSession.builder()
-                .roomId(roomId)
-                .testId(test.getId())
-                .createdBy(userId)
-                .mode(request.getMode())
-                .parts(parts.isEmpty() ? null : parts.stream().map(String::valueOf).collect(Collectors.joining(",")))
-                .startedAt(startedAt)
-                .deadlineAt(startedAt.plusSeconds(durationSeconds))
-                .status("ACTIVE")
-                .build());
+            .roomId(roomId)
+            .testId(test.getId())
+            .createdBy(userId)
+            .mode(request.getMode())
+            .parts(parts.isEmpty() ? null : parts.stream().map(String::valueOf).collect(Collectors.joining(",")))
+            .startedAt(startedAt)
+            .deadlineAt(startedAt.plusSeconds(durationSeconds))
+            .status("ACTIVE")
+            .build());
         room.setActiveFeature("QUIZ");
         roomRepository.save(room);
         return toResponse(session, test.getTitle(), userId);
@@ -99,7 +101,7 @@ public class LiveExamService {
         LiveRoom room = getRoom(roomId);
         assertRoomMember(room, userId);
         LiveExamSession session = sessionRepository.findFirstByRoomIdOrderByStartedAtDesc(roomId)
-                .orElse(null);
+            .orElse(null);
         if (session == null) return null;
         if ("ACTIVE".equals(session.getStatus()) && !LocalDateTime.now().isBefore(session.getDeadlineAt())) {
             session.setStatus("COMPLETED");
@@ -115,13 +117,13 @@ public class LiveExamService {
         assertRoomMember(room, userId);
         if (!isRoomHostOrAdmin(room, userId)) {
             boolean isStudent = participantRepository.findByRoomIdAndUserId(roomId, userId)
-                    .map(participant -> "STUDENT".equalsIgnoreCase(participant.getRole()))
-                    .orElse(false);
+                .map(participant -> "STUDENT".equalsIgnoreCase(participant.getRole()))
+                .orElse(false);
             if (!isStudent) throw new AppException(ErrorCode.ACCESS_DENIED);
         }
         LiveExamSession session = sessionRepository.findById(sessionId)
-                .filter(candidate -> candidate.getRoomId().equals(roomId))
-                .orElseThrow(() -> new AppException(ErrorCode.LIVE_QUIZ_NOT_FOUND));
+            .filter(candidate -> candidate.getRoomId().equals(roomId))
+            .orElseThrow(() -> new AppException(ErrorCode.LIVE_QUIZ_NOT_FOUND));
         return studentExamService.startLiveExamAttempt(session);
     }
 
@@ -131,8 +133,8 @@ public class LiveExamService {
         LiveRoom room = getRoom(roomId);
         if (!isRoomHostOrAdmin(room, userId)) throw new AppException(ErrorCode.ACCESS_DENIED);
         LiveExamSession session = sessionRepository.findById(sessionId)
-                .filter(candidate -> candidate.getRoomId().equals(roomId))
-                .orElseThrow(() -> new AppException(ErrorCode.LIVE_QUIZ_NOT_FOUND));
+            .filter(candidate -> candidate.getRoomId().equals(roomId))
+            .orElseThrow(() -> new AppException(ErrorCode.LIVE_QUIZ_NOT_FOUND));
         if (!"ACTIVE".equals(session.getStatus()) || !LocalDateTime.now().isBefore(session.getDeadlineAt())) {
             throw new AppException(ErrorCode.LIVE_QUIZ_NOT_ACTIVE);
         }
@@ -141,7 +143,7 @@ public class LiveExamService {
         }
 
         attemptRepository.findByLiveExamSessionIdAndStatusOrderBySubmittedAtAsc(sessionId, AttemptStatus.IN_PROGRESS)
-                .forEach(attempt -> attempt.setStatus(AttemptStatus.ABANDONED));
+            .forEach(attempt -> attempt.setStatus(AttemptStatus.ABANDONED));
         session.setStatus("CANCELLED");
         String title = testRepository.findById(session.getTestId()).map(ToeicTest::getTitle).orElse("");
         return toResponse(session, title, userId);
@@ -153,46 +155,38 @@ public class LiveExamService {
         LiveRoom room = getRoom(roomId);
         assertRoomMember(room, userId);
         LiveExamSession session = sessionRepository.findById(sessionId)
-                .filter(candidate -> candidate.getRoomId().equals(roomId))
-                .orElseThrow(() -> new AppException(ErrorCode.LIVE_QUIZ_NOT_FOUND));
+            .filter(candidate -> candidate.getRoomId().equals(roomId))
+            .orElseThrow(() -> new AppException(ErrorCode.LIVE_QUIZ_NOT_FOUND));
         List<LiveExamLeaderboardResponse.Entry> entries = attemptRepository
-                .findByLiveExamSessionIdAndStatusOrderBySubmittedAtAsc(sessionId, AttemptStatus.COMPLETED)
-                .stream()
-                .map(this::toEntry)
-                .sorted(Comparator.comparingDouble(LiveExamLeaderboardResponse.Entry::getAccuracyPercentage).reversed()
-                        .thenComparingInt(LiveExamLeaderboardResponse.Entry::getTimeSpentSeconds)
-                        .thenComparing(LiveExamLeaderboardResponse.Entry::getStudentName, String.CASE_INSENSITIVE_ORDER))
-                .toList();
+            .findByLiveExamSessionIdAndStatusOrderBySubmittedAtAsc(sessionId, AttemptStatus.COMPLETED)
+            .stream()
+            .map(this::toEntry)
+            .sorted(Comparator.comparingDouble(LiveExamLeaderboardResponse.Entry::getAccuracyPercentage).reversed()
+                .thenComparingInt(LiveExamLeaderboardResponse.Entry::getTimeSpentSeconds)
+                .thenComparing(LiveExamLeaderboardResponse.Entry::getStudentName, String.CASE_INSENSITIVE_ORDER))
+            .toList();
         List<LiveExamLeaderboardResponse.Entry> ranked = IntStream.range(0, entries.size())
-                .mapToObj(index -> {
-                    LiveExamLeaderboardResponse.Entry entry = entries.get(index);
-                    entry.setRank(index + 1);
-                    return entry;
-                }).toList();
-        return LiveExamLeaderboardResponse.builder()
-                .sessionId(sessionId)
-                .completedCount(ranked.size())
-                .entries(ranked)
-                .build();
+            .mapToObj(index -> {
+                LiveExamLeaderboardResponse.Entry entry = entries.get(index);
+                entry.setRank(index + 1);
+                return entry;
+            }).toList();
+        return liveMapper.toLeaderboardResponse(sessionId, ranked);
     }
 
     private LiveExamLeaderboardResponse.Entry toEntry(ExamAttempt attempt) {
         int totalQuestions = attempt.getAnswers() == null ? 0 : attempt.getAnswers().size();
         int correct = (attempt.getListeningCorrect() == null ? 0 : attempt.getListeningCorrect())
-                + (attempt.getReadingCorrect() == null ? 0 : attempt.getReadingCorrect());
+            + (attempt.getReadingCorrect() == null ? 0 : attempt.getReadingCorrect());
         if (totalQuestions == 0 && attempt.getPracticeQuestionIds() != null) {
             totalQuestions = (int) Arrays.stream(attempt.getPracticeQuestionIds().split(",")).filter(s -> !s.isBlank()).count();
         }
         if (totalQuestions == 0) totalQuestions = 200;
         String name = attempt.getAccount().getUserProfile() != null
-                ? attempt.getAccount().getUserProfile().getFullName() : "Học viên";
-        return LiveExamLeaderboardResponse.Entry.builder()
-                .studentName(name)
-                .totalCorrect(correct)
-                .totalQuestions(totalQuestions)
-                .accuracyPercentage(totalQuestions == 0 ? 0 : Math.round(correct * 10000.0 / totalQuestions) / 100.0)
-                .timeSpentSeconds(attempt.getTimeSpentSeconds() == null ? 0 : attempt.getTimeSpentSeconds())
-                .build();
+            ? attempt.getAccount().getUserProfile().getFullName() : "Học viên";
+        return liveMapper.toLeaderboardEntry(totalQuestions, correct,
+            totalQuestions == 0 ? 0 : Math.round(correct * 10000.0 / totalQuestions) / 100.0,
+            attempt.getTimeSpentSeconds() == null ? 0 : attempt.getTimeSpentSeconds(), name);
     }
 
     private List<Integer> normalizeParts(List<Integer> requested) {
@@ -204,13 +198,11 @@ public class LiveExamService {
 
     private LiveExamSessionResponse toResponse(LiveExamSession session, String title, Long userId) {
         List<Integer> parts = session.getParts() == null || session.getParts().isBlank() ? List.of()
-                : Arrays.stream(session.getParts().split(",")).map(Integer::parseInt).toList();
+            : Arrays.stream(session.getParts().split(",")).map(Integer::parseInt).toList();
         ExamAttempt myAttempt = attemptRepository.findByLiveExamSessionIdAndAccountId(session.getId(), userId).orElse(null);
-        return LiveExamSessionResponse.builder().id(session.getId()).roomId(session.getRoomId())
-                .testId(session.getTestId()).testTitle(title).mode(session.getMode()).parts(parts)
-                .startedAt(session.getStartedAt()).deadlineAt(session.getDeadlineAt()).status(session.getStatus())
-                .myAttemptId(myAttempt == null ? null : myAttempt.getId())
-                .myAttemptStatus(myAttempt == null ? null : myAttempt.getStatus().name()).build();
+        return liveMapper.toLiveExamSessionResponse(session, title, parts,
+            myAttempt == null ? null : myAttempt.getId(),
+            myAttempt == null ? null : myAttempt.getStatus().name());
     }
 
     private LiveRoom getRoom(Long roomId) {
@@ -220,9 +212,9 @@ public class LiveExamService {
     private void assertRoomMember(LiveRoom room, Long userId) {
         UserPrincipal principal = SecurityUtils.getCurrentUserPrincipal();
         if (principal == null || (principal.getRole() != RoleType.ADMIN
-                && principal.getRole() != RoleType.TEACHER && principal.getRole() != RoleType.STUDENT)
-                || (!isRoomHostOrAdmin(room, userId)
-                && !participantRepository.existsByRoomIdAndUserId(room.getId(), userId))) {
+            && principal.getRole() != RoleType.TEACHER && principal.getRole() != RoleType.STUDENT)
+            || (!isRoomHostOrAdmin(room, userId)
+            && !participantRepository.existsByRoomIdAndUserId(room.getId(), userId))) {
             throw new AppException(ErrorCode.ACCESS_DENIED);
         }
     }
@@ -234,9 +226,9 @@ public class LiveExamService {
         if (principal.getRole() != RoleType.TEACHER) return false;
         if (room.getHostUserId().equals(userId)) return true;
         return scheduledSessionRepository.findById(room.getSessionId())
-                .map(session -> (session.getTeacher() != null && userId.equals(session.getTeacher().getId()))
-                        || (session.getOriginalTeacher() != null && userId.equals(session.getOriginalTeacher().getId())))
-                .orElse(false);
+            .map(session -> (session.getTeacher() != null && userId.equals(session.getTeacher().getId()))
+                || (session.getOriginalTeacher() != null && userId.equals(session.getOriginalTeacher().getId())))
+            .orElse(false);
     }
 
     private Long requireUser() {

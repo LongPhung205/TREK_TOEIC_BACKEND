@@ -24,7 +24,7 @@ class PaymentGatewayRegistryTest {
 
     @Test
     void rejectsUnsupportedMethodCode() {
-        PaymentGatewayRegistry registry = new PaymentGatewayRegistry(List.of(gateway("MOMO_SANDBOX")));
+        PaymentGatewayRegistry registry = new PaymentGatewayRegistry(List.of(gateway("SEPAY")));
 
         assertThrows(PaymentException.class, () -> registry.require("UNKNOWN"));
     }

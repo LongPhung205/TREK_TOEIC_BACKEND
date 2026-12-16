@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.phungvanlong.trektoeic.common.exception.AppException;
 import com.phungvanlong.trektoeic.common.exception.ErrorCode;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
@@ -27,6 +28,7 @@ public class GoogleCredentialVerifier {
     private final ObjectMapper objectMapper;
     private final SigningKeyProvider jwkProvider;
 
+    @Autowired
     public GoogleCredentialVerifier(@Value("${google.oauth.client-id:}") String clientId, ObjectMapper objectMapper) {
         this(clientId, objectMapper, new GoogleJwkProvider(objectMapper));
     }
@@ -52,10 +54,12 @@ public class GoogleCredentialVerifier {
             if (!signature.verify(Base64.getUrlDecoder().decode(parts[2]))) throw invalidCredential();
 
             String issuer = text(payload, "iss");
-            if (!"accounts.google.com".equals(issuer) && !"https://accounts.google.com".equals(issuer)) throw invalidCredential();
+            if (!"accounts.google.com".equals(issuer) && !"https://accounts.google.com".equals(issuer))
+                throw invalidCredential();
             JsonNode audience = payload.get("aud");
             if (!hasAudience(audience, clientId)) throw invalidCredential();
-            if (audience.isArray() && audience.size() > 1 && !clientId.equals(text(payload, "azp"))) throw invalidCredential();
+            if (audience.isArray() && audience.size() > 1 && !clientId.equals(text(payload, "azp")))
+                throw invalidCredential();
             long expiration = payload.path("exp").asLong(0);
             if (expiration <= Instant.now().getEpochSecond()) throw invalidCredential();
             long notBefore = payload.path("nbf").asLong(0);
@@ -68,7 +72,7 @@ public class GoogleCredentialVerifier {
                 throw invalidCredential();
             }
             return GoogleIdentityClaims.builder().subject(subject).email(email.trim().toLowerCase(Locale.ROOT))
-                    .emailVerified(true).fullName(text(payload, "name")).pictureUrl(text(payload, "picture")).build();
+                .emailVerified(true).fullName(text(payload, "name")).pictureUrl(text(payload, "picture")).build();
         } catch (AppException exception) {
             throw exception;
         } catch (Exception exception) {
@@ -90,7 +94,9 @@ public class GoogleCredentialVerifier {
         return value == null || value.isNull() ? null : value.asText();
     }
 
-    private AppException invalidCredential() { return new AppException(ErrorCode.INVALID_CREDENTIALS); }
+    private AppException invalidCredential() {
+        return new AppException(ErrorCode.INVALID_CREDENTIALS);
+    }
 
     @FunctionalInterface
     interface SigningKeyProvider {
@@ -140,7 +146,7 @@ public class GoogleCredentialVerifier {
                 byte[] modulus = Base64.getUrlDecoder().decode(text(jwk, "n"));
                 byte[] exponent = Base64.getUrlDecoder().decode(text(jwk, "e"));
                 java.security.spec.RSAPublicKeySpec spec = new java.security.spec.RSAPublicKeySpec(
-                        new java.math.BigInteger(1, modulus), new java.math.BigInteger(1, exponent));
+                    new java.math.BigInteger(1, modulus), new java.math.BigInteger(1, exponent));
                 loaded.put(kid, (RSAPublicKey) java.security.KeyFactory.getInstance("RSA").generatePublic(spec));
             }
             if (loaded.isEmpty()) throw new IllegalStateException("Google signing keys response was empty");

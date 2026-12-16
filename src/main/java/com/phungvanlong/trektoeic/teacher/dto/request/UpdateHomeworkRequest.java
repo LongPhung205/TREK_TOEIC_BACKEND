@@ -14,6 +14,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Getter
 @Setter
@@ -35,6 +36,12 @@ public class UpdateHomeworkRequest {
 
     private Long testId;
 
+    private List<HomeworkTestPartRequest> testParts;
+
+    private List<Long> questionIds;
+
+    private List<HomeworkAttachmentRequest> attachments;
+
     @NotNull(message = "{validation.not_null}")
     private LocalDateTime dueDate;
 
@@ -48,4 +55,3 @@ public class UpdateHomeworkRequest {
 
     private AssignmentStatus status;
 }
-

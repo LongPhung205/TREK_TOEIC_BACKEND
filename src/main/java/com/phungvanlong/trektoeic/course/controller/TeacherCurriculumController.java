@@ -7,12 +7,16 @@ import com.phungvanlong.trektoeic.course.dto.response.CurriculumLessonResponse;
 import com.phungvanlong.trektoeic.course.entity.CourseClass;
 import com.phungvanlong.trektoeic.course.repository.CourseClassRepository;
 import com.phungvanlong.trektoeic.course.service.CurriculumService;
+import com.phungvanlong.trektoeic.common.util.SecurityUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -58,10 +62,14 @@ public class TeacherCurriculumController {
     @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN', 'ACADEMIC')")
     @Operation(summary = "Thêm mới một buổi học vào lộ trình khóa học (KH-M01)")
     public ResponseEntity<ApiResponse<CurriculumLessonResponse>> createLesson(
-            @PathVariable Long courseId,
-            @Valid @RequestBody CreateCurriculumLessonRequest request
+        @PathVariable Long courseId,
+        @Valid @RequestBody CreateCurriculumLessonRequest request
     ) {
-        CurriculumLessonResponse created = curriculumService.createLesson(courseId, request);
+        CourseClass courseClass = courseClassRepository.findByIdAndIsDeletedFalse(courseId).orElse(null);
+        Long targetCourseId = courseClass != null && courseClass.getCourse() != null
+            ? courseClass.getCourse().getId() : courseId;
+        requireTeacherCourseAccess(targetCourseId);
+        CurriculumLessonResponse created = curriculumService.createLesson(targetCourseId, request);
         return ResponseEntity.ok(ApiResponse.success("Thêm buổi học mới thành công", created));
     }
 
@@ -69,9 +77,11 @@ public class TeacherCurriculumController {
     @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN', 'ACADEMIC')")
     @Operation(summary = "Cập nhật thông tin bài học và tài liệu (KH-M01)")
     public ResponseEntity<ApiResponse<CurriculumLessonResponse>> updateLesson(
-            @PathVariable Long lessonId,
-            @Valid @RequestBody UpdateCurriculumLessonRequest request
+        @PathVariable Long lessonId,
+        @Valid @RequestBody UpdateCurriculumLessonRequest request
     ) {
+        CurriculumLessonResponse current = curriculumService.getLessonById(lessonId);
+        requireTeacherCourseAccess(current.getCourseId());
         CurriculumLessonResponse updated = curriculumService.updateLesson(lessonId, request);
         return ResponseEntity.ok(ApiResponse.success("Cập nhật bài học thành công", updated));
     }
@@ -82,5 +92,24 @@ public class TeacherCurriculumController {
     public ResponseEntity<ApiResponse<Void>> deleteLesson(@PathVariable Long lessonId) {
         curriculumService.deleteLesson(lessonId);
         return ResponseEntity.ok(ApiResponse.success("Xóa bài học thành công", null));
+    }
+
+    private void requireTeacherCourseAccess(Long courseId) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        boolean teacher = authentication != null && authentication.getAuthorities().stream()
+            .anyMatch(authority -> "ROLE_TEACHER".equals(authority.getAuthority()));
+        boolean adminOrAcademic = authentication != null && authentication.getAuthorities().stream()
+            .anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority())
+                || "ROLE_ACADEMIC".equals(authority.getAuthority()));
+        if (!teacher || adminOrAcademic) return;
+
+        Long teacherId = SecurityUtils.getCurrentUserId();
+        boolean assignedToCourse = courseClassRepository.findByTeacherIdAndIsDeletedFalseOrderByStartDateAsc(teacherId)
+            .stream()
+            .anyMatch(courseClass -> courseClass.getCourse() != null
+                && courseId.equals(courseClass.getCourse().getId()));
+        if (!assignedToCourse) {
+            throw new AccessDeniedException("You are not assigned to a class for this course");
+        }
     }
 }

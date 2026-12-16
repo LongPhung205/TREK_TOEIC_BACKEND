@@ -52,54 +52,43 @@ public class SessionCoordinationServiceImpl implements SessionCoordinationServic
         List<Account> allTeachers = accountRepository.findActiveTeachers();
 
         return allTeachers.stream()
-                .filter(t -> !Objects.equals(t.getId(), session.getTeacher().getId()))
-                .filter(t -> scheduledSessionRepository.findConflictingSessionsForTeacher(
-                        t.getId(),
-                        session.getSessionDate(),
-                        session.getStartTime(),
-                        session.getEndTime(),
-                        session.getId()
-                ).isEmpty())
-                .map(t -> AvailableTeacherDto.builder()
-                        .id(t.getId())
-                        .fullName(t.getUserProfile() != null ? t.getUserProfile().getFullName() : t.getEmail())
-                        .email(t.getEmail())
-                        .phone(t.getPhoneNumber())
-                        .build())
-                .collect(Collectors.toList());
+            .filter(t -> !Objects.equals(t.getId(), session.getTeacher().getId()))
+            .filter(t -> scheduledSessionRepository.findConflictingSessionsForTeacher(
+                t.getId(),
+                session.getSessionDate(),
+                session.getStartTime(),
+                session.getEndTime(),
+                session.getId()
+            ).isEmpty())
+            .map(scheduleMapper::toAvailableTeacher)
+            .collect(Collectors.toList());
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<AvailableClassroomDto> getAvailableClassrooms(
-            String campus,
-            LocalDate date,
-            LocalTime startTime,
-            LocalTime endTime,
-            Integer minCapacity
+        String campus,
+        LocalDate date,
+        LocalTime startTime,
+        LocalTime endTime,
+        Integer minCapacity
     ) {
         List<Classroom> rooms = (campus != null)
-                ? classroomRepository.findByCampusAndIsDeletedFalse(campus)
-                : classroomRepository.findByIsDeletedFalseOrderByCampusAscCodeAsc();
+            ? classroomRepository.findByCampusAndIsDeletedFalse(campus)
+            : classroomRepository.findByIsDeletedFalseOrderByCampusAscCodeAsc();
 
         return rooms.stream()
-                .filter(r -> r.getStatus() == ClassroomStatus.AVAILABLE)
-                .filter(r -> minCapacity == null || r.getCapacity() >= minCapacity)
-                .filter(r -> scheduledSessionRepository.findConflictingSessionsForRoom(
-                        r.getId(),
-                        date,
-                        startTime,
-                        endTime,
-                        null
-                ).isEmpty())
-                .map(r -> AvailableClassroomDto.builder()
-                        .id(r.getId())
-                        .code(r.getCode())
-                        .campus(r.getCampus())
-                        .capacity(r.getCapacity())
-                        .roomType(r.getRoomType())
-                        .build())
-                .collect(Collectors.toList());
+            .filter(r -> r.getStatus() == ClassroomStatus.AVAILABLE)
+            .filter(r -> minCapacity == null || r.getCapacity() >= minCapacity)
+            .filter(r -> scheduledSessionRepository.findConflictingSessionsForRoom(
+                r.getId(),
+                date,
+                startTime,
+                endTime,
+                null
+            ).isEmpty())
+            .map(scheduleMapper::toAvailableClassroom)
+            .collect(Collectors.toList());
     }
 
     @Override
@@ -115,16 +104,16 @@ public class SessionCoordinationServiceImpl implements SessionCoordinationServic
         }
 
         Account newTeacher = accountRepository.findById(request.getSubstituteTeacherId())
-                .filter(a -> !a.isDeleted())
-                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND, "Không tìm thấy giảng viên dạy thay"));
+            .filter(a -> !a.isDeleted())
+            .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND, "Không tìm thấy giảng viên dạy thay"));
 
         // Validate teacher availability
         conflictValidator.validateTeacherAvailability(
-                newTeacher.getId(),
-                session.getSessionDate(),
-                session.getStartTime(),
-                session.getEndTime(),
-                session.getId()
+            newTeacher.getId(),
+            session.getSessionDate(),
+            session.getStartTime(),
+            session.getEndTime(),
+            session.getId()
         );
 
         if (session.getOriginalTeacher() == null) {
@@ -135,7 +124,7 @@ public class SessionCoordinationServiceImpl implements SessionCoordinationServic
         session.setIsSubstitute(true);
 
         String note = (session.getNote() != null ? session.getNote() + " | " : "") +
-                "[Dạy thay]: " + (request.getReason() != null ? request.getReason() : "Điều phối học vụ");
+            "[Dạy thay]: " + (request.getReason() != null ? request.getReason() : "Điều phối học vụ");
         session.setNote(note);
 
         ScheduledSession updated = scheduledSessionRepository.save(session);
@@ -157,7 +146,7 @@ public class SessionCoordinationServiceImpl implements SessionCoordinationServic
         }
 
         if (request.getNewStartTime().isAfter(request.getNewEndTime())
-                || request.getNewStartTime().equals(request.getNewEndTime())) {
+            || request.getNewStartTime().equals(request.getNewEndTime())) {
             throw new AppException(ErrorCode.VALIDATION_FAILED, "Giờ kết thúc phải sau giờ bắt đầu");
         }
 
@@ -165,36 +154,36 @@ public class SessionCoordinationServiceImpl implements SessionCoordinationServic
         Account targetTeacher = session.getTeacher();
         if (request.getNewTeacherId() != null) {
             targetTeacher = accountRepository.findById(request.getNewTeacherId())
-                    .filter(a -> !a.isDeleted())
-                    .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND, "Không tìm thấy giảng viên"));
+                .filter(a -> !a.isDeleted())
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND, "Không tìm thấy giảng viên"));
         }
 
         // Validate teacher availability on new date/time
         conflictValidator.validateTeacherAvailability(
-                targetTeacher.getId(),
-                request.getNewDate(),
-                request.getNewStartTime(),
-                request.getNewEndTime(),
-                session.getId()
+            targetTeacher.getId(),
+            request.getNewDate(),
+            request.getNewStartTime(),
+            request.getNewEndTime(),
+            session.getId()
         );
 
         // Classroom assignment
         if (request.getNewClassroomId() != null) {
             Classroom newRoom = classroomRepository.findById(request.getNewClassroomId())
-                    .filter(r -> !r.isDeleted())
-                    .orElseThrow(() -> new AppException(ErrorCode.CLASSROOM_NOT_FOUND));
+                .filter(r -> !r.isDeleted())
+                .orElseThrow(() -> new AppException(ErrorCode.CLASSROOM_NOT_FOUND));
 
             conflictValidator.validateRoomCapacity(
-                    newRoom,
-                    session.getCourseClass().getMaxStudents()
+                newRoom,
+                session.getCourseClass().getMaxStudents()
             );
 
             conflictValidator.validateRoomAvailability(
-                    newRoom.getId(),
-                    request.getNewDate(),
-                    request.getNewStartTime(),
-                    request.getNewEndTime(),
-                    session.getId()
+                newRoom.getId(),
+                request.getNewDate(),
+                request.getNewStartTime(),
+                request.getNewEndTime(),
+                session.getId()
             );
 
             session.setClassroom(newRoom);
@@ -210,12 +199,12 @@ public class SessionCoordinationServiceImpl implements SessionCoordinationServic
         session.setStatus(SessionStatus.SCHEDULED);
 
         String note = (session.getNote() != null ? session.getNote() + " | " : "") +
-                "[Đổi lịch/Học bù]: " + (request.getReason() != null ? request.getReason() : "Điều phối học vụ");
+            "[Đổi lịch/Học bù]: " + (request.getReason() != null ? request.getReason() : "Điều phối học vụ");
         session.setNote(note);
 
         ScheduledSession updated = scheduledSessionRepository.save(session);
         log.info("Rescheduled session id {} to {} {}-{}", session.getId(),
-                request.getNewDate(), request.getNewStartTime(), request.getNewEndTime());
+            request.getNewDate(), request.getNewStartTime(), request.getNewEndTime());
 
         // Notify asynchronously
         notificationService.notifySessionAdjustment(updated, "RESCHEDULE", request.getReason());
@@ -234,7 +223,7 @@ public class SessionCoordinationServiceImpl implements SessionCoordinationServic
 
         session.setStatus(SessionStatus.CANCELLED);
         String note = (session.getNote() != null ? session.getNote() + " | " : "") +
-                "[Báo nghỉ]: " + (request.getReason() != null ? request.getReason() : "Theo quyết định của trung tâm");
+            "[Báo nghỉ]: " + (request.getReason() != null ? request.getReason() : "Theo quyết định của trung tâm");
         session.setNote(note);
 
         ScheduledSession updated = scheduledSessionRepository.save(session);
@@ -248,8 +237,8 @@ public class SessionCoordinationServiceImpl implements SessionCoordinationServic
 
     private ScheduledSession findSessionById(Long sessionId) {
         return scheduledSessionRepository.findById(sessionId)
-                .filter(s -> !s.isDeleted())
-                .orElseThrow(() -> new AppException(ErrorCode.CLASS_SESSION_NOT_FOUND));
+            .filter(s -> !s.isDeleted())
+            .orElseThrow(() -> new AppException(ErrorCode.CLASS_SESSION_NOT_FOUND));
     }
 
     private ScheduledSessionResponse mapSessionToResponse(ScheduledSession session) {

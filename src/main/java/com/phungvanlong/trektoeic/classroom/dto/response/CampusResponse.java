@@ -15,6 +15,7 @@ public class CampusResponse {
     private String name;
     private String address;
     private String phone;
+    private String imageUrl;
     private String status;
     private Long classroomCount;
     private Double latitude;

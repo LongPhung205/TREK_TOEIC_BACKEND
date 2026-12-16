@@ -10,6 +10,7 @@ import com.phungvanlong.trektoeic.account.dto.response.NotificationSettingRespon
 import com.phungvanlong.trektoeic.account.enums.AuditActionType;
 import com.phungvanlong.trektoeic.account.service.AccountService;
 import com.phungvanlong.trektoeic.auth.cookie.AuthCookieFactory;
+import com.phungvanlong.trektoeic.auth.service.TokenBlacklistService;
 import com.phungvanlong.trektoeic.common.constant.PaginationConstants;
 import com.phungvanlong.trektoeic.common.dto.ApiResponse;
 import com.phungvanlong.trektoeic.common.dto.PageResponse;
@@ -19,6 +20,7 @@ import com.phungvanlong.trektoeic.common.util.SecurityUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -28,6 +30,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -51,6 +54,10 @@ import java.util.List;
 public class AccountController {
 
     private final AccountService accountService;
+    private final TokenBlacklistService tokenBlacklistService;
+
+    @Value("${auth.cookie.secure:false}")
+    private boolean authCookieSecure;
 
     @GetMapping("/profile")
     @Operation(summary = "Xem hồ sơ cá nhân (TK01)", description = "Lấy toàn bộ thông tin tài khoản, hồ sơ cá nhân và hồ sơ theo vai trò")
@@ -90,12 +97,19 @@ public class AccountController {
     @Operation(summary = "Đổi mật khẩu tài khoản (TK02)", description = "Kiểm tra mật khẩu cũ, băm BCrypt mật khẩu mới, gửi email cảnh báo bảo mật")
     public ResponseEntity<ApiResponse<Void>> changePassword(
             @Valid @RequestBody ChangePasswordRequest request,
-            HttpServletRequest servletRequest) {
+            HttpServletRequest servletRequest,
+            HttpServletResponse servletResponse) {
         Long accountId = SecurityUtils.getCurrentUserId();
         String clientIp = IpUtils.getClientIp(servletRequest);
         String userAgent = IpUtils.getUserAgent(servletRequest);
 
         accountService.changePassword(accountId, request, clientIp, userAgent);
+        try {
+            tokenBlacklistService.incrementAccountAccessTokenVersion(accountId);
+        } finally {
+            servletResponse.addHeader("Set-Cookie", AuthCookieFactory.expire(AuthCookieFactory.ACCESS_COOKIE, authCookieSecure).toString());
+            servletResponse.addHeader("Set-Cookie", AuthCookieFactory.expire(AuthCookieFactory.REFRESH_COOKIE, authCookieSecure).toString());
+        }
         return ResponseEntity.ok(ApiResponse.success(MessageUtils.getMessage("account.change_password_success"), null));
     }
 

@@ -18,8 +18,6 @@ import com.phungvanlong.trektoeic.enrollment.repository.CourseEnrollmentReposito
 import com.phungvanlong.trektoeic.enrollment.service.EnrollmentService;
 import com.phungvanlong.trektoeic.payment.sepay.SepayProperties;
 import com.phungvanlong.trektoeic.payment.dto.PaymentResponse;
-import com.phungvanlong.trektoeic.payment.momo.MomoPaymentGateway;
-import com.phungvanlong.trektoeic.payment.momo.MomoProperties;
 import com.phungvanlong.trektoeic.payment.payos.PayOSPaymentGateway;
 import com.phungvanlong.trektoeic.payment.payos.PayOSProperties;
 import com.phungvanlong.trektoeic.payment.sepay.SePayPaymentGateway;
@@ -31,11 +29,9 @@ import com.phungvanlong.trektoeic.payment.dto.PaymentWebhookResult;
 import com.phungvanlong.trektoeic.payment.dto.PaymentRequest;
 import com.phungvanlong.trektoeic.payment.dto.request.InitSepayPaymentRequest;
 import com.phungvanlong.trektoeic.payment.dto.request.SepayWebhookPayload;
-import com.phungvanlong.trektoeic.payment.dto.request.MomoIpnPayload;
 import com.phungvanlong.trektoeic.payment.dto.response.PaymentReceiptResponse;
 import com.phungvanlong.trektoeic.payment.dto.response.PaymentTransactionResponse;
 import com.phungvanlong.trektoeic.payment.dto.response.SepayInitResponse;
-import com.phungvanlong.trektoeic.payment.dto.response.MomoInitResponse;
 import com.phungvanlong.trektoeic.payment.entity.PaymentMethod;
 import com.phungvanlong.trektoeic.payment.entity.PaymentReceipt;
 import com.phungvanlong.trektoeic.payment.entity.PaymentTransaction;
@@ -80,13 +76,11 @@ import java.util.stream.Collectors;
 @Slf4j
 public class PaymentServiceImpl implements PaymentService {
 
-    private static final String MOMO_SANDBOX = "MOMO_SANDBOX";
     private static final String PAYOS = "PAYOS";
     private static final String KEY_MESSAGE = "message";
     private static final String KEY_SUCCESS = "success";
 
     private final SepayProperties sepayProperties;
-    private final MomoProperties momoProperties;
     private final PayOSProperties payosProperties;
     private final PaymentTransactionRepository transactionRepository;
     private final PaymentMethodRepository methodRepository;
@@ -314,172 +308,9 @@ public class PaymentServiceImpl implements PaymentService {
                 .build();
     }
 
-    @Override
-    @Transactional
-    public MomoInitResponse initMomoCheckout(Long currentUserId, InitSepayPaymentRequest request) {
-        MomoPaymentGateway momoGateway = paymentGatewayRegistry.require(MOMO_SANDBOX, MomoPaymentGateway.class);
-        momoGateway.validateCredentials();
-        CourseEnrollment enrollment = enrollmentRepository.findByEnrollmentCodeAndIsDeletedFalse(request.getEnrollmentCode())
-                .orElseThrow(() -> new AppException(ErrorCode.ENROLLMENT_NOT_FOUND));
-        enrollment = lockEnrollment(enrollment);
-        validateEnrollmentStatus(enrollment);
-        Account account = resolveAccountForEnrollment(currentUserId, enrollment);
-
-        CourseClass courseClass = enrollment.getCourseClass();
-        String courseName = courseClass != null && courseClass.getCourse() != null
-                ? courseClass.getCourse().getCourseName() : "Khóa học TOEIC";
-        String className = courseClass != null ? courseClass.getClassName() : "";
-        Optional<PaymentTransaction> active = transactionRepository
-                .findFirstByEnrollmentIdAndMethodMethodCodeAndStatusAndExpiresAtAfter(
-                        enrollment.getId(), MOMO_SANDBOX, PaymentStatus.PENDING, LocalDateTime.now());
-        if (active.isPresent() && active.get().getCheckoutUrl() != null) {
-            return paymentMapper.toMomoInitResponse(active.get(), enrollment, courseName, className);
-        }
-        boolean unresolvedMomoAttempt = transactionRepository.findByEnrollmentId(enrollment.getId()).stream()
-                .anyMatch(item -> item.getMethod() != null && MOMO_SANDBOX.equals(item.getMethod().getMethodCode())
-                        && item.getStatus() == PaymentStatus.MANUAL_REVIEW);
-        if (unresolvedMomoAttempt) {
-            throw new AppException(ErrorCode.VALIDATION_FAILED,
-                    "Đơn đăng ký có giao dịch MoMo trước đó chưa được xác minh. Vui lòng liên hệ trung tâm để đối soát trước khi thanh toán lại.");
-        }
-
-        PaymentMethod method = methodRepository.findByMethodCode(MOMO_SANDBOX)
-                .orElseThrow(() -> new IllegalStateException("MOMO_SANDBOX payment method is missing; apply the payment migration"));
-        if (!method.isActive()) {
-            throw new AppException(ErrorCode.VALIDATION_FAILED, "MoMo Sandbox is currently unavailable");
-        }
-        String transactionCode = momoProperties.getOrderPrefix() + UUID.randomUUID().toString().replace("-", "");
-        String requestId = UUID.randomUUID().toString().replace("-", "");
-        LocalDateTime expiresAt = LocalDateTime.now().plusMinutes(momoProperties.getTransactionTimeoutMinutes());
-        if (enrollment.getHoldExpiresAt() != null && enrollment.getHoldExpiresAt().isBefore(expiresAt)) {
-            expiresAt = enrollment.getHoldExpiresAt();
-        }
-        PaymentTransaction transaction = PaymentTransaction.builder()
-                .transactionCode(transactionCode)
-                .gatewayRequestId(requestId)
-                .enrollment(enrollment)
-                .account(account)
-                .method(method)
-                .amount(enrollment.getFinalFee())
-                .referenceCode(transactionCode)
-                .status(PaymentStatus.PENDING)
-                .reconciliationType(ReconciliationType.NONE)
-                .expiresAt(expiresAt)
-                .note(request.getNote())
-                .build();
-        transactionRepository.saveAndFlush(transaction);
-
-        long amount;
-        try {
-            amount = transaction.getAmount().longValueExact();
-        } catch (ArithmeticException ex) {
-            throw new AppException(ErrorCode.VALIDATION_FAILED, "MoMo requires an integer amount in VND");
-        }
-        try {
-            JsonNode response = momoGateway.createPayment(new PaymentRequest(Map.of(
-                    "operation", "CREATE",
-                    "transactionCode", transactionCode,
-                    "requestId", requestId,
-                    "amount", amount,
-                    "enrollmentCode", enrollment.getEnrollmentCode()))).providerBody();            if (!momoGateway.verifyCreateResponse(response)
-                    || !transactionCode.equals(text(response, "orderId"))
-                    || !requestId.equals(text(response, "requestId"))
-                    || !momoProperties.getPartnerCode().equals(text(response, "partnerCode"))
-                    || amount != response.path("amount").asLong(-1)
-                    || response.path("resultCode").asInt(-1) != 0
-                    || response.path("payUrl").asText().isBlank()) {
-                transaction.setStatus(PaymentStatus.MANUAL_REVIEW);
-                transaction.setReconciliationType(ReconciliationType.NEEDS_REVIEW);
-                transaction.setNote("MoMo returned an invalid or mismatched checkout response; reconcile before retrying.");
-                transactionRepository.save(transaction);
-                return paymentMapper.toMomoInitResponse(transaction, enrollment, courseName, className);
-            }
-            transaction.setCheckoutUrl(text(response, "payUrl"));
-            transactionRepository.save(transaction);
-            return paymentMapper.toMomoInitResponse(transaction, enrollment, courseName, className);
-        } catch (IOException | InterruptedException ex) {
-            if (ex instanceof InterruptedException) Thread.currentThread().interrupt();
-            transaction.setStatus(PaymentStatus.MANUAL_REVIEW);
-            transaction.setReconciliationType(ReconciliationType.NEEDS_REVIEW);
-            transaction.setNote("MoMo checkout request outcome is unknown; query the transaction before retrying.");
-            transactionRepository.save(transaction);
-            return paymentMapper.toMomoInitResponse(transaction, enrollment, courseName, className);
-        }
-    }
-
-    @Override
-    @Transactional
-    public void processMomoIpn(MomoIpnPayload payload) {
-        MomoPaymentGateway momoGateway = paymentGatewayRegistry.require(MOMO_SANDBOX, MomoPaymentGateway.class);
-        momoGateway.validateCredentials();
-        PaymentWebhookResult webhookResult = payload == null ? null
-                : paymentGatewayRegistry.require(MOMO_SANDBOX, PaymentWebhookGateway.class)
-                        .verifyWebhook(new PaymentWebhookRequest(null, objectMapper.valueToTree(payload)));
-        if (payload == null || webhookResult == null || !webhookResult.signatureValid()
-                || !momoProperties.getPartnerCode().equals(payload.getPartnerCode())) {
-            throw new AppException(ErrorCode.UNAUTHORIZED, "Invalid MoMo IPN signature or merchant");
-        }
-        String key = "MOMO_" + safeKeyPart(payload.getRequestId()) + "_" + safeKeyPart(
-                payload.getTransId() != null ? payload.getTransId().toString() : String.valueOf(payload.getResponseTime()));
-        if (webhookLogRepository.existsByIdempotencyKey(key)) {
-            return;
-        }
-        PaymentWebhookLog webhookLog = PaymentWebhookLog.builder()
-                .gatewayName(MOMO_SANDBOX)
-                .idempotencyKey(key)
-                .payloadJson(objectMapper.valueToTree(payload).toString())
-                .processedStatus(WebhookProcessStatus.PROCESSED)
-                .build();
-        try {
-            webhookLogRepository.saveAndFlush(webhookLog);
-        } catch (DataIntegrityViolationException ex) {
-            return;
-        }
-
-        PaymentTransaction candidate = transactionRepository.findByTransactionCode(payload.getOrderId()).orElse(null);
-        if (candidate == null) {
-            markWebhookForReview(webhookLog, "MoMo IPN orderId does not match a payment transaction");
-            return;
-        }
-        CourseEnrollment lockedEnrollment = candidate.getEnrollment() != null ? lockEnrollment(candidate.getEnrollment()) : null;
-        PaymentTransaction transaction = transactionRepository.findByIdWithLock(candidate.getId()).orElse(candidate);
-        if (lockedEnrollment != null) transaction.setEnrollment(lockedEnrollment);
-
-        if (transaction.getStatus() == PaymentStatus.SUCCESS) return;
-        if (transaction.getStatus() != PaymentStatus.PENDING && transaction.getStatus() != PaymentStatus.MANUAL_REVIEW) {
-            markForManualReview(transaction, "MoMo callback conflicts with a terminal payment state; verify the provider transaction manually.");
-            markWebhookForReview(webhookLog, "MoMo callback received after the payment attempt was terminal");
-            return;
-        }
-        if (!MOMO_SANDBOX.equals(transaction.getMethod().getMethodCode())
-                || !Objects.equals(transaction.getGatewayRequestId(), payload.getRequestId())
-                || payload.getAmount() == null
-                || transaction.getAmount().compareTo(BigDecimal.valueOf(payload.getAmount())) != 0) {
-            markForManualReview(transaction, "MoMo IPN data mismatch; inspect the gateway transaction before settlement.");
-            markWebhookForReview(webhookLog, "MoMo IPN merchant order, request or amount mismatch");
-            return;
-        }
-        if (payload.getResultCode() == null || payload.getResultCode() != 0) {
-            if (payload.getResultCode() != null && payload.getResultCode() == 9000) {
-                markForManualReview(transaction, "MoMo authorized payment but did not confirm capture; query transaction status.");
-            } else {
-                transaction.setStatus(PaymentStatus.FAILED);
-                transaction.setNote("MoMo payment failed with resultCode " + payload.getResultCode());
-                transactionRepository.save(transaction);
-            }
-            return;
-        }
-        settleMomoPayment(transaction, payload.getTransId(), "Automatically reconciled from verified MoMo IPN.");
-        webhookLogRepository.save(webhookLog);
-    }
-
     private String safeKeyPart(String value) {
         if (value == null || value.isBlank()) return "unknown";
         return value.replaceAll("[^A-Za-z0-9_-]", "_");
-    }
-
-    private String text(JsonNode node, String field) {
-        return node.path(field).isMissingNode() || node.path(field).isNull() ? "" : node.path(field).asText();
     }
 
     private void markWebhookForReview(PaymentWebhookLog webhookLog, String message) {
@@ -487,70 +318,6 @@ public class PaymentServiceImpl implements PaymentService {
         webhookLog.setErrorMessage(message);
         webhookLogRepository.save(webhookLog);
     }
-
-    private void settleMomoPayment(PaymentTransaction transaction, Long gatewayTransactionId, String note) {
-        if (hasSuccessfulSibling(transaction)) {
-            markForManualReview(transaction, "Another payment attempt for this enrollment was already settled; reconcile the duplicate payment.");
-            return;
-        }
-        CourseEnrollment enrollment = transaction.getEnrollment();
-        if (enrollment == null || enrollment.getStatus() != EnrollmentStatus.PENDING_PAYMENT
-                || (enrollment.getHoldExpiresAt() != null && !enrollment.getHoldExpiresAt().isAfter(LocalDateTime.now()))) {
-            markForManualReview(transaction, "MoMo payment arrived after the enrollment hold expired or was cancelled; review refund or transfer.");
-            return;
-        }
-        LocalDateTime now = LocalDateTime.now();
-        transaction.setStatus(PaymentStatus.SUCCESS);
-        transaction.setGatewayTransactionId(gatewayTransactionId != null ? gatewayTransactionId.toString() : null);
-        transaction.setPaidAt(now);
-        transaction.setReconciliationType(ReconciliationType.AUTO);
-        transaction.setReconciledAt(now);
-        transaction.setNote(note);
-        transactionRepository.save(transaction);
-        enrollmentService.confirmPayment(enrollment.getEnrollmentCode());
-        createReceiptIfNotExists(transaction, enrollment);
-        expireSiblingPendingTransactions(transaction);
-    }
-
-    @Override
-    @Transactional
-    public PaymentTransactionResponse reconcileMomoTransaction(Long transactionId) {
-        MomoPaymentGateway momoGateway = paymentGatewayRegistry.require(MOMO_SANDBOX, MomoPaymentGateway.class);
-        momoGateway.validateCredentials();
-        PaymentTransaction candidate = transactionRepository.findById(transactionId)
-                .orElseThrow(() -> new AppException(ErrorCode.TRANSACTION_NOT_FOUND));
-        PaymentTransaction transaction = transactionRepository.findByIdWithLock(transactionId).orElse(candidate);
-        if (transaction.getMethod() == null || !MOMO_SANDBOX.equals(transaction.getMethod().getMethodCode())) {
-            throw new AppException(ErrorCode.VALIDATION_FAILED, "Transaction is not a MoMo Sandbox payment");
-        }
-        if (transaction.getStatus() == PaymentStatus.SUCCESS) return mapToTransactionResponse(transaction);
-        if (transaction.getStatus() != PaymentStatus.PENDING && transaction.getStatus() != PaymentStatus.MANUAL_REVIEW) {
-            throw new AppException(ErrorCode.VALIDATION_FAILED, "Only pending or review MoMo transactions can be reconciled");
-        }
-
-        String queryRequestId = UUID.randomUUID().toString().replace("-", "");
-        try {
-            JsonNode response = momoGateway.createPayment(new PaymentRequest(Map.of(
-                    "operation", "QUERY",
-                    "transactionCode", transaction.getTransactionCode(),
-                    "requestId", queryRequestId))).providerBody();            long expectedAmount = transaction.getAmount().longValueExact();
-            if (!queryRequestId.equals(text(response, "requestId"))
-                    || !momoProperties.getPartnerCode().equals(text(response, "partnerCode"))
-                    || !transaction.getTransactionCode().equals(text(response, "orderId"))
-                    || expectedAmount != response.path("amount").asLong(-1)) {
-                markForManualReview(transaction, "MoMo query response could not be verified or did not match this attempt.");
-            } else if (response.path("resultCode").asInt(-1) == 0) {
-                settleMomoPayment(transaction, response.path("transId").asLong(), "Automatically reconciled after an admin requested a MoMo status query.");
-            } else {
-                markForManualReview(transaction, "MoMo query returned resultCode " + response.path("resultCode").asText("unknown") + "; manual review is required.");
-            }
-        } catch (IOException | InterruptedException | ArithmeticException ex) {
-            if (ex instanceof InterruptedException) Thread.currentThread().interrupt();
-            markForManualReview(transaction, "MoMo status query failed; transaction remains under review.");
-        }
-        return mapToTransactionResponse(transaction);
-    }
-
 
     @Override
     @Transactional
@@ -1139,10 +906,9 @@ public class PaymentServiceImpl implements PaymentService {
             transaction.setEnrollment(lockedEnrollment);
         }
 
-        if (transaction.getMethod() != null && MOMO_SANDBOX.equals(transaction.getMethod().getMethodCode())
-                && (transaction.getStatus() != PaymentStatus.MANUAL_REVIEW || note == null || note.isBlank())) {
+        if (transaction.getStatus() == PaymentStatus.MANUAL_REVIEW && (note == null || note.isBlank())) {
             throw new AppException(ErrorCode.VALIDATION_FAILED,
-                    "Query MoMo first; manual settlement requires a review-state transaction and an audit note");
+                    "Manual review transactions require an audit note before settlement.");
         }
 
         if (transaction.getStatus() == PaymentStatus.SUCCESS) {
@@ -1239,41 +1005,6 @@ public class PaymentServiceImpl implements PaymentService {
         log.info("Admin {} cancelled unpaid cash transaction {} and enrollment {}",
                 adminId, saved.getTransactionCode(), lockedEnrollment.getEnrollmentCode());
 
-        return mapToTransactionResponse(saved);
-    }
-
-    @Override
-    @Transactional
-    public PaymentTransactionResponse cancelUnpaidMomoTransaction(Long transactionId, Long adminId) {
-        PaymentTransaction candidate = transactionRepository.findById(transactionId)
-                .orElseThrow(() -> new AppException(ErrorCode.TRANSACTION_NOT_FOUND));
-        CourseEnrollment lockedEnrollment = candidate.getEnrollment() != null
-                ? lockEnrollment(candidate.getEnrollment())
-                : null;
-        PaymentTransaction transaction = transactionRepository.findByIdWithLock(transactionId)
-                .orElseThrow(() -> new AppException(ErrorCode.TRANSACTION_NOT_FOUND));
-
-        if (transaction.getMethod() == null || !MOMO_SANDBOX.equals(transaction.getMethod().getMethodCode())
-                || transaction.getStatus() != PaymentStatus.MANUAL_REVIEW) {
-            throw new AppException(ErrorCode.VALIDATION_FAILED,
-                    "Only MoMo transactions under manual review can be closed as unpaid.");
-        }
-        if (lockedEnrollment == null || hasSuccessfulSibling(transaction)) {
-            throw new AppException(ErrorCode.VALIDATION_FAILED,
-                    "Another payment for this enrollment may have succeeded. Reconcile the enrollment before closing this attempt.");
-        }
-
-        transaction.setEnrollment(lockedEnrollment);
-        transaction.setStatus(PaymentStatus.CANCELLED);
-        transaction.setReconciliationType(ReconciliationType.NONE);
-        String auditNote = "Admin #" + adminId + " verified in MoMo Partner Portal that no payment was received.";
-        String previousNote = transaction.getNote();
-        transaction.setNote(previousNote == null || previousNote.isBlank()
-                ? auditNote
-                : previousNote + " | " + auditNote);
-        PaymentTransaction saved = transactionRepository.save(transaction);
-        log.info("Admin {} closed unpaid MoMo transaction {} for enrollment {}",
-                adminId, saved.getTransactionCode(), lockedEnrollment.getEnrollmentCode());
         return mapToTransactionResponse(saved);
     }
 

@@ -32,6 +32,9 @@ public class CampusEntity extends BaseAuditEntity {
     @Column(name = "phone", length = 20)
     private String phone;
 
+    @Column(name = "image_url", length = 500)
+    private String imageUrl;
+
     @Column(name = "status", nullable = false, length = 20)
     @Builder.Default
     private String status = "ACTIVE";

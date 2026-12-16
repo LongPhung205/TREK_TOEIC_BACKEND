@@ -15,6 +15,8 @@ public interface HomeworkService {
 
     HomeworkAssignmentResponse getHomeworkById(Long assignmentId);
 
+    String createAttachmentDownloadUrl(Long assignmentId, Integer attachmentIndex);
+
     HomeworkAssignmentResponse createHomework(Long teacherId, CreateHomeworkRequest request);
 
     HomeworkAssignmentResponse updateHomework(Long assignmentId, UpdateHomeworkRequest request);
@@ -29,4 +31,3 @@ public interface HomeworkService {
 
     void remindHomework(Long assignmentId);
 }
-
