@@ -155,7 +155,7 @@ jobs:
           JWT_VALUE="$(env_value JWT_SECRET)"
           [ "${#JWT_VALUE}" -ge 32 ] || { echo "JWT_SECRET must contain at least 32 characters"; exit 1; }
           RUNTIME_ENV_FILE="$(mktemp /tmp/trektoeic-backend-env.XXXXXX)"
-          sed 's/^\\#/#/' "$ENV_FILE" > "$RUNTIME_ENV_FILE"
+          sed -E 's|^([[:space:]]*)[/\\]+#|\1#|' "$ENV_FILE" > "$RUNTIME_ENV_FILE"
           chmod 600 "$RUNTIME_ENV_FILE"
           trap 'rm -f "$RUNTIME_ENV_FILE"' EXIT
           docker compose version >/dev/null
