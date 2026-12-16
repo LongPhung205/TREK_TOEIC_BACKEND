@@ -47,4 +47,6 @@ public interface PaymentService {
 
     PaymentTransactionResponse cancelCashTransactionNotReceived(Long transactionId, Long adminId);
 
+    PaymentTransactionResponse cancelManualReviewTransaction(Long transactionId, Long adminId, String reason);
+
 }

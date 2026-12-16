@@ -8,6 +8,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 
 /**
@@ -24,6 +25,8 @@ public class CourseClassResponse {
     private Long courseId;
     private String courseName;
     private String courseNameEn;
+    private BigDecimal originalFee;
+    private BigDecimal discountedFee;
     private String courseBannerUrl;
     private String bannerUrl;
     private Long teacherId;

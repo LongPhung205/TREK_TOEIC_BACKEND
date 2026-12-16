@@ -55,6 +55,8 @@ public class CourseMapper {
                 .courseId(courseClass.getCourse() != null ? courseClass.getCourse().getId() : null)
                 .courseName(courseClass.getCourse() != null ? courseClass.getCourse().getCourseName() : null)
                 .courseNameEn(courseClass.getCourse() != null ? courseClass.getCourse().getCourseNameEn() : null)
+                .originalFee(courseClass.getCourse() != null ? courseClass.getCourse().getOriginalFee() : null)
+                .discountedFee(courseClass.getCourse() != null ? courseClass.getCourse().getDiscountedFee() : null)
                 .courseBannerUrl(courseClass.getCourse() != null ? courseClass.getCourse().getBannerUrl() : null)
                 .bannerUrl(courseClass.getBannerUrl() != null && !courseClass.getBannerUrl().isBlank() ? courseClass.getBannerUrl() : (courseClass.getCourse() != null ? courseClass.getCourse().getBannerUrl() : null))
                 .teacherId(courseClass.getTeacherId())
