@@ -13,6 +13,7 @@ import com.phungvanlong.trektoeic.enrollment.repository.CourseEnrollmentReposito
 import com.phungvanlong.trektoeic.live.config.LiveKitConfig;
 import com.phungvanlong.trektoeic.live.dto.response.LiveTokenResponse;
 import com.phungvanlong.trektoeic.live.entity.LiveRoom;
+import com.phungvanlong.trektoeic.live.mapper.LiveMapper;
 import com.phungvanlong.trektoeic.live.repository.LiveRoomRepository;
 import com.phungvanlong.trektoeic.schedule.entity.ScheduledSession;
 import com.phungvanlong.trektoeic.schedule.repository.ScheduledSessionRepository;
@@ -48,6 +49,9 @@ class LiveTokenServiceTest {
 
     @Mock
     private AccountRepository accountRepository;
+
+    @Spy
+    private LiveMapper liveMapper = new LiveMapper();
 
     @InjectMocks
     private LiveTokenService liveTokenService;

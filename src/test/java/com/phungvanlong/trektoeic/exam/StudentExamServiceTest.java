@@ -13,6 +13,7 @@ import com.phungvanlong.trektoeic.exam.dto.response.StudentExamTestItemResponse;
 import com.phungvanlong.trektoeic.exam.entity.ExamAttempt;
 import com.phungvanlong.trektoeic.exam.enums.AttemptMode;
 import com.phungvanlong.trektoeic.exam.enums.AttemptStatus;
+import com.phungvanlong.trektoeic.exam.mapper.ExamMapper;
 import com.phungvanlong.trektoeic.exam.repository.ExamAnswerRepository;
 import com.phungvanlong.trektoeic.exam.repository.ExamAttemptRepository;
 import com.phungvanlong.trektoeic.exam.service.ExamRedisService;
@@ -85,6 +86,9 @@ class StudentExamServiceTest {
 
     @Mock
     private ExamRedisService examRedisService;
+
+    @Spy
+    private ExamMapper examMapper = new ExamMapper();
 
     @InjectMocks
     private StudentExamServiceImpl studentExamService;

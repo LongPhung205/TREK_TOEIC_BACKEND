@@ -19,6 +19,7 @@ import com.phungvanlong.trektoeic.live.dto.response.RoomRecordingResponse;
 import com.phungvanlong.trektoeic.live.entity.LiveRoom;
 import com.phungvanlong.trektoeic.live.entity.RoomParticipant;
 import com.phungvanlong.trektoeic.live.entity.RoomRecording;
+import com.phungvanlong.trektoeic.live.mapper.LiveMapper;
 import com.phungvanlong.trektoeic.live.repository.LiveRoomRepository;
 import com.phungvanlong.trektoeic.live.repository.RoomChatMessageRepository;
 import com.phungvanlong.trektoeic.live.repository.RoomParticipantRepository;
@@ -96,6 +97,9 @@ class LiveRoomServiceTest {
 
     @Mock
     private RoomServiceClient roomServiceClient;
+
+    @Spy
+    private LiveMapper liveMapper = new LiveMapper();
 
     @InjectMocks
     private LiveRoomService liveRoomService;

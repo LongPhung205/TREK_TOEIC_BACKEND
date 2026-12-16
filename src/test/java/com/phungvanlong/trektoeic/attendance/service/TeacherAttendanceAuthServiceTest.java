@@ -15,6 +15,7 @@ import com.phungvanlong.trektoeic.attendance.repository.AttendanceAdjustmentRepo
 import com.phungvanlong.trektoeic.attendance.repository.AttendanceRecordRepository;
 import com.phungvanlong.trektoeic.attendance.repository.TeachingShiftRepository;
 import com.phungvanlong.trektoeic.attendance.service.impl.TeacherAttendanceAuthServiceImpl;
+import com.phungvanlong.trektoeic.attendance.service.impl.TeachingShiftSyncService;
 import com.phungvanlong.trektoeic.classroom.entity.CampusEntity;
 import com.phungvanlong.trektoeic.attendance.mapper.AttendanceMapper;
 import com.phungvanlong.trektoeic.classroom.entity.Classroom;
@@ -78,6 +79,10 @@ class TeacherAttendanceAuthServiceTest {
 
     @Spy
     private AttendanceMapper attendanceMapper = new AttendanceMapper();
+
+    @Spy
+    @InjectMocks
+    private TeachingShiftSyncService teachingShiftSyncService;
 
     @InjectMocks
     private TeacherAttendanceAuthServiceImpl service;
@@ -165,7 +170,7 @@ class TeacherAttendanceAuthServiceTest {
         List<TeachingShiftResponse> result = service.getTodayShifts(102L);
 
         // Assert
-        verify(shiftRepository).save(any(TeachingShift.class));
+        verify(shiftRepository).saveAndFlush(any(TeachingShift.class));
         assertNotNull(result);
         assertEquals(1, result.size());
 

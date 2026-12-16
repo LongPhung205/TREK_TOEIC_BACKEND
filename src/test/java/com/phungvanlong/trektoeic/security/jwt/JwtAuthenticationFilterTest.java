@@ -93,6 +93,8 @@ class JwtAuthenticationFilterTest {
         when(claims.getSubject()).thenReturn("student@trektoeic.com");
         when(claims.get("userId", Number.class)).thenReturn(10L);
         when(claims.get("role", String.class)).thenReturn("STUDENT");
+        when(claims.get("tokenVersion", Number.class)).thenReturn(0L);
+        when(tokenBlacklistService.isAccountAccessTokenVersionCurrent(10L, 0L)).thenReturn(true);
 
         filter.doFilterInternal(request, response, filterChain);
 
