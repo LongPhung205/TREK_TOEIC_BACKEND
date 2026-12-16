@@ -215,7 +215,7 @@ class AuthServiceTest {
 
         when(accountRepository.findByIdentifier("student@test.com")).thenReturn(Optional.of(account));
         when(passwordEncoder.matches("Password123@", "hashedPw")).thenReturn(true);
-        when(tokenProvider.generateAccessToken(1L, "student@test.com", RoleType.STUDENT)).thenReturn("mockAccessToken");
+        when(tokenProvider.generateAccessToken(1L, "student@test.com", RoleType.STUDENT, 0L)).thenReturn("mockAccessToken");
         when(tokenProvider.generateRefreshToken("student@test.com", false)).thenReturn("mockRefreshToken");
         when(tokenProvider.getRefreshTokenExpirationInMs()).thenReturn(604800000L);
         when(authMapper.toUserInfoResponse(any(), any(), any())).thenReturn(UserInfoResponse.builder().email("student@test.com").build());
