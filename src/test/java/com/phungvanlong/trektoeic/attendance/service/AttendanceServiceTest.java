@@ -15,6 +15,7 @@ import com.phungvanlong.trektoeic.attendance.entity.ClassAttendance;
 import com.phungvanlong.trektoeic.attendance.enums.AttendanceStatus;
 import com.phungvanlong.trektoeic.attendance.mapper.AttendanceMapper;
 import com.phungvanlong.trektoeic.attendance.repository.ClassAttendanceRepository;
+import com.phungvanlong.trektoeic.attendance.repository.ClassAttendanceAuditRepository;
 import com.phungvanlong.trektoeic.attendance.service.impl.AttendanceServiceImpl;
 import com.phungvanlong.trektoeic.course.entity.Course;
 import com.phungvanlong.trektoeic.course.entity.CourseClass;
@@ -52,6 +53,9 @@ class AttendanceServiceTest {
 
     @Mock
     private ClassAttendanceRepository classAttendanceRepository;
+
+    @Mock
+    private ClassAttendanceAuditRepository classAttendanceAuditRepository;
 
     @Mock
     private CourseClassRepository courseClassRepository;
