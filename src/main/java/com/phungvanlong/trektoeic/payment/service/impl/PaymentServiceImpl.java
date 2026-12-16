@@ -196,12 +196,37 @@ public class PaymentServiceImpl implements PaymentService {
         CourseEnrollment lockedEnrollment = candidate.getEnrollment() != null ? lockEnrollment(candidate.getEnrollment()) : null;
         PaymentTransaction transaction = transactionRepository.findByIdWithLock(candidate.getId()).orElse(candidate);
         if (lockedEnrollment != null) transaction.setEnrollment(lockedEnrollment);
+        if (transaction.getStatus() == PaymentStatus.CANCELLED) {
+            boolean providerConfirmedPayment = "00".equals(data.path("code").asText())
+                    && payload.path("success").asBoolean(false);
+            if (providerConfirmedPayment) {
+                rejectCancelledPaymentCallback(transaction, webhook, "PayOS");
+            } else {
+                webhook.setProcessedStatus(WebhookProcessStatus.IGNORED);
+                webhook.setErrorMessage("Non-success PayOS callback ignored because the transaction is cancelled.");
+                webhookLogRepository.save(webhook);
+            }
+            return;
+        }
         if (transaction.getStatus() == PaymentStatus.SUCCESS) return;
         if (!PAYOS.equals(transaction.getMethod().getMethodCode())
                 || data.path("amount").asLong(-1) != transaction.getAmount().longValue()
                 || !Objects.equals(transaction.getGatewayTransactionId(), data.path("paymentLinkId").asText(null))) {
             markForManualReview(transaction, "PayOS webhook did not match the payment method, amount or payment link.");
             markWebhookForReview(webhook, "PayOS webhook transaction mismatch");
+            return;
+        }
+        if (transaction.getStatus() == PaymentStatus.FAILED) {
+            boolean providerConfirmedPayment = "00".equals(data.path("code").asText())
+                    && payload.path("success").asBoolean(false);
+            if (providerConfirmedPayment) {
+                markForManualReview(transaction, "PayOS payment arrived after the transaction expired or failed; review manually.");
+                markWebhookForReview(webhook, "PayOS payment arrived after transaction closure");
+            } else {
+                webhook.setProcessedStatus(WebhookProcessStatus.IGNORED);
+                webhook.setErrorMessage("PayOS payment failure received for an already failed transaction.");
+                webhookLogRepository.save(webhook);
+            }
             return;
         }
         if (!"00".equals(data.path("code").asText()) || !payload.path("success").asBoolean(false)) {
@@ -514,6 +539,9 @@ public class PaymentServiceImpl implements PaymentService {
             CourseEnrollment lockedEnrollment = candidateEnrollment != null ? lockEnrollment(candidateEnrollment) : null;
             PaymentTransaction transaction = transactionRepository.findByIdWithLock(candidate.getId()).orElse(candidate);
             if (lockedEnrollment != null) transaction.setEnrollment(lockedEnrollment);
+            if (rejectCancelledPaymentCallback(transaction, webhookLog, "SePay")) {
+                return webhookResponse(true, "Payment notification acknowledged for a cancelled transaction");
+            }
             if (transaction.getStatus() == PaymentStatus.SUCCESS) {
                 return webhookResponse(true, "Transaction already confirmed");
             }
@@ -648,6 +676,10 @@ public class PaymentServiceImpl implements PaymentService {
                 transaction.setEnrollment(lockedEnrollment);
             }
 
+            if (rejectCancelledPaymentCallback(transaction, webhookLog, "SePay")) {
+                return webhookResponse(true, "Payment notification acknowledged for a cancelled transaction");
+            }
+
             // Idempotency check inside the critical section
             if (transaction.getStatus() == PaymentStatus.SUCCESS) {
                 log.info("Transaction {} already confirmed as SUCCESS. Skipping duplicate processing.", transaction.getTransactionCode());
@@ -666,6 +698,21 @@ public class PaymentServiceImpl implements PaymentService {
             BigDecimal transferAmount = payload.getTransferAmount() != null
                     ? payload.getTransferAmount()
                     : (payload.getAmount() != null ? payload.getAmount() : BigDecimal.ZERO);
+
+            if (transaction.getStatus() == PaymentStatus.FAILED) {
+                if (transferAmount.signum() > 0) {
+                    markForManualReview(transaction,
+                            "SePay payment arrived after the transaction expired or failed; review manually.");
+                    webhookLog.setProcessedStatus(WebhookProcessStatus.PROCESSED);
+                    webhookLog.setErrorMessage("Payment arrived after transaction closure and requires manual review.");
+                    webhookLogRepository.save(webhookLog);
+                    return webhookResponse(true, "Late payment recorded for manual review");
+                }
+                webhookLog.setProcessedStatus(WebhookProcessStatus.IGNORED);
+                webhookLog.setErrorMessage("No payment amount was received for an already failed transaction.");
+                webhookLogRepository.save(webhookLog);
+                return webhookResponse(true, "Failed transaction acknowledged");
+            }
 
             if (transferAmount.compareTo(transaction.getAmount()) < 0) {
                 handleInsufficientPayment(transaction, transferAmount);
@@ -1006,6 +1053,74 @@ public class PaymentServiceImpl implements PaymentService {
                 adminId, saved.getTransactionCode(), lockedEnrollment.getEnrollmentCode());
 
         return mapToTransactionResponse(saved);
+    }
+
+    @Override
+    @Transactional
+    public PaymentTransactionResponse cancelManualReviewTransaction(Long transactionId, Long adminId, String reason) {
+        if (reason == null || reason.isBlank() || reason.trim().length() > 500) {
+            throw new AppException(ErrorCode.VALIDATION_FAILED,
+                    "A cancellation reason between 1 and 500 characters is required.");
+        }
+
+        PaymentTransaction candidate = transactionRepository.findById(transactionId)
+                .orElseThrow(() -> new AppException(ErrorCode.TRANSACTION_NOT_FOUND));
+        CourseEnrollment lockedEnrollment = candidate.getEnrollment() != null
+                ? lockEnrollment(candidate.getEnrollment())
+                : null;
+        PaymentTransaction transaction = transactionRepository.findByIdWithLock(transactionId)
+                .orElseThrow(() -> new AppException(ErrorCode.TRANSACTION_NOT_FOUND));
+        if (lockedEnrollment != null) transaction.setEnrollment(lockedEnrollment);
+
+        if (transaction.getStatus() != PaymentStatus.MANUAL_REVIEW
+                || transaction.getReconciliationType() != ReconciliationType.NEEDS_REVIEW) {
+            throw new AppException(ErrorCode.VALIDATION_FAILED,
+                    "Only transactions pending manual review can be cancelled here.");
+        }
+
+        boolean hasSettledSibling = hasSuccessfulSibling(transaction);
+        String auditNote = "Admin #" + adminId
+                + " cancelled this transaction after manual review. External refund must be handled outside the system. Reason: "
+                + reason.trim();
+        String existingNote = transaction.getNote();
+        transaction.setNote(existingNote == null || existingNote.isBlank()
+                ? auditNote
+                : existingNote + " | " + auditNote);
+        transaction.setStatus(PaymentStatus.CANCELLED);
+        transaction.setReconciliationType(ReconciliationType.NONE);
+        PaymentTransaction saved = transactionRepository.save(transaction);
+
+        CourseEnrollment enrollment = lockedEnrollment;
+        if (!hasSettledSibling && enrollment != null
+                && (enrollment.getStatus() == EnrollmentStatus.PENDING_PAYMENT
+                || enrollment.getStatus() == EnrollmentStatus.PAID)) {
+            enrollmentService.cancelEnrollment(enrollment.getEnrollmentCode(),
+                    "Giao dịch bị admin hủy sau kiểm tra. Hoàn tiền xử lý ngoài hệ thống. Lý do: " + reason.trim());
+        }
+
+        expireSiblingPendingTransactions(saved);
+        log.info("Admin {} cancelled manual-review transaction {}. External refund is handled outside the system.",
+                adminId, saved.getTransactionCode());
+        return mapToTransactionResponse(saved);
+    }
+
+    private boolean rejectCancelledPaymentCallback(
+            PaymentTransaction transaction,
+            PaymentWebhookLog webhookLog,
+            String providerName) {
+        if (transaction.getStatus() != PaymentStatus.CANCELLED) return false;
+
+        String warning = "Payment callback arrived after admin cancellation; verify external refund.";
+        if (transaction.getNote() == null || !transaction.getNote().contains(warning)) {
+            transaction.setNote(transaction.getNote() == null || transaction.getNote().isBlank()
+                    ? warning
+                    : transaction.getNote() + " | " + warning);
+            transactionRepository.save(transaction);
+        }
+        markWebhookForReview(webhookLog, providerName + " callback arrived after transaction cancellation; verify external refund.");
+        log.warn("{} callback received for cancelled transaction {}; review external refund.",
+                providerName, transaction.getTransactionCode());
+        return true;
     }
 
     private PaymentTransaction findTransactionFromPayload(SepayWebhookPayload payload) {

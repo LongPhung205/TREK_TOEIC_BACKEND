@@ -10,6 +10,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.jpa.repository.QueryHints;
@@ -74,6 +75,22 @@ public interface PaymentTransactionRepository extends JpaRepository<PaymentTrans
     Page<PaymentTransaction> findByStatusOrderByCreatedAtDesc(PaymentStatus status, Pageable pageable);
 
     long countByStatus(PaymentStatus status);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            UPDATE PaymentTransaction t
+            SET t.status = :failedStatus, t.note = :expirationNote, t.updatedAt = :now
+            WHERE t.status = :pendingStatus
+              AND t.expiresAt <= :now
+              AND t.method.methodCode IN :methodCodes
+            """)
+    int failExpiredOnlineTransactions(
+            @Param("pendingStatus") PaymentStatus pendingStatus,
+            @Param("failedStatus") PaymentStatus failedStatus,
+            @Param("methodCodes") List<String> methodCodes,
+            @Param("now") LocalDateTime now,
+            @Param("expirationNote") String expirationNote
+    );
 
     @Query("SELECT COALESCE(SUM(t.amount), 0) FROM PaymentTransaction t WHERE t.status = 'SUCCESS'")
     BigDecimal sumSuccessfulPaymentAmount();
