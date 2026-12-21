@@ -1,10 +1,28 @@
 package com.phungvanlong.trektoeic.live.mapper;
 
-import com.phungvanlong.trektoeic.account.entity.UserProfile;
-import com.phungvanlong.trektoeic.live.dto.response.*;
-import com.phungvanlong.trektoeic.live.entity.*;
-import com.phungvanlong.trektoeic.exam.entity.ExamAttempt;
+import com.phungvanlong.trektoeic.live.dto.response.ChatMessageResponse;
+import com.phungvanlong.trektoeic.live.dto.response.LiveExamLeaderboardResponse;
+import com.phungvanlong.trektoeic.live.dto.response.LiveExamSessionResponse;
+import com.phungvanlong.trektoeic.live.dto.response.LiveParticipantAuditItemResponse;
+import com.phungvanlong.trektoeic.live.dto.response.LiveQuizAnswerResponse;
+import com.phungvanlong.trektoeic.live.dto.response.LiveQuizPollResultResponse;
+import com.phungvanlong.trektoeic.live.dto.response.LiveQuizResponse;
+import com.phungvanlong.trektoeic.live.dto.response.LiveRoomStateResponse;
+import com.phungvanlong.trektoeic.live.dto.response.LiveSessionSummaryResponse;
+import com.phungvanlong.trektoeic.live.dto.response.LiveTokenResponse;
+import com.phungvanlong.trektoeic.live.dto.response.RoomParticipantResponse;
+import com.phungvanlong.trektoeic.live.dto.response.RoomRecordingResponse;
+import com.phungvanlong.trektoeic.live.dto.response.WhiteboardStateResponse;
+import com.phungvanlong.trektoeic.live.entity.LiveExamSession;
+import com.phungvanlong.trektoeic.live.entity.LiveRoom;
+import com.phungvanlong.trektoeic.live.entity.LiveToeicQuiz;
+import com.phungvanlong.trektoeic.live.entity.LiveToeicQuizAnswer;
+import com.phungvanlong.trektoeic.live.entity.RoomChatMessage;
+import com.phungvanlong.trektoeic.live.entity.RoomParticipant;
+import com.phungvanlong.trektoeic.live.entity.RoomRecording;
 import com.phungvanlong.trektoeic.schedule.dto.response.ScheduledSessionResponse;
+import com.phungvanlong.trektoeic.account.entity.UserProfile;
+import com.phungvanlong.trektoeic.exam.entity.ExamAttempt;
 import com.phungvanlong.trektoeic.schedule.entity.ScheduledSession;
 import org.springframework.stereotype.Component;
 

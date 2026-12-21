@@ -9,47 +9,51 @@ public interface TokenBlacklistService {
     /**
      * Blacklist an access token until its remaining TTL expires.
      *
-     * @param accessToken Raw JWT access token
+     * @param accessTokenJti Unique ID from the signed access token
      * @param remainingTtlMs Milliseconds remaining before token naturally expires
      */
-    void blacklistAccessToken(String accessToken, long remainingTtlMs);
+    void blacklistAccessToken(String accessTokenJti, long remainingTtlMs);
 
     /**
      * Check if an access token is in the Redis blacklist (O(1)).
      *
-     * @param accessToken Raw JWT access token
+     * @param accessTokenJti Unique ID from the signed access token
      * @return true if token is revoked/blacklisted, false otherwise
      */
-    boolean isAccessTokenBlacklisted(String accessToken);
+    boolean isAccessTokenBlacklisted(String accessTokenJti);
 
     /**
      * Store active refresh token in Redis with email as owner.
      *
      * @param email User email
-     * @param refreshToken Raw JWT refresh token
+     * @param refreshTokenJti Unique ID from the signed refresh token
      * @param ttlMs Time to live in milliseconds
      */
-    void saveRefreshToken(String email, String refreshToken, long ttlMs);
+    void saveRefreshToken(String email, String refreshTokenJti, long ttlMs);
 
     /**
      * Get owner email associated with a refresh token from Redis.
      *
-     * @param refreshToken Raw JWT refresh token
+     * @param refreshTokenJti Unique ID from the signed refresh token
      * @return Owner email or null if not found/expired
      */
-    String getRefreshTokenEmail(String refreshToken);
+    String getRefreshTokenEmail(String refreshTokenJti);
 
     /**
      * Remove refresh token from Redis (used on logout or token rotation).
      *
-     * @param refreshToken Raw JWT refresh token
+     * @param refreshTokenJti Unique ID from the signed refresh token
      */
-    void deleteRefreshToken(String refreshToken);
+    void deleteRefreshToken(String refreshTokenJti);
 
     long getAccountAccessTokenVersion(Long accountId);
 
     long incrementAccountAccessTokenVersion(Long accountId);
 
     boolean isAccountAccessTokenVersionCurrent(Long accountId, long tokenVersion);
+
+    void revokeSessionAccess(Long sessionId, long ttlMs);
+
+    boolean isSessionAccessRevoked(Long sessionId);
 }
 

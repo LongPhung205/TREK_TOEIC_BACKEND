@@ -1,5 +1,8 @@
 package com.phungvanlong.trektoeic.timetable;
 
+import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.*;
+import com.phungvanlong.trektoeic.timetable.dto.TimetableGridResponse;
 import com.phungvanlong.trektoeic.account.entity.Account;
 import com.phungvanlong.trektoeic.account.entity.UserProfile;
 import com.phungvanlong.trektoeic.classroom.entity.Classroom;
@@ -12,7 +15,6 @@ import com.phungvanlong.trektoeic.schedule.entity.ScheduledSession;
 import com.phungvanlong.trektoeic.schedule.enums.SessionStatus;
 import com.phungvanlong.trektoeic.schedule.enums.SessionType;
 import com.phungvanlong.trektoeic.schedule.repository.ScheduledSessionRepository;
-import com.phungvanlong.trektoeic.timetable.dto.TimetableGridResponse;
 import com.phungvanlong.trektoeic.timetable.mapper.TimetableMapper;
 import com.phungvanlong.trektoeic.timetable.service.TimetableExcelExportService;
 import com.phungvanlong.trektoeic.timetable.service.impl.TimetableServiceImpl;
@@ -50,7 +52,7 @@ class TimetableServiceTest {
     private TimetableExcelExportService excelExportService = new TimetableExcelExportService();
 
     @Spy
-    private TimetableMapper timetableMapper = new TimetableMapper();
+    private TimetableMapper timetableMapper = org.mapstruct.factory.Mappers.getMapper(TimetableMapper.class);
 
     @InjectMocks
     private TimetableServiceImpl timetableService;

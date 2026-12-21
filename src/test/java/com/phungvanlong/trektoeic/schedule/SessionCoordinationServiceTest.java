@@ -1,5 +1,12 @@
 package com.phungvanlong.trektoeic.schedule;
 
+import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.*;
+import com.phungvanlong.trektoeic.schedule.dto.response.ScheduledSessionResponse;
+import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.eq;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import com.phungvanlong.trektoeic.account.entity.Account;
 import com.phungvanlong.trektoeic.account.entity.UserProfile;
 import com.phungvanlong.trektoeic.account.repository.AccountRepository;
@@ -10,7 +17,6 @@ import com.phungvanlong.trektoeic.course.entity.CourseClass;
 import com.phungvanlong.trektoeic.schedule.dto.request.AssignSubstituteRequest;
 import com.phungvanlong.trektoeic.schedule.dto.request.CancelSessionRequest;
 import com.phungvanlong.trektoeic.schedule.dto.request.RescheduleSessionRequest;
-import com.phungvanlong.trektoeic.schedule.dto.response.ScheduledSessionResponse;
 import com.phungvanlong.trektoeic.schedule.entity.ScheduledSession;
 import com.phungvanlong.trektoeic.schedule.enums.SessionStatus;
 import com.phungvanlong.trektoeic.schedule.enums.SessionType;
@@ -36,7 +42,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class SessionCoordinationServiceTest {
@@ -57,7 +62,7 @@ class SessionCoordinationServiceTest {
     private SessionNotificationService notificationService;
 
     @Spy
-    private ScheduleMapper scheduleMapper = new ScheduleMapper();
+    private ScheduleMapper scheduleMapper = org.mapstruct.factory.Mappers.getMapper(ScheduleMapper.class);
 
     @InjectMocks
     private SessionCoordinationServiceImpl coordinationService;

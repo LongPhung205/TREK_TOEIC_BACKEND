@@ -1,5 +1,18 @@
 package com.phungvanlong.trektoeic.ai.retrieval;
 
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+import java.util.List;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.anyString;
+import static org.mockito.Mockito.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import com.phungvanlong.trektoeic.ai.generation.MuseAiService;
 import com.phungvanlong.trektoeic.ai.generation.MuseQueryRewriteResponse;
 import com.phungvanlong.trektoeic.ai.config.RagConfig;
@@ -7,10 +20,7 @@ import com.phungvanlong.trektoeic.ai.embedding.CohereEmbeddings;
 import com.phungvanlong.trektoeic.ai.reranking.RerankingService;
 import com.phungvanlong.trektoeic.ai.infrastructure.vectorstore.VectorStore;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
-import java.util.List;
 import org.junit.jupiter.api.Test;
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
 
 class AdvancedRetrievalTest {
     private static MuseQueryRewriteResponse rewriteResponse(String intent, String category, String query) {

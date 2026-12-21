@@ -1,5 +1,10 @@
 package com.phungvanlong.trektoeic.teacher;
 
+import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.*;
+import com.phungvanlong.trektoeic.schedule.dto.response.ScheduledSessionResponse;
+import com.phungvanlong.trektoeic.teacher.dto.response.TeacherClassSummaryResponse;
+import com.phungvanlong.trektoeic.teacher.dto.response.TeacherDashboardOverviewResponse;
 import com.phungvanlong.trektoeic.account.entity.Account;
 import com.phungvanlong.trektoeic.account.entity.Role;
 import com.phungvanlong.trektoeic.account.enums.RoleType;
@@ -14,14 +19,11 @@ import com.phungvanlong.trektoeic.course.entity.CourseClass;
 import com.phungvanlong.trektoeic.course.enums.ClassStatus;
 import com.phungvanlong.trektoeic.course.enums.LearningFormat;
 import com.phungvanlong.trektoeic.course.repository.CourseClassRepository;
-import com.phungvanlong.trektoeic.schedule.dto.response.ScheduledSessionResponse;
 import com.phungvanlong.trektoeic.schedule.entity.ScheduledSession;
 import com.phungvanlong.trektoeic.schedule.enums.SessionStatus;
 import com.phungvanlong.trektoeic.schedule.enums.SessionType;
 import com.phungvanlong.trektoeic.schedule.mapper.ScheduleMapper;
 import com.phungvanlong.trektoeic.schedule.repository.ScheduledSessionRepository;
-import com.phungvanlong.trektoeic.teacher.dto.response.TeacherClassSummaryResponse;
-import com.phungvanlong.trektoeic.teacher.dto.response.TeacherDashboardOverviewResponse;
 import com.phungvanlong.trektoeic.teacher.mapper.TeacherMapper;
 import com.phungvanlong.trektoeic.teacher.service.impl.TeacherDashboardServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
@@ -61,10 +63,10 @@ class TeacherDashboardServiceTest {
     private ScheduledSessionRepository scheduledSessionRepository;
 
     @Spy
-    private TeacherMapper teacherMapper = new TeacherMapper();
+    private TeacherMapper teacherMapper = org.mapstruct.factory.Mappers.getMapper(TeacherMapper.class);
 
     @Spy
-    private ScheduleMapper scheduleMapper = new ScheduleMapper();
+    private ScheduleMapper scheduleMapper = org.mapstruct.factory.Mappers.getMapper(ScheduleMapper.class);
 
     @InjectMocks
     private TeacherDashboardServiceImpl teacherDashboardService;

@@ -1,12 +1,13 @@
 package com.phungvanlong.trektoeic.course.dto.request;
 
-import com.phungvanlong.trektoeic.common.constant.PaginationConstants;
-import com.phungvanlong.trektoeic.course.enums.LearningFormat;
+import lombok.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import com.phungvanlong.trektoeic.common.constant.PaginationConstants;
+import com.phungvanlong.trektoeic.course.enums.LearningFormat;
 
 /**
  * Filter and pagination query parameters for Course catalog.

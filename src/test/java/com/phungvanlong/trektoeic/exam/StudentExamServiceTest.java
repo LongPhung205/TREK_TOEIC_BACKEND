@@ -1,5 +1,12 @@
 package com.phungvanlong.trektoeic.exam;
 
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.*;
+import com.phungvanlong.trektoeic.exam.dto.response.AttemptResultResponse;
+import com.phungvanlong.trektoeic.exam.dto.response.AttemptStartResponse;
+import com.phungvanlong.trektoeic.exam.dto.response.StudentExamTestItemResponse;
+import com.phungvanlong.trektoeic.question.entity.ToeicTest;
 import com.phungvanlong.trektoeic.account.entity.Account;
 import com.phungvanlong.trektoeic.account.enums.RoleType;
 import com.phungvanlong.trektoeic.account.repository.AccountRepository;
@@ -7,9 +14,6 @@ import com.phungvanlong.trektoeic.common.exception.AppException;
 import com.phungvanlong.trektoeic.common.exception.ErrorCode;
 import com.phungvanlong.trektoeic.exam.dto.request.SaveProgressRequest;
 import com.phungvanlong.trektoeic.exam.dto.request.StudentAnswerDto;
-import com.phungvanlong.trektoeic.exam.dto.response.AttemptResultResponse;
-import com.phungvanlong.trektoeic.exam.dto.response.AttemptStartResponse;
-import com.phungvanlong.trektoeic.exam.dto.response.StudentExamTestItemResponse;
 import com.phungvanlong.trektoeic.exam.entity.ExamAttempt;
 import com.phungvanlong.trektoeic.exam.enums.AttemptMode;
 import com.phungvanlong.trektoeic.exam.enums.AttemptStatus;
@@ -19,7 +23,6 @@ import com.phungvanlong.trektoeic.exam.repository.ExamAttemptRepository;
 import com.phungvanlong.trektoeic.exam.service.ExamRedisService;
 import com.phungvanlong.trektoeic.exam.service.ToeicScoreCalculator;
 import com.phungvanlong.trektoeic.exam.service.impl.StudentExamServiceImpl;
-import com.phungvanlong.trektoeic.question.entity.ToeicTest;
 import com.phungvanlong.trektoeic.question.enums.TestStatus;
 import com.phungvanlong.trektoeic.question.enums.TestType;
 import com.phungvanlong.trektoeic.question.repository.QuestionRepository;
@@ -89,7 +92,7 @@ class StudentExamServiceTest {
     private ExamRedisService examRedisService;
 
     @Spy
-    private ExamMapper examMapper = new ExamMapper();
+    private ExamMapper examMapper = org.mapstruct.factory.Mappers.getMapper(ExamMapper.class);
 
     @InjectMocks
     private StudentExamServiceImpl studentExamService;

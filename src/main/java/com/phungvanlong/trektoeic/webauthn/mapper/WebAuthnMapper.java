@@ -2,53 +2,29 @@ package com.phungvanlong.trektoeic.webauthn.mapper;
 
 import com.phungvanlong.trektoeic.webauthn.dto.response.WebAuthnCredentialResponse;
 import com.phungvanlong.trektoeic.webauthn.entity.WebAuthnCredential;
-import org.springframework.stereotype.Component;
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
 
 import java.util.Base64;
 
-/**
- * Mapper for WebAuthn credential entities and response DTOs.
- */
-@Component
-public class WebAuthnMapper {
+@Mapper(componentModel = "spring")
+public interface WebAuthnMapper {
 
-    public WebAuthnCredentialResponse toCredentialResponse(WebAuthnCredential c) {
-        if (c == null) {
-            return null;
-        }
+    @Mapping(target = "credentialId", expression = "java(toUrlSafeBase64(c.getCredentialId()))")
+    @Mapping(target = "teacherId", source = "user.id")
+    @Mapping(target = "teacherName", expression = "java(resolveTeacherName(c))")
+    @Mapping(target = "teacherEmail", source = "user.email")
+    WebAuthnCredentialResponse toCredentialResponse(WebAuthnCredential c);
 
-        String base64Id = c.getCredentialId() != null
-                ? Base64.getUrlEncoder().withoutPadding().encodeToString(c.getCredentialId())
-                : null;
+    default String toUrlSafeBase64(byte[] credentialId) {
+        return credentialId == null ? null : Base64.getUrlEncoder().withoutPadding().encodeToString(credentialId);
+    }
 
-        String teacherName = null;
-        String teacherEmail = null;
-        Long teacherId = null;
-
-        if (c.getUser() != null) {
-            teacherId = c.getUser().getId();
-            teacherEmail = c.getUser().getEmail();
-            teacherName = (c.getUser().getUserProfile() != null && c.getUser().getUserProfile().getFullName() != null)
-                    ? c.getUser().getUserProfile().getFullName()
-                    : c.getUser().getEmail();
-        }
-
-        return WebAuthnCredentialResponse.builder()
-                .id(c.getId())
-                .credentialNickname(c.getCredentialNickname())
-                .credentialId(base64Id)
-                .transports(c.getTransports())
-                .isActive(c.isActive())
-                .createdAt(c.getCreatedAt())
-                .lastUsedAt(c.getLastUsedAt())
-                .signatureCount(c.getSignatureCount())
-                .signatureCounterAnomaly(c.isSignatureCounterAnomaly())
-                .counterExpectedMinimum(c.getCounterExpectedMinimum())
-                .counterReceived(c.getCounterReceived())
-                .counterAnomalyDetectedAt(c.getCounterAnomalyDetectedAt())
-                .teacherId(teacherId)
-                .teacherName(teacherName)
-                .teacherEmail(teacherEmail)
-                .build();
+    default String resolveTeacherName(WebAuthnCredential credential) {
+        if (credential == null || credential.getUser() == null) return null;
+        var user = credential.getUser();
+        return user.getUserProfile() != null && user.getUserProfile().getFullName() != null
+                ? user.getUserProfile().getFullName()
+                : user.getEmail();
     }
 }

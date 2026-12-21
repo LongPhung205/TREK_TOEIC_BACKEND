@@ -1,12 +1,12 @@
 package com.phungvanlong.trektoeic.ai.retrieval;
 
+import java.util.List;
 import com.phungvanlong.trektoeic.ai.exception.RagUnavailableException;
 import com.phungvanlong.trektoeic.ai.infrastructure.vectorstore.VectorStore;
 import com.phungvanlong.trektoeic.ai.config.RagConfig;
 import com.phungvanlong.trektoeic.ai.embedding.CohereEmbeddings;
 import com.phungvanlong.trektoeic.ai.reranking.RerankingService;
 import io.micrometer.core.instrument.MeterRegistry;
-import java.util.List;
 import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

@@ -8,6 +8,7 @@ import com.phungvanlong.trektoeic.payment.dto.response.PaymentReceiptResponse;
 import com.phungvanlong.trektoeic.payment.dto.response.PaymentTransactionResponse;
 import com.phungvanlong.trektoeic.payment.dto.response.SepayInitResponse;
 import com.phungvanlong.trektoeic.payment.enums.PaymentStatus;
+import com.phungvanlong.trektoeic.payment.enums.ReconciliationType;
 import org.springframework.data.domain.Pageable;
 
 import java.util.Map;
@@ -44,6 +45,13 @@ public interface PaymentService {
     Map<String, Object> getAdminPaymentStats();
 
     PaymentTransactionResponse manualConfirmTransaction(Long transactionId, Long adminId, String note);
+
+    PaymentTransactionResponse adjustReconciliationStatus(
+            Long transactionId,
+            Long adminId,
+            ReconciliationType reconciliationType,
+            String note
+    );
 
     PaymentTransactionResponse cancelCashTransactionNotReceived(Long transactionId, Long adminId);
 

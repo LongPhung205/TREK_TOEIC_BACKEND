@@ -15,277 +15,68 @@ import com.phungvanlong.trektoeic.question.entity.TestQuestion;
 import com.phungvanlong.trektoeic.question.entity.TestSeries;
 import com.phungvanlong.trektoeic.question.entity.ToeicTest;
 import com.phungvanlong.trektoeic.question.enums.TestStatus;
-import org.springframework.stereotype.Component;
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
 
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
-import java.util.stream.Collectors;
 
-/**
- * Entity to DTO mapper for Question and Test domain.
- */
-@Component
-public class QuestionMapper {
+@Mapper(componentModel = "spring")
+public interface QuestionMapper {
 
-    public QuestionPassageResponse toPassageResponse(QuestionPassage passage) {
-        if (passage == null) {
-            return null;
-        }
+    @Mapping(target = "createdById", source = "createdBy.id")
+    @Mapping(target = "createdByName", source = "createdBy.userProfile.fullName")
+    @Mapping(target = "imageUrls", expression = "java(passage.getImageUrls() != null ? new java.util.ArrayList<>(passage.getImageUrls()) : java.util.Collections.emptyList())")
+    @Mapping(target = "questionCount", expression = "java(passage.getQuestions() != null ? passage.getQuestions().size() : 0)")
+    QuestionPassageResponse toPassageResponse(QuestionPassage passage);
 
-        Long createdById = null;
-        String createdByName = null;
-        if (passage.getCreatedBy() != null) {
-            createdById = passage.getCreatedBy().getId();
-            if (passage.getCreatedBy().getUserProfile() != null) {
-                createdByName = passage.getCreatedBy().getUserProfile().getFullName();
-            }
-        }
+    @Mapping(target = "createdById", source = "passage.createdBy.id")
+    @Mapping(target = "createdByName", source = "passage.createdBy.userProfile.fullName")
+    @Mapping(target = "imageUrls", expression = "java(passage.getImageUrls() != null ? new java.util.ArrayList<>(passage.getImageUrls()) : java.util.Collections.emptyList())")
+    @Mapping(target = "questionCount", expression = "java(questions != null ? questions.size() : 0)")
+    @Mapping(target = "questions", source = "questions")
+    QuestionPassageDetailResponse toPassageDetailResponse(QuestionPassage passage, List<Question> questions);
 
-        int questionCount = passage.getQuestions() != null ? passage.getQuestions().size() : 0;
+    @Mapping(target = "passageId", source = "passage.id")
+    @Mapping(target = "createdById", source = "createdBy.id")
+    @Mapping(target = "createdByName", source = "createdBy.userProfile.fullName")
+    QuestionResponse toQuestionResponse(Question question);
 
-        return QuestionPassageResponse.builder()
-                .id(passage.getId())
-                .passageCode(passage.getPassageCode())
-                .partNumber(passage.getPartNumber())
-                .passageTitle(passage.getPassageTitle())
-                .passageText(passage.getPassageText())
-                .audioUrl(passage.getAudioUrl())
-                .imageUrls(passage.getImageUrls() != null ? new ArrayList<>(passage.getImageUrls()) : Collections.emptyList())
-                .passageType(passage.getPassageType())
-                .createdById(createdById)
-                .createdByName(createdByName)
-                .createdAt(passage.getCreatedAt())
-                .updatedAt(passage.getUpdatedAt())
-                .questionCount(questionCount)
-                .build();
+    @Mapping(target = "createdById", source = "createdBy.id")
+    @Mapping(target = "createdByName", source = "createdBy.userProfile.fullName")
+    @Mapping(target = "approvedById", source = "approvedBy.id")
+    @Mapping(target = "approvedByName", source = "approvedBy.userProfile.fullName")
+    @Mapping(target = "seriesId", source = "testSeries.id")
+    @Mapping(target = "seriesImageUrl", source = "testSeries.imageUrl")
+    @Mapping(target = "imageUrl", expression = "java(test.getEffectiveImageUrl())")
+    @Mapping(target = "audioFullUrl", expression = "java(test.getAudioFullUrl())")
+    @Mapping(target = "assignedQuestionsCount", expression = "java(test.getTestQuestions() != null ? test.getTestQuestions().size() : 0)")
+    ToeicTestResponse toTestResponse(ToeicTest test);
+
+    @Mapping(target = "question", source = "question")
+    @Mapping(target = "passage", source = "question.passage")
+    TestQuestionItemResponse toTestQuestionItemResponse(TestQuestion tq);
+
+    @Mapping(target = "test", source = "test")
+    @Mapping(target = "questions", source = "testQuestions")
+    ToeicTestDetailResponse toTestDetailResponse(ToeicTest test, List<TestQuestion> testQuestions);
+
+    @Mapping(target = "importedByName", source = "importedBy.userProfile.fullName")
+    QuestionImportBatchResponse toImportBatchResponse(QuestionImportBatch batch);
+
+    @Mapping(target = "totalTests", expression = "java(series.getTests() != null ? series.getTests().size() : 0)")
+    @Mapping(target = "publishedTests", expression = "java(countPublishedTests(series))")
+    @Mapping(target = "totalQuestions", expression = "java(countSeriesQuestions(series))")
+    TestSeriesResponse toSeriesResponse(TestSeries series);
+
+    default int countPublishedTests(TestSeries series) {
+        if (series.getTests() == null) return 0;
+        return (int) series.getTests().stream().filter(test -> !test.isDeleted())
+                .filter(test -> test.getStatus() == TestStatus.PUBLISHED).count();
     }
 
-    public QuestionPassageDetailResponse toPassageDetailResponse(QuestionPassage passage, List<Question> questions) {
-        if (passage == null) {
-            return null;
-        }
-
-        Long createdById = null;
-        String createdByName = null;
-        if (passage.getCreatedBy() != null) {
-            createdById = passage.getCreatedBy().getId();
-            if (passage.getCreatedBy().getUserProfile() != null) {
-                createdByName = passage.getCreatedBy().getUserProfile().getFullName();
-            }
-        }
-
-        List<QuestionResponse> questionResponses = questions != null
-                ? questions.stream().map(this::toQuestionResponse).collect(Collectors.toList())
-                : Collections.emptyList();
-
-        return QuestionPassageDetailResponse.builder()
-                .id(passage.getId())
-                .passageCode(passage.getPassageCode())
-                .partNumber(passage.getPartNumber())
-                .passageTitle(passage.getPassageTitle())
-                .passageText(passage.getPassageText())
-                .audioUrl(passage.getAudioUrl())
-                .imageUrls(passage.getImageUrls() != null ? new ArrayList<>(passage.getImageUrls()) : Collections.emptyList())
-                .passageType(passage.getPassageType())
-                .createdById(createdById)
-                .createdByName(createdByName)
-                .createdAt(passage.getCreatedAt())
-                .updatedAt(passage.getUpdatedAt())
-                .questionCount(questionResponses.size())
-                .questions(questionResponses)
-                .build();
-    }
-
-    public QuestionResponse toQuestionResponse(Question question) {
-        if (question == null) {
-            return null;
-        }
-
-        Long passageId = question.getPassage() != null ? question.getPassage().getId() : null;
-
-        Long createdById = null;
-        String createdByName = null;
-        if (question.getCreatedBy() != null) {
-            createdById = question.getCreatedBy().getId();
-            if (question.getCreatedBy().getUserProfile() != null) {
-                createdByName = question.getCreatedBy().getUserProfile().getFullName();
-            }
-        }
-
-        return QuestionResponse.builder()
-                .id(question.getId())
-                .questionCode(question.getQuestionCode())
-                .passageId(passageId)
-                .partNumber(question.getPartNumber())
-                .questionNumberInPart(question.getQuestionNumberInPart())
-                .questionText(question.getQuestionText())
-                .audioUrl(question.getAudioUrl())
-                .imageUrl(question.getImageUrl())
-                .optionA(question.getOptionA())
-                .optionB(question.getOptionB())
-                .optionC(question.getOptionC())
-                .optionD(question.getOptionD())
-                .correctOption(question.getCorrectOption())
-                .difficulty(question.getDifficulty())
-                .questionType(question.getQuestionType())
-                .topicTag(question.getTopicTag())
-                .targetScoreRange(question.getTargetScoreRange())
-                .explanation(question.getExplanation())
-                .transcript(question.getTranscript())
-                .createdById(createdById)
-                .createdByName(createdByName)
-                .createdAt(question.getCreatedAt())
-                .updatedAt(question.getUpdatedAt())
-                .build();
-    }
-
-    public ToeicTestResponse toTestResponse(ToeicTest test) {
-        if (test == null) {
-            return null;
-        }
-
-        Long createdById = null;
-        String createdByName = null;
-        if (test.getCreatedBy() != null) {
-            createdById = test.getCreatedBy().getId();
-            if (test.getCreatedBy().getUserProfile() != null) {
-                createdByName = test.getCreatedBy().getUserProfile().getFullName();
-            }
-        }
-
-        Long approvedById = null;
-        String approvedByName = null;
-        if (test.getApprovedBy() != null) {
-            approvedById = test.getApprovedBy().getId();
-            if (test.getApprovedBy().getUserProfile() != null) {
-                approvedByName = test.getApprovedBy().getUserProfile().getFullName();
-            }
-        }
-
-        int assignedCount = test.getTestQuestions() != null ? test.getTestQuestions().size() : 0;
-
-        return ToeicTestResponse.builder()
-                .id(test.getId())
-                .testCode(test.getTestCode())
-                .title(test.getTitle())
-                .titleVi(test.getTitleVi())
-                .testType(test.getTestType())
-                .targetPart(test.getTargetPart())
-                .totalQuestions(test.getTotalQuestions())
-                .durationMinutes(test.getDurationMinutes())
-                .targetScore(test.getTargetScore())
-                .status(test.getStatus())
-                .createdById(createdById)
-                .createdByName(createdByName)
-                .approvedById(approvedById)
-                .approvedByName(approvedByName)
-                .rejectionReason(test.getRejectionReason())
-                .series(test.getSeries())
-                .seriesId(test.getTestSeries() != null ? test.getTestSeries().getId() : null)
-                .imageUrl(test.getEffectiveImageUrl())
-                .seriesImageUrl(test.getTestSeries() != null ? test.getTestSeries().getImageUrl() : null)
-                .testNumber(test.getTestNumber())
-                .audioFullUrl(test.getAudioFullUrl())
-                .createdAt(test.getCreatedAt())
-                .updatedAt(test.getUpdatedAt())
-                .approvedAt(test.getApprovedAt())
-                .assignedQuestionsCount(assignedCount)
-                .build();
-    }
-
-    public TestQuestionItemResponse toTestQuestionItemResponse(TestQuestion tq) {
-        if (tq == null) {
-            return null;
-        }
-
-        QuestionResponse qr = toQuestionResponse(tq.getQuestion());
-        QuestionPassageResponse pr = null;
-        if (tq.getQuestion() != null && tq.getQuestion().getPassage() != null) {
-            pr = toPassageResponse(tq.getQuestion().getPassage());
-        }
-
-        return TestQuestionItemResponse.builder()
-                .id(tq.getId())
-                .displayOrder(tq.getDisplayOrder())
-                .section(tq.getSection())
-                .question(qr)
-                .passage(pr)
-                .build();
-    }
-
-    public ToeicTestDetailResponse toTestDetailResponse(ToeicTest test, List<TestQuestion> testQuestions) {
-        if (test == null) {
-            return null;
-        }
-
-        List<TestQuestionItemResponse> items = (testQuestions != null ? testQuestions : Collections.<TestQuestion>emptyList())
-                .stream()
-                .map(this::toTestQuestionItemResponse)
-                .collect(Collectors.toList());
-
-        return ToeicTestDetailResponse.builder()
-                .test(toTestResponse(test))
-                .questions(items)
-                .build();
-    }
-
-    public QuestionImportBatchResponse toImportBatchResponse(QuestionImportBatch batch) {
-        if (batch == null) {
-            return null;
-        }
-
-        String importedByName = null;
-        if (batch.getImportedBy() != null && batch.getImportedBy().getUserProfile() != null) {
-            importedByName = batch.getImportedBy().getUserProfile().getFullName();
-        }
-
-        return QuestionImportBatchResponse.builder()
-                .id(batch.getId())
-                .batchCode(batch.getBatchCode())
-                .fileName(batch.getFileName())
-                .sourceType(batch.getSourceType())
-                .series(batch.getSeries())
-                .testNumber(batch.getTestNumber())
-                .totalRows(batch.getTotalRows())
-                .successfulRows(batch.getSuccessfulRows())
-                .failedRows(batch.getFailedRows())
-                .errorLog(batch.getErrorLog())
-                .importedByName(importedByName)
-                .importedAt(batch.getImportedAt())
-                .build();
-    }
-
-    public TestSeriesResponse toSeriesResponse(TestSeries series) {
-        if (series == null) {
-            return null;
-        }
-        int totalTests = series.getTests() != null ? series.getTests().size() : 0;
-        int published = 0;
-        int totalQuestions = 0;
-        if (series.getTests() != null) {
-            for (ToeicTest t : series.getTests()) {
-                if (!t.isDeleted()) {
-                    if (t.getStatus() == TestStatus.PUBLISHED) {
-                        published++;
-                    }
-                    totalQuestions += (t.getTotalQuestions() != null ? t.getTotalQuestions() : 200);
-                }
-            }
-        }
-        return TestSeriesResponse.builder()
-                .id(series.getId())
-                .seriesCode(series.getSeriesCode())
-                .seriesName(series.getSeriesName())
-                .category(series.getCategory())
-                .imageUrl(series.getImageUrl())
-                .description(series.getDescription())
-                .targetYear(series.getTargetYear())
-                .totalTests(totalTests)
-                .publishedTests(published)
-                .totalQuestions(totalQuestions)
-                .createdAt(series.getCreatedAt())
-                .updatedAt(series.getUpdatedAt())
-                .build();
+    default int countSeriesQuestions(TestSeries series) {
+        if (series.getTests() == null) return 0;
+        return series.getTests().stream().filter(test -> !test.isDeleted())
+                .mapToInt(test -> test.getTotalQuestions() != null ? test.getTotalQuestions() : 200).sum();
     }
 }

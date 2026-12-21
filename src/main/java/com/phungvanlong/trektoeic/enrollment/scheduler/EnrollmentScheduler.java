@@ -1,5 +1,7 @@
 package com.phungvanlong.trektoeic.enrollment.scheduler;
 
+import lombok.*;
+import lombok.RequiredArgsConstructor;
 import com.phungvanlong.trektoeic.course.entity.CourseClass;
 import com.phungvanlong.trektoeic.course.enums.ClassStatus;
 import com.phungvanlong.trektoeic.course.repository.CourseClassRepository;
@@ -9,7 +11,6 @@ import com.phungvanlong.trektoeic.enrollment.entity.PromotionVoucher;
 import com.phungvanlong.trektoeic.enrollment.enums.EnrollmentStatus;
 import com.phungvanlong.trektoeic.enrollment.repository.CourseEnrollmentRepository;
 import com.phungvanlong.trektoeic.enrollment.repository.PromotionVoucherRepository;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;

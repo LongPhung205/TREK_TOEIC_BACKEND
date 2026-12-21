@@ -1,12 +1,14 @@
 package com.phungvanlong.trektoeic.security.jwt;
 
+import lombok.*;
+import lombok.Getter;
 import com.phungvanlong.trektoeic.account.enums.RoleType;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
+import io.jsonwebtoken.JwtParser;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import jakarta.annotation.PostConstruct;
-import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -40,37 +42,45 @@ public class JwtTokenProvider {
     private long rememberMeRefreshTokenExpirationInMs;
 
     private SecretKey signingKey;
+    private JwtParser jwtParser;
 
     @PostConstruct
     public void init() {
         this.signingKey = Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8));
+        this.jwtParser = Jwts.parser()
+                .verifyWith(signingKey)
+                .build();
     }
 
     public String generateAccessToken(Long userId, String email, RoleType role, long tokenVersion) {
+        return generateAccessToken(userId, email, role, tokenVersion, null);
+    }
+
+    public String generateAccessToken(Long userId, String email, RoleType role, long tokenVersion, Long sessionId) {
         Date now = new Date();
         Date expiryDate = new Date(now.getTime() + accessTokenExpirationInMs);
 
-        return Jwts.builder()
-                .subject(email)
-                .claim("userId", userId)
+        var builder = Jwts.builder()
+                .subject(userId.toString())
                 .claim("email", email)
                 .claim("role", role.name())
                 .claim("tokenType", "ACCESS")
                 .claim("tokenVersion", tokenVersion)
-                .issuedAt(now)
-                .expiration(expiryDate)
-                .signWith(signingKey)
-                .compact();
+                .id(UUID.randomUUID().toString());
+        if (sessionId != null) {
+            builder.claim("sessionId", sessionId);
+        }
+        return builder.issuedAt(now).expiration(expiryDate).signWith(signingKey).compact();
     }
 
-    public String generateRefreshToken(String email, boolean rememberMe) {
+    public String generateRefreshToken(Long userId, boolean rememberMe) {
         Date now = new Date();
         long ttl = rememberMe ? rememberMeRefreshTokenExpirationInMs : refreshTokenExpirationInMs;
         Date expiryDate = new Date(now.getTime() + ttl);
 
         return Jwts.builder()
                 .id(UUID.randomUUID().toString())
-                .subject(email)
+                .subject(userId.toString())
                 .claim("tokenType", "REFRESH")
                 .issuedAt(now)
                 .expiration(expiryDate)
@@ -80,10 +90,7 @@ public class JwtTokenProvider {
 
     public Claims extractClaims(String token) {
         try {
-            return Jwts.parser()
-                    .verifyWith(signingKey)
-                    .build()
-                    .parseSignedClaims(token)
+            return jwtParser.parseSignedClaims(token)
                     .getPayload();
         } catch (JwtException | IllegalArgumentException ex) {
             log.warn("Invalid JWT token: {}", ex.getMessage());
@@ -91,8 +98,17 @@ public class JwtTokenProvider {
         }
     }
 
+    public String extractTokenId(String token) {
+        Claims claims = extractClaims(token);
+        return claims != null ? claims.getId() : null;
+    }
+
     public long getRemainingTtl(String token) {
         Claims claims = extractClaims(token);
+        return getRemainingTtl(claims);
+    }
+
+    public long getRemainingTtl(Claims claims) {
         if (claims == null || claims.getExpiration() == null) {
             return 0;
         }

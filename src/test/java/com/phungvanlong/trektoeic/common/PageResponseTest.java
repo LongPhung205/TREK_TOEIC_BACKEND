@@ -1,5 +1,10 @@
 package com.phungvanlong.trektoeic.common;
 
+import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.phungvanlong.trektoeic.common.dto.PageResponse;
 import org.junit.jupiter.api.DisplayName;
@@ -11,7 +16,6 @@ import org.springframework.data.domain.PageRequest;
 import java.util.List;
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.*;
 
 class PageResponseTest {
 

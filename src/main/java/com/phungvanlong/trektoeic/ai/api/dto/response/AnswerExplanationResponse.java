@@ -1,11 +1,12 @@
 package com.phungvanlong.trektoeic.ai.api.dto.response;
 
-import com.phungvanlong.trektoeic.ai.generation.AnswerExplanation;
+import lombok.*;
 import java.util.List;
 import java.util.Objects;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import com.phungvanlong.trektoeic.ai.generation.AnswerExplanation;
 
 @Data
 @NoArgsConstructor

@@ -1,12 +1,12 @@
 package com.phungvanlong.trektoeic.ai.context;
 
-import com.phungvanlong.trektoeic.ai.orchestration.RagAssistant;
-import com.phungvanlong.trektoeic.ai.generation.AnswerExplanation;
-import com.phungvanlong.trektoeic.ai.infrastructure.vectorstore.VectorStore;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Objects;
+import com.phungvanlong.trektoeic.ai.orchestration.RagAssistant;
+import com.phungvanlong.trektoeic.ai.generation.AnswerExplanation;
+import com.phungvanlong.trektoeic.ai.infrastructure.vectorstore.VectorStore;
 import java.util.stream.Collectors;
 
 public final class CitationBuilder {

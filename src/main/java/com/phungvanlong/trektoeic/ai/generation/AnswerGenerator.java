@@ -1,5 +1,15 @@
 package com.phungvanlong.trektoeic.ai.generation;
 
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -15,16 +25,6 @@ import com.phungvanlong.trektoeic.ai.orchestration.ConversationIntent;
 import com.phungvanlong.trektoeic.ai.orchestration.OptionReferenceResolver;
 import dev.langchain4j.exception.HttpException;
 import dev.langchain4j.exception.TimeoutException;
-import java.util.List;
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
 import java.text.Normalizer;
 import java.net.SocketTimeoutException;
 import java.net.http.HttpTimeoutException;
@@ -43,6 +43,7 @@ import org.springframework.stereotype.Service;
 public class AnswerGenerator {
     private static final Logger log = LoggerFactory.getLogger(AnswerGenerator.class);
     private static final int MAX_LOGGED_RESPONSE_CHARS = 20_000;
+    private static final int MAX_LOGGED_REQUEST_CHARS = 20_000;
     private static final Pattern ANSWER_ONLY_REQUEST = Pattern.compile(
             "(?iu).*(?:dap an(?: dung)? la gi|what(?:'s| is) the (?:correct )?answer|"
                     + "which (?:option|answer) is correct).*" );
@@ -52,7 +53,7 @@ public class AnswerGenerator {
     private final ObjectMapper json;
     private final String modelName;
 
-    public AnswerGenerator(@Qualifier("museStandardAiService") MuseAiService muse,
+    public AnswerGenerator(@Qualifier("museAiService") MuseAiService muse,
                            ObjectMapper json, Environment env) {
         this.muse = muse;
         this.json = json;
@@ -538,6 +539,10 @@ public class AnswerGenerator {
                 ? values.keySet().toString() : data.getClass().getSimpleName();
         log.debug("Muse request prepared. task={}, model={}, promptChars={}, payloadChars={}, fields={}",
                 task, modelName, prompt.length(), payload.length(), requestFields);
+        if (log.isDebugEnabled()) {
+            log.debug("Muse request content. task={}, model={}, prompt={}, payload={}", task, modelName,
+                    logExcerpt(prompt), logExcerpt(payload));
+        }
         long startedAt = System.nanoTime();
         String correlationId = UUID.randomUUID().toString();
         try {
@@ -563,6 +568,11 @@ public class AnswerGenerator {
             }
             throw new LlmProviderException("Muse provider failed to generate an answer", ex);
         }
+    }
+
+    private static String logExcerpt(String value) {
+        if (value == null || value.length() <= MAX_LOGGED_REQUEST_CHARS) return value;
+        return value.substring(0, MAX_LOGGED_REQUEST_CHARS) + "...[truncated; chars=" + value.length() + "]";
     }
 
     private static boolean isTimeout(Throwable error) {

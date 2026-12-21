@@ -1,5 +1,14 @@
 package com.phungvanlong.trektoeic.payment.service.impl;
 
+import lombok.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.phungvanlong.trektoeic.account.entity.Account;
@@ -48,7 +57,6 @@ import com.phungvanlong.trektoeic.payment.repository.PaymentTransactionRepositor
 import com.phungvanlong.trektoeic.payment.repository.PaymentTransactionSpecification;
 import com.phungvanlong.trektoeic.payment.repository.PaymentWebhookLogRepository;
 import com.phungvanlong.trektoeic.payment.service.PaymentService;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
@@ -65,7 +73,6 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
-import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -320,17 +327,7 @@ public class PaymentServiceImpl implements PaymentService {
         PaymentTransaction saved = transactionRepository.save(transaction);
         log.info("Initialized SePay Sandbox payment transaction: {} for enrollment: {}", transactionCode, enrollment.getEnrollmentCode());
 
-        return SepayInitResponse.builder()
-                .transactionCode(saved.getTransactionCode())
-                .checkoutUrl(checkoutUrl)
-                .amount(saved.getAmount())
-                .referenceCode(saved.getReferenceCode())
-                .expiresAt(saved.getExpiresAt())
-                .enrollmentCode(enrollment.getEnrollmentCode())
-                .courseName(courseName)
-                .className(className)
-                .studentName(enrollment.getStudentName())
-                .build();
+        return paymentMapper.toSepayInitResponse(saved, enrollment, courseName, className);
     }
 
     private String safeKeyPart(String value) {
@@ -871,12 +868,12 @@ public class PaymentServiceImpl implements PaymentService {
         long reviewCount = transactionRepository.countByStatus(PaymentStatus.MANUAL_REVIEW);
         long failedCount = transactionRepository.countByStatus(PaymentStatus.FAILED);
 
-        long autoReconciledCount = transactionRepository.countByReconciliationType(ReconciliationType.AUTO);
-        BigDecimal autoReconciledRevenue = transactionRepository.sumAmountByReconciliationType(ReconciliationType.AUTO);
-        long pendingCashCount = transactionRepository.countByReconciliationType(ReconciliationType.PENDING_MANUAL);
-        BigDecimal pendingCashAmount = transactionRepository.sumAmountByReconciliationType(ReconciliationType.PENDING_MANUAL);
-        long manualReconciledCount = transactionRepository.countByReconciliationType(ReconciliationType.MANUAL);
-        BigDecimal manualReconciledRevenue = transactionRepository.sumAmountByReconciliationType(ReconciliationType.MANUAL);
+        long autoReconciledCount = transactionRepository.countByReconciliationTypeAndStatus(ReconciliationType.AUTO, PaymentStatus.SUCCESS);
+        BigDecimal autoReconciledRevenue = transactionRepository.sumAmountByReconciliationTypeAndStatus(ReconciliationType.AUTO, PaymentStatus.SUCCESS);
+        long pendingCashCount = transactionRepository.countByReconciliationTypeAndStatus(ReconciliationType.PENDING_MANUAL, PaymentStatus.PENDING);
+        BigDecimal pendingCashAmount = transactionRepository.sumAmountByReconciliationTypeAndStatus(ReconciliationType.PENDING_MANUAL, PaymentStatus.PENDING);
+        long manualReconciledCount = transactionRepository.countByReconciliationTypeAndStatus(ReconciliationType.MANUAL, PaymentStatus.SUCCESS);
+        BigDecimal manualReconciledRevenue = transactionRepository.sumAmountByReconciliationTypeAndStatus(ReconciliationType.MANUAL, PaymentStatus.SUCCESS);
 
         Map<String, Object> stats = new HashMap<>();
         stats.put("totalRevenue", totalRevenue != null ? totalRevenue : BigDecimal.ZERO);
@@ -1012,6 +1009,62 @@ public class PaymentServiceImpl implements PaymentService {
         log.info("Admin {} manually confirmed payment transaction: {}", adminId, saved.getTransactionCode());
 
         return mapToTransactionResponse(saved);
+    }
+
+    @Override
+    @Transactional
+    public PaymentTransactionResponse adjustReconciliationStatus(
+            Long transactionId,
+            Long adminId,
+            ReconciliationType reconciliationType,
+            String note) {
+        if (reconciliationType == null || reconciliationType == ReconciliationType.AUTO) {
+            throw new AppException(ErrorCode.VALIDATION_FAILED,
+                    "Automatic reconciliation status can only be assigned by a verified provider callback.");
+        }
+        if (note == null || note.isBlank() || note.trim().length() > 500) {
+            throw new AppException(ErrorCode.VALIDATION_FAILED,
+                    "An adjustment reason between 1 and 500 characters is required.");
+        }
+
+        PaymentTransaction candidate = transactionRepository.findById(transactionId)
+                .orElseThrow(() -> new AppException(ErrorCode.TRANSACTION_NOT_FOUND));
+        CourseEnrollment lockedEnrollment = candidate.getEnrollment() != null
+                ? lockEnrollment(candidate.getEnrollment())
+                : null;
+        PaymentTransaction transaction = transactionRepository.findByIdWithLock(transactionId)
+                .orElseThrow(() -> new AppException(ErrorCode.TRANSACTION_NOT_FOUND));
+        if (lockedEnrollment != null) transaction.setEnrollment(lockedEnrollment);
+
+        if (reconciliationType == ReconciliationType.PENDING_MANUAL
+                && (transaction.getStatus() != PaymentStatus.PENDING
+                || transaction.getMethod() == null
+                || !"CASH".equals(transaction.getMethod().getMethodCode()))) {
+            throw new AppException(ErrorCode.VALIDATION_FAILED,
+                    "Pending manual reconciliation is only valid for pending cash transactions.");
+        }
+
+        ReconciliationType previousType = transaction.getReconciliationType();
+        if (previousType == reconciliationType) return mapToTransactionResponse(transaction);
+
+        Account adminAccount = adminId != null ? accountRepository.findById(adminId).orElse(null) : null;
+        transaction.setReconciliationType(reconciliationType);
+        if (reconciliationType == ReconciliationType.MANUAL) {
+            transaction.setReconciledBy(adminAccount);
+            transaction.setReconciledAt(LocalDateTime.now());
+        } else {
+            transaction.setReconciledBy(null);
+            transaction.setReconciledAt(null);
+        }
+
+        String auditEntry = "Reconciliation adjusted by admin #" + adminId + " from " + previousType
+                + " to " + reconciliationType + ": " + note.trim();
+        String previousNote = transaction.getNote();
+        transaction.setNote(previousNote == null || previousNote.isBlank()
+                ? auditEntry
+                : previousNote + " | " + auditEntry);
+
+        return mapToTransactionResponse(transactionRepository.save(transaction));
     }
 
     @Override

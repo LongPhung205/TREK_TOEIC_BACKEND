@@ -1,12 +1,12 @@
 package com.phungvanlong.trektoeic.ai.orchestration;
 
+import java.util.List;
+import java.util.Optional;
 import com.phungvanlong.trektoeic.ai.context.ContextBuilder;
 import com.phungvanlong.trektoeic.ai.generation.AnswerGenerator;
 import com.phungvanlong.trektoeic.ai.generation.AnswerExplanation;
 import com.phungvanlong.trektoeic.ai.retrieval.RetrievalService;
 import com.phungvanlong.trektoeic.ai.infrastructure.vectorstore.VectorStore;
-import java.util.List;
-import java.util.Optional;
 import com.phungvanlong.trektoeic.ai.retrieval.MetadataFilter;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;

@@ -1,6 +1,7 @@
 package com.phungvanlong.trektoeic.exam.entity;
 
-import com.phungvanlong.trektoeic.exam.enums.ScoreSection;
+import lombok.*;
+import jakarta.persistence.*;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -14,6 +15,7 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import com.phungvanlong.trektoeic.exam.enums.ScoreSection;
 
 /**
  * Standard ETS TOEIC score conversion lookup table.

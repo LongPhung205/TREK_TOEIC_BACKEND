@@ -1,12 +1,13 @@
 package com.phungvanlong.trektoeic.ai.memory;
 
+import lombok.*;
 import java.util.ArrayList;
-import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import java.time.Instant;
 
 @Data
 @NoArgsConstructor

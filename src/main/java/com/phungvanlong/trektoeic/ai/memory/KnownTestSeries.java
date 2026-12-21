@@ -1,8 +1,8 @@
 package com.phungvanlong.trektoeic.ai.memory;
 
-import java.text.Normalizer;
 import java.util.Locale;
 import java.util.Optional;
+import java.text.Normalizer;
 import java.util.regex.Pattern;
 
 public enum KnownTestSeries {

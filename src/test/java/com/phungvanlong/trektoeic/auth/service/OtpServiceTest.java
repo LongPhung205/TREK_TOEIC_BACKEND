@@ -1,5 +1,8 @@
 package com.phungvanlong.trektoeic.auth.service;
 
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.*;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.phungvanlong.trektoeic.auth.service.impl.OtpServiceImpl;
 import org.junit.jupiter.api.BeforeEach;

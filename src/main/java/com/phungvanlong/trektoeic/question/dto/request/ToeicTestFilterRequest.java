@@ -1,12 +1,13 @@
 package com.phungvanlong.trektoeic.question.dto.request;
 
-import com.phungvanlong.trektoeic.question.enums.TestStatus;
-import com.phungvanlong.trektoeic.question.enums.TestType;
+import lombok.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import com.phungvanlong.trektoeic.question.enums.TestStatus;
+import com.phungvanlong.trektoeic.question.enums.TestType;
 
 @Getter
 @Setter

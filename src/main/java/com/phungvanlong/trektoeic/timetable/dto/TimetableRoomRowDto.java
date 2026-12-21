@@ -1,11 +1,12 @@
 package com.phungvanlong.trektoeic.timetable.dto;
 
-import com.phungvanlong.trektoeic.classroom.enums.ClassroomStatus;
-import com.phungvanlong.trektoeic.classroom.enums.RoomType;
+import lombok.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import com.phungvanlong.trektoeic.classroom.enums.ClassroomStatus;
+import com.phungvanlong.trektoeic.classroom.enums.RoomType;
 
 import java.util.ArrayList;
 import java.util.List;

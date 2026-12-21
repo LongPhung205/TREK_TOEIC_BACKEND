@@ -1,19 +1,25 @@
 package com.phungvanlong.trektoeic.webauthn.service.impl;
 
+import lombok.*;
+import com.yubico.webauthn.*;
+import com.yubico.webauthn.data.*;
+import com.yubico.webauthn.data.ByteArray;
+import com.yubico.webauthn.data.PublicKeyCredentialDescriptor;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import lombok.Data;
+import lombok.RequiredArgsConstructor;
 import com.phungvanlong.trektoeic.account.entity.Account;
 import com.phungvanlong.trektoeic.account.repository.AccountRepository;
 import com.phungvanlong.trektoeic.webauthn.entity.WebAuthnCredential;
 import com.phungvanlong.trektoeic.webauthn.repository.WebAuthnCredentialRepository;
-import com.yubico.webauthn.CredentialRepository;
-import com.yubico.webauthn.RegisteredCredential;
-import com.yubico.webauthn.data.ByteArray;
-import com.yubico.webauthn.data.PublicKeyCredentialDescriptor;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import java.nio.ByteBuffer;
-import java.util.*;
 import java.util.stream.Collectors;
 
 /**

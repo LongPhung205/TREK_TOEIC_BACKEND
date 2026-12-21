@@ -1,11 +1,12 @@
 package com.phungvanlong.trektoeic.consultation.service;
 
+import lombok.*;
+import lombok.RequiredArgsConstructor;
 import com.phungvanlong.trektoeic.consultation.dto.CreateConsultationRequest;
 import com.phungvanlong.trektoeic.consultation.dto.UpdateConsultationRequest;
 import com.phungvanlong.trektoeic.consultation.entity.ConsultationRequest;
 import com.phungvanlong.trektoeic.consultation.entity.ConsultationStatus;
 import com.phungvanlong.trektoeic.consultation.repository.ConsultationRequestRepository;
-import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

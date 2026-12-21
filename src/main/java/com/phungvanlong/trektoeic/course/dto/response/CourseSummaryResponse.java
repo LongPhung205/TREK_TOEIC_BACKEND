@@ -1,11 +1,12 @@
 package com.phungvanlong.trektoeic.course.dto.response;
 
-import com.phungvanlong.trektoeic.course.enums.CourseStatus;
+import lombok.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import com.phungvanlong.trektoeic.course.enums.CourseStatus;
 
 import java.math.BigDecimal;
 import java.util.List;

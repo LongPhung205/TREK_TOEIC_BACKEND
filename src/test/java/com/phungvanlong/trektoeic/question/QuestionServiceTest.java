@@ -1,5 +1,10 @@
 package com.phungvanlong.trektoeic.question;
 
+import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.*;
+import com.phungvanlong.trektoeic.question.dto.response.QuestionResponse;
+import com.phungvanlong.trektoeic.question.entity.Question;
+import com.phungvanlong.trektoeic.question.entity.QuestionPassage;
 import com.phungvanlong.trektoeic.account.repository.AccountRepository;
 import com.phungvanlong.trektoeic.common.exception.AppException;
 import com.phungvanlong.trektoeic.common.exception.ErrorCode;
@@ -7,9 +12,6 @@ import com.phungvanlong.trektoeic.question.dto.request.CreateGroupedQuestionRequ
 import com.phungvanlong.trektoeic.question.dto.request.CreateQuestionRequest;
 import com.phungvanlong.trektoeic.question.dto.request.QuestionFilterRequest;
 import com.phungvanlong.trektoeic.question.dto.request.UpdateQuestionRequest;
-import com.phungvanlong.trektoeic.question.dto.response.QuestionResponse;
-import com.phungvanlong.trektoeic.question.entity.Question;
-import com.phungvanlong.trektoeic.question.entity.QuestionPassage;
 import com.phungvanlong.trektoeic.question.enums.DifficultyLevel;
 import com.phungvanlong.trektoeic.question.enums.PassageType;
 import com.phungvanlong.trektoeic.question.mapper.QuestionMapper;
@@ -62,7 +64,7 @@ class QuestionServiceTest {
         private AccountRepository accountRepository;
 
         @Spy
-        private QuestionMapper questionMapper = new QuestionMapper();
+        private QuestionMapper questionMapper = org.mapstruct.factory.Mappers.getMapper(QuestionMapper.class);
 
         @InjectMocks
         private QuestionServiceImpl questionService;

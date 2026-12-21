@@ -1,9 +1,9 @@
 package com.phungvanlong.trektoeic.ai.context;
 
-import com.phungvanlong.trektoeic.ai.infrastructure.vectorstore.VectorStore;
-import java.util.List;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
+import com.phungvanlong.trektoeic.ai.infrastructure.vectorstore.VectorStore;
 
 public final class ContextBuilder {
     private ContextBuilder() {}

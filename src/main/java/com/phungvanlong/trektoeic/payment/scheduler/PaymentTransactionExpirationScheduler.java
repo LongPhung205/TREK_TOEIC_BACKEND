@@ -1,8 +1,9 @@
 package com.phungvanlong.trektoeic.payment.scheduler;
 
+import lombok.*;
+import lombok.RequiredArgsConstructor;
 import com.phungvanlong.trektoeic.payment.enums.PaymentStatus;
 import com.phungvanlong.trektoeic.payment.repository.PaymentTransactionRepository;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;

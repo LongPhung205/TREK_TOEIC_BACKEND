@@ -1,9 +1,9 @@
 package com.phungvanlong.trektoeic.ai.reranking;
 
+import java.util.List;
 import com.phungvanlong.trektoeic.ai.config.RagConfig;
 import com.phungvanlong.trektoeic.ai.infrastructure.vectorstore.VectorStore;
 import java.time.Duration;
-import java.util.List;
 import java.util.stream.IntStream;
 import dev.langchain4j.data.segment.TextSegment;
 import dev.langchain4j.model.cohere.CohereScoringModel;

@@ -39,4 +39,7 @@ public interface AccountRepository extends JpaRepository<Account, Long>, JpaSpec
 
     @Query("SELECT a FROM Account a JOIN FETCH a.role r LEFT JOIN FETCH a.userProfile p WHERE r.roleCode = com.phungvanlong.trektoeic.account.enums.RoleType.TEACHER AND a.isDeleted = false AND a.statusAccount = com.phungvanlong.trektoeic.account.enums.AccountStatus.ACTIVE ORDER BY p.fullName ASC")
     List<Account> findActiveTeachers();
+
+    @Query("SELECT a FROM Account a JOIN FETCH a.role r LEFT JOIN FETCH a.userProfile p WHERE r.roleCode = com.phungvanlong.trektoeic.account.enums.RoleType.TEACHER AND a.isDeleted = false ORDER BY p.fullName ASC")
+    List<Account> findAllTeachersForAttendance();
 }

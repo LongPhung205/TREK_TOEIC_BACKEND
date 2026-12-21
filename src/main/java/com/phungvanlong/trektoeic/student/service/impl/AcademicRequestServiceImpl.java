@@ -1,5 +1,7 @@
 package com.phungvanlong.trektoeic.student.service.impl;
 
+import lombok.*;
+import lombok.RequiredArgsConstructor;
 import com.phungvanlong.trektoeic.account.entity.Account;
 import com.phungvanlong.trektoeic.account.repository.AccountRepository;
 import com.phungvanlong.trektoeic.course.enums.ClassStatus;
@@ -29,7 +31,6 @@ import com.phungvanlong.trektoeic.student.mapper.StudentMapper;
 import com.phungvanlong.trektoeic.student.repository.StudentClassTransferRepository;
 import com.phungvanlong.trektoeic.student.repository.StudentSuspensionRepository;
 import com.phungvanlong.trektoeic.student.service.AcademicRequestService;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

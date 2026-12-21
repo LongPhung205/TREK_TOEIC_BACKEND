@@ -1,13 +1,14 @@
 package com.phungvanlong.trektoeic.ai.generation;
 
-import com.fasterxml.jackson.annotation.JsonInclude;
-import com.phungvanlong.trektoeic.ai.infrastructure.vectorstore.VectorStore;
-import com.phungvanlong.trektoeic.ai.memory.ConversationContextState;
-import com.phungvanlong.trektoeic.ai.orchestration.OptionReferenceResolver;
+import lombok.*;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.phungvanlong.trektoeic.ai.infrastructure.vectorstore.VectorStore;
+import com.phungvanlong.trektoeic.ai.memory.ConversationContextState;
+import com.phungvanlong.trektoeic.ai.orchestration.OptionReferenceResolver;
 
 @Data
 @NoArgsConstructor

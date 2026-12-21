@@ -7,15 +7,17 @@ administrator must enable it first.
 
 Set `COHERE_API_KEY`, `MUSE_API_KEY`, and `MUSE_API_BASE_URL` in the backend process
 environment. Use the Muse OpenAI-compatible API root, typically ending in `/v1`,
-without the `/chat/completions` suffix. Optional overrides are `MUSE_MODEL`,
-`MUSE_CONTRIBUTOR_MODEL`, and `RAG_MIN_SIMILARITY`. Changing the Cohere embedding
+without the `/chat/completions` suffix. Set `MUSE_API_MODEL` to configure the
+single model used for answer generation, query rewriting, clarification and
+document ingestion; it defaults to `muse-spark-1.3`. `MUSE_API_TIMEOUT_SECONDS`
+sets the shared timeout. `RAG_MIN_SIMILARITY` is also optional. Changing the Cohere embedding
 model requires rebuilding the corpus before serving new queries.
 
 - As an admin, upload an approved public TOEIC PDF, DOCX, Markdown or UTF-8 TXT to
   `POST /api/v1/admin/rag/documents` using multipart field `file`.
 - As an authenticated user, send `{"question":"What does invoice mean?"}` to
   `POST /api/v1/rag/query`. The response includes the answer and retrieved sources.
-- For staging acceptance, verify both Muse model IDs, Cohere's 1024-dimensional
+- For staging acceptance, verify the Muse model ID, Cohere's 1024-dimensional
   embeddings, the RAG migrations and retrieval against at least 30 labeled
   Vietnamese/English questions before enabling production.
 

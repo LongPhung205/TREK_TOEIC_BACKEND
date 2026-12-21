@@ -1,9 +1,8 @@
 package com.phungvanlong.trektoeic.attendance.service;
 
-import com.phungvanlong.trektoeic.account.entity.Account;
-import com.phungvanlong.trektoeic.account.entity.UserProfile;
-import com.phungvanlong.trektoeic.account.repository.AccountRepository;
-import com.phungvanlong.trektoeic.attendance.dto.request.CheckOutRequest;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.*;
 import com.phungvanlong.trektoeic.attendance.dto.response.AttendanceRecordDetailResponse;
 import com.phungvanlong.trektoeic.attendance.dto.response.TeachingShiftResponse;
 import com.phungvanlong.trektoeic.attendance.entity.AttendanceRecord;
@@ -11,6 +10,19 @@ import com.phungvanlong.trektoeic.attendance.entity.TeachingShift;
 import com.phungvanlong.trektoeic.attendance.enums.AttendanceRecordStatus;
 import com.phungvanlong.trektoeic.attendance.enums.ShiftStatus;
 import com.phungvanlong.trektoeic.attendance.enums.ShiftType;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import com.phungvanlong.trektoeic.account.entity.Account;
+import com.phungvanlong.trektoeic.account.entity.UserProfile;
+import com.phungvanlong.trektoeic.account.repository.AccountRepository;
+import com.phungvanlong.trektoeic.attendance.dto.request.CheckOutRequest;
 import com.phungvanlong.trektoeic.attendance.repository.AttendanceAdjustmentRepository;
 import com.phungvanlong.trektoeic.attendance.repository.AttendanceRecordRepository;
 import com.phungvanlong.trektoeic.attendance.repository.TeachingShiftRepository;
@@ -44,10 +56,8 @@ import java.time.LocalTime;
 import java.util.List;
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class TeacherAttendanceAuthServiceTest {
@@ -74,7 +84,7 @@ class TeacherAttendanceAuthServiceTest {
     private ScheduledSessionRepository scheduledSessionRepository;
 
     @Spy
-    private AttendanceMapper attendanceMapper = new AttendanceMapper();
+    private AttendanceMapper attendanceMapper = org.mapstruct.factory.Mappers.getMapper(AttendanceMapper.class);
 
     @Mock
     private TeachingShiftSyncService teachingShiftSyncService;

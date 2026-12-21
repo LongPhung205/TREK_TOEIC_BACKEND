@@ -1,5 +1,8 @@
 package com.phungvanlong.trektoeic.student.service;
 
+import lombok.*;
+import com.phungvanlong.trektoeic.live.dto.response.RoomRecordingResponse;
+import lombok.RequiredArgsConstructor;
 import com.phungvanlong.trektoeic.attendance.repository.ClassAttendanceRepository;
 import com.phungvanlong.trektoeic.common.exception.AppException;
 import com.phungvanlong.trektoeic.common.exception.ErrorCode;
@@ -8,13 +11,11 @@ import com.phungvanlong.trektoeic.course.repository.CurriculumLessonRepository;
 import com.phungvanlong.trektoeic.enrollment.enums.EnrollmentStatus;
 import com.phungvanlong.trektoeic.enrollment.repository.CourseEnrollmentRepository;
 import com.phungvanlong.trektoeic.live.repository.LiveRoomRepository;
-import com.phungvanlong.trektoeic.live.dto.response.RoomRecordingResponse;
 import com.phungvanlong.trektoeic.live.service.LiveRoomService;
 import com.phungvanlong.trektoeic.schedule.mapper.ScheduleMapper;
 import com.phungvanlong.trektoeic.schedule.repository.ScheduledSessionRepository;
 import com.phungvanlong.trektoeic.student.dto.StudentClassResponse;
 import com.phungvanlong.trektoeic.student.mapper.StudentMapper;
-import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 

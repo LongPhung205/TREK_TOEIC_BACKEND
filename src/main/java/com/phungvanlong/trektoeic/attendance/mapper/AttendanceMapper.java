@@ -1,122 +1,176 @@
 package com.phungvanlong.trektoeic.attendance.mapper;
 
+import com.phungvanlong.trektoeic.attendance.dto.response.AtRiskStudentResponse;
 import com.phungvanlong.trektoeic.attendance.dto.response.AttendanceAdjustmentResponse;
+import com.phungvanlong.trektoeic.attendance.dto.response.AttendanceAuditEntryResponse;
+import com.phungvanlong.trektoeic.attendance.dto.response.AttendanceOverviewResponse;
 import com.phungvanlong.trektoeic.attendance.dto.response.AttendanceRecordDetailResponse;
 import com.phungvanlong.trektoeic.attendance.dto.response.AttendanceRecordResponse;
-import com.phungvanlong.trektoeic.attendance.dto.response.TeachingShiftResponse;
-import com.phungvanlong.trektoeic.attendance.dto.response.StudentRosterItemResponse;
-import com.phungvanlong.trektoeic.attendance.dto.response.ClassRosterResponse;
-import com.phungvanlong.trektoeic.attendance.dto.response.ClassAttendanceItemResponse;
 import com.phungvanlong.trektoeic.attendance.dto.response.AttendanceSessionDataResponse;
-import com.phungvanlong.trektoeic.attendance.dto.response.AttendanceOverviewResponse;
+import com.phungvanlong.trektoeic.attendance.dto.response.ClassAttendanceItemResponse;
+import com.phungvanlong.trektoeic.attendance.dto.response.ClassRosterResponse;
 import com.phungvanlong.trektoeic.attendance.dto.response.SessionAttendanceOverviewResponse;
-import com.phungvanlong.trektoeic.attendance.dto.response.AttendanceAuditEntryResponse;
-import com.phungvanlong.trektoeic.attendance.dto.response.AtRiskStudentResponse;
-import com.phungvanlong.trektoeic.attendance.entity.ClassAttendanceAudit;
-import com.phungvanlong.trektoeic.enrollment.entity.CourseEnrollment;
-import com.phungvanlong.trektoeic.course.entity.CourseClass;
+import com.phungvanlong.trektoeic.attendance.dto.response.StudentRosterItemResponse;
+import com.phungvanlong.trektoeic.attendance.dto.response.TeachingShiftResponse;
 import com.phungvanlong.trektoeic.attendance.entity.AttendanceAdjustment;
 import com.phungvanlong.trektoeic.attendance.entity.AttendanceRecord;
 import com.phungvanlong.trektoeic.attendance.entity.ClassAttendance;
+import com.phungvanlong.trektoeic.attendance.entity.ClassAttendanceAudit;
 import com.phungvanlong.trektoeic.attendance.entity.TeachingShift;
+import com.phungvanlong.trektoeic.attendance.enums.ShiftStatus;
+import com.phungvanlong.trektoeic.attendance.enums.ShiftType;
 import com.phungvanlong.trektoeic.account.entity.Account;
-import com.phungvanlong.trektoeic.classroom.entity.CampusEntity;
-import com.phungvanlong.trektoeic.schedule.entity.ScheduledSession;
-import org.springframework.stereotype.Component;
+import com.phungvanlong.trektoeic.course.entity.CourseClass;
+import com.phungvanlong.trektoeic.enrollment.entity.CourseEnrollment;
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
 
-/**
- * Mapper for teacher attendance, shift records, and student classroom attendance.
- */
-@Component
-public class AttendanceMapper {
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
 
-    public StudentRosterItemResponse toStudentRosterItem(CourseEnrollment enrollment, Long studentId,
-                                                         long attendedCount, long absentCount, boolean atRisk) {
-        return StudentRosterItemResponse.builder().enrollmentId(enrollment.getId()).studentId(studentId)
-            .studentName(enrollment.getStudentName()).studentEmail(enrollment.getStudentEmail())
-            .studentPhone(enrollment.getStudentPhone()).entryTestScore(enrollment.getEntryTestScore())
-            .targetScore(enrollment.getTargetScore()).attendanceRate(enrollment.getAttendanceRate())
-            .homeworkCompletionRate(enrollment.getHomeworkCompletionRate())
-            .academicStatus(enrollment.getAcademicStatus())
-            .academicStatusDescription(enrollment.getAcademicStatus() != null
-                ? enrollment.getAcademicStatus().getDescription() : "")
-            .riskWarningLevel(enrollment.getRiskWarningLevel())
-            .riskWarningDescription(enrollment.getRiskWarningLevel() != null
-                ? enrollment.getRiskWarningLevel().getDescription() : "")
-            .riskNotes(enrollment.getRiskNotes()).attendedSessionsCount(attendedCount)
-            .absentSessionsCount(absentCount).isAtRisk(atRisk).build();
+@Mapper(componentModel = "spring")
+public interface AttendanceMapper {
+
+    @Mapping(target = "academicStatusDescription", expression = "java(enrollment.getAcademicStatus() != null ? enrollment.getAcademicStatus().getDescription() : \"\")")
+    @Mapping(target = "riskWarningDescription", expression = "java(enrollment.getRiskWarningLevel() != null ? enrollment.getRiskWarningLevel().getDescription() : \"\")")
+    @Mapping(target = "attendedSessionsCount", source = "attendedCount")
+    @Mapping(target = "absentSessionsCount", source = "absentCount")
+    @Mapping(target = "isAtRisk", source = "atRisk")
+    StudentRosterItemResponse toStudentRosterItem(CourseEnrollment enrollment, Long studentId,
+                                                 long attendedCount, long absentCount, boolean atRisk);
+
+    @Mapping(target = "classId", source = "courseClass.id")
+    @Mapping(target = "classCode", source = "courseClass.classCode")
+    @Mapping(target = "className", source = "courseClass.className")
+    @Mapping(target = "courseName", expression = "java(courseClass.getCourse() != null ? courseClass.getCourse().getCourseName() : \"\")")
+    @Mapping(target = "averageAttendanceRate", source = "averageRate")
+    ClassRosterResponse toClassRosterResponse(CourseClass courseClass, int totalSessions, long completedSessions,
+                                              int totalStudents, double averageRate, long atRiskCount,
+                                              List<StudentRosterItemResponse> students);
+
+    ClassAttendanceItemResponse toClassAttendanceItem(Long id, Long classId, Integer sessionNumber, Long studentId,
+                                                      String studentName, String studentEmail, String status,
+                                                      String attendanceType, String note, LocalDateTime markedAt);
+
+    @Mapping(target = "totalStudents", expression = "java(items == null ? 0 : items.size())")
+    @Mapping(target = "presentCount", source = "present")
+    @Mapping(target = "absentCount", source = "absent")
+    @Mapping(target = "excusedCount", source = "excused")
+    @Mapping(target = "lateCount", source = "late")
+    @Mapping(target = "attendances", source = "items")
+    AttendanceSessionDataResponse toSessionData(Long classId, Integer sessionNumber,
+                                                List<ClassAttendanceItemResponse> items,
+                                                int present, int absent, int excused, int late);
+
+    @Mapping(target = "markedStudentCount", source = "markedCount")
+    @Mapping(target = "attendanceRatePercent", source = "attendanceRate")
+    SessionAttendanceOverviewResponse toSessionOverview(Integer sessionNumber, LocalDate sessionDate,
+                                                        int totalStudents, int markedCount, int present, int late,
+                                                        int absent, int excused, double attendanceRate,
+                                                        boolean attendanceMarked);
+
+    @Mapping(target = "courseClassId", source = "classId")
+    @Mapping(target = "markedSessionCount", source = "markedSessions")
+    @Mapping(target = "totalPresentCount", source = "totalPresent")
+    @Mapping(target = "totalLateCount", source = "totalLate")
+    @Mapping(target = "totalAbsentCount", source = "totalAbsent")
+    @Mapping(target = "totalExcusedCount", source = "totalExcused")
+    @Mapping(target = "averageAttendanceRatePercent", source = "averageRate")
+    AttendanceOverviewResponse toAttendanceOverview(Long classId, int totalStudents, int totalSessions,
+                                                    int markedSessions, int totalPresent, int totalLate,
+                                                    int totalAbsent, int totalExcused, double averageRate,
+                                                    List<SessionAttendanceOverviewResponse> sessions);
+
+    @Mapping(target = "attendanceId", source = "audit.attendance.id")
+    @Mapping(target = "studentId", source = "audit.student.id")
+    @Mapping(target = "studentName", source = "studentName")
+    @Mapping(target = "actorId", source = "audit.actor.id")
+    @Mapping(target = "actorName", source = "actorName")
+    @Mapping(target = "actorEmail", source = "audit.actor.email")
+    @Mapping(target = "sessionNumber", source = "audit.sessionOrder")
+    @Mapping(target = "previousStatus", expression = "java(toDisplayStatus(audit.getPreviousStatus()))")
+    @Mapping(target = "newStatus", expression = "java(toDisplayStatus(audit.getNewStatus()))")
+    @Mapping(target = "previousNote", source = "audit.previousNotes")
+    @Mapping(target = "newNote", source = "audit.newNotes")
+    AttendanceAuditEntryResponse toAuditEntry(ClassAttendanceAudit audit, String studentName, String actorName);
+
+    @Mapping(target = "courseClassId", source = "classId")
+    @Mapping(target = "classCode", source = "classCode")
+    @Mapping(target = "className", source = "className")
+    @Mapping(target = "attendanceRatePercent", source = "rate")
+    @Mapping(target = "consecutiveAbsences", source = "consecutiveAbsences")
+    @Mapping(target = "totalAbsences", source = "totalAbsences")
+    @Mapping(target = "isLocked", source = "locked")
+    @Mapping(target = "lockReason", source = "enrollment.riskNotes")
+    @Mapping(target = "lastWarningSentAt", ignore = true)
+    AtRiskStudentResponse toAtRiskStudentResponse(CourseEnrollment enrollment, Long studentId, Long classId,
+                                                  String classCode, String className, double rate,
+                                                  int consecutiveAbsences, int totalAbsences,
+                                                  String academicStatus, String riskLevel, boolean locked,
+                                                  LocalDateTime lockedAt);
+
+    @Mapping(target = "shiftId", source = "shift.id")
+    @Mapping(target = "shiftCode", source = "shift.shiftCode")
+    @Mapping(target = "teacherId", source = "teacher.id")
+    @Mapping(target = "teacherName", expression = "java(displayName(r.getTeacher()))")
+    @Mapping(target = "campusId", source = "campus.id")
+    @Mapping(target = "campusName", source = "campus.name")
+    @Mapping(target = "checkInPasskeyNickname", source = "checkInCredential.credentialNickname")
+    @Mapping(target = "checkOutPasskeyNickname", source = "checkOutCredential.credentialNickname")
+    AttendanceRecordDetailResponse toRecordDetailResponse(AttendanceRecord r);
+
+    @Mapping(target = "attendanceId", source = "attendance.id")
+    @Mapping(target = "shiftId", source = "shift.id")
+    @Mapping(target = "shiftCode", source = "shift.shiftCode")
+    @Mapping(target = "teacherId", source = "teacher.id")
+    @Mapping(target = "teacherName", expression = "java(displayName(a.getTeacher()))")
+    @Mapping(target = "reviewedByName", expression = "java(displayName(a.getReviewedBy()))")
+    AttendanceAdjustmentResponse toAdjustmentResponse(AttendanceAdjustment a);
+
+    @Mapping(target = "id", source = "s.id")
+    @Mapping(target = "shiftCode", source = "s.shiftCode")
+    @Mapping(target = "teacherId", source = "s.teacher.id")
+    @Mapping(target = "teacherName", expression = "java(displayName(s.getTeacher()))")
+    @Mapping(target = "campusId", source = "s.campus.id")
+    @Mapping(target = "campusName", source = "s.campus.name")
+    @Mapping(target = "campusLatitude", source = "s.campus.latitude")
+    @Mapping(target = "campusLongitude", source = "s.campus.longitude")
+    @Mapping(target = "geofenceRadiusMeters", expression = "java(s.getCampus() != null ? s.getCampus().getGeofenceRadiusMeters() : 50)")
+    @Mapping(target = "allowedWifiSsid", source = "s.campus.allowedWifiSsid")
+    @Mapping(target = "isNetworkEnforced", expression = "java(s.getCampus() != null && Boolean.TRUE.equals(s.getCampus().getIsNetworkEnforced()))")
+    @Mapping(target = "classSessionId", source = "s.classSession.id")
+    @Mapping(target = "sessionNumber", source = "s.classSession.sessionNumber")
+    @Mapping(target = "classId", source = "s.classSession.courseClass.id")
+    @Mapping(target = "classCode", source = "s.classSession.courseClass.classCode")
+    @Mapping(target = "className", source = "s.classSession.courseClass.className")
+    @Mapping(target = "livekitRoomName", source = "s.classSession.livekitRoomName")
+    @Mapping(target = "attendanceRecord", source = "recordResp")
+    TeachingShiftResponse toShiftResponse(TeachingShift s, AttendanceRecordDetailResponse recordResp);
+
+    TeachingShiftResponse toScheduledShiftResponse(Long id, String shiftCode, Long teacherId, String teacherName,
+                                                   Long campusId, String campusName, String roomName,
+                                                   LocalDateTime scheduledStartTime, LocalDateTime scheduledEndTime,
+                                                   ShiftType shiftType, ShiftStatus shiftStatus, Long classSessionId,
+                                                   Long classId, String classCode, String className,
+                                                   Integer sessionNumber);
+
+    @Mapping(target = "classId", source = "courseClass.id")
+    @Mapping(target = "studentId", source = "student.id")
+    @Mapping(target = "studentName", source = "student.email")
+    @Mapping(target = "studentEmail", source = "student.email")
+    @Mapping(target = "statusDescription", expression = "java(entity.getStatus() != null ? entity.getStatus().getDescription() : \"\")")
+    @Mapping(target = "recordedById", source = "recordedBy.id")
+    @Mapping(target = "recordedByName", expression = "java(entity.getRecordedBy() != null ? entity.getRecordedBy().getEmail() : \"Hệ thống\")")
+    AttendanceRecordResponse toAttendanceResponse(ClassAttendance entity);
+
+    default String displayName(Account account) {
+        if (account == null) return null;
+        return account.getUserProfile() != null
+                ? account.getUserProfile().getFullName() : account.getEmail();
     }
 
-    public ClassRosterResponse toClassRosterResponse(CourseClass courseClass, int totalSessions,
-                                                     long completedSessions, int totalStudents, double averageRate, long atRiskCount,
-                                                     java.util.List<StudentRosterItemResponse> students) {
-        return ClassRosterResponse.builder().classId(courseClass.getId()).classCode(courseClass.getClassCode())
-            .className(courseClass.getClassName())
-            .courseName(courseClass.getCourse() != null ? courseClass.getCourse().getCourseName() : "")
-            .totalSessions(totalSessions).completedSessions(completedSessions).totalStudents(totalStudents)
-            .averageAttendanceRate(averageRate).atRiskCount(atRiskCount).students(students).build();
-    }
-
-    public ClassAttendanceItemResponse toClassAttendanceItem(Long id, Long classId, Integer sessionNumber,
-                                                             Long studentId, String studentName, String studentEmail, String status, String attendanceType,
-                                                             String note, java.time.LocalDateTime markedAt) {
-        return ClassAttendanceItemResponse.builder().id(id).courseClassId(classId).sessionNumber(sessionNumber)
-            .studentId(studentId).studentName(studentName).studentEmail(studentEmail).status(status)
-            .attendanceType(attendanceType).note(note).markedAt(markedAt).build();
-    }
-
-    public AttendanceSessionDataResponse toSessionData(Long classId, Integer sessionNumber,
-                                                       java.util.List<ClassAttendanceItemResponse> items, int present, int absent, int excused, int late) {
-        return AttendanceSessionDataResponse.builder().courseClassId(classId).sessionNumber(sessionNumber)
-            .totalStudents(items.size()).presentCount(present).absentCount(absent).excusedCount(excused)
-            .lateCount(late).attendances(items).build();
-    }
-
-    public SessionAttendanceOverviewResponse toSessionOverview(Integer sessionNumber,
-                                                               java.time.LocalDate sessionDate, int totalStudents, int markedCount, int present, int late,
-                                                               int absent, int excused, double attendanceRate, boolean attendanceMarked) {
-        return SessionAttendanceOverviewResponse.builder().sessionNumber(sessionNumber).sessionDate(sessionDate)
-            .totalStudents(totalStudents).markedStudentCount(markedCount).presentCount(present).lateCount(late)
-            .absentCount(absent).excusedCount(excused).attendanceRatePercent(attendanceRate)
-            .attendanceMarked(attendanceMarked).build();
-    }
-
-    public AttendanceOverviewResponse toAttendanceOverview(Long classId, int totalStudents, int totalSessions,
-                                                           int markedSessions, int totalPresent, int totalLate, int totalAbsent, int totalExcused,
-                                                           double averageRate, java.util.List<SessionAttendanceOverviewResponse> sessions) {
-        return AttendanceOverviewResponse.builder().courseClassId(classId).totalStudents(totalStudents)
-            .totalSessions(totalSessions).markedSessionCount(markedSessions).totalPresentCount(totalPresent)
-            .totalLateCount(totalLate).totalAbsentCount(totalAbsent).totalExcusedCount(totalExcused)
-            .averageAttendanceRatePercent(averageRate).sessions(sessions).build();
-    }
-
-    public AttendanceAuditEntryResponse toAuditEntry(ClassAttendanceAudit audit, String studentName,
-                                                     String actorName) {
-        Account student = audit.getStudent();
-        Account actor = audit.getActor();
-        return AttendanceAuditEntryResponse.builder().id(audit.getId()).attendanceId(audit.getAttendance().getId())
-            .studentId(student.getId()).studentName(studentName).actorId(actor == null ? null : actor.getId())
-            .actorName(actorName).actorEmail(actor == null ? null : actor.getEmail())
-            .sessionNumber(audit.getSessionOrder()).action(audit.getAction())
-            .previousStatus(toDisplayStatus(audit.getPreviousStatus()))
-            .newStatus(toDisplayStatus(audit.getNewStatus())).previousNote(audit.getPreviousNotes())
-            .newNote(audit.getNewNotes()).changedAt(audit.getChangedAt()).build();
-    }
-
-    public AtRiskStudentResponse toAtRiskStudentResponse(CourseEnrollment enrollment, Long studentId,
-                                                         Long classId, String classCode, String className, double rate, int consecutiveAbsences,
-                                                         int totalAbsences, String academicStatus, String riskLevel, boolean locked,
-                                                         java.time.LocalDateTime lockedAt) {
-        return AtRiskStudentResponse.builder().enrollmentId(enrollment.getId()).studentId(studentId)
-            .studentName(enrollment.getStudentName()).studentEmail(enrollment.getStudentEmail())
-            .studentPhone(enrollment.getStudentPhone()).courseClassId(classId).classCode(classCode)
-            .className(className).attendanceRatePercent(rate).consecutiveAbsences(consecutiveAbsences)
-            .totalAbsences(totalAbsences).academicStatus(academicStatus).riskLevel(riskLevel)
-            .isLocked(locked).lockedAt(lockedAt).lockReason(enrollment.getRiskNotes())
-            .lastWarningSentAt(null).build();
-    }
-
-    private String toDisplayStatus(String status) {
+    default String toDisplayStatus(String status) {
         if (status == null) return null;
         return switch (status) {
             case "ABSENT_UNEXCUSED" -> "ABSENT";
@@ -124,191 +178,5 @@ public class AttendanceMapper {
             case "LEFT_EARLY" -> "LATE";
             default -> status;
         };
-    }
-
-    public AttendanceRecordDetailResponse toRecordDetailResponse(AttendanceRecord r) {
-        if (r == null) {
-            return null;
-        }
-
-        String teacherName = null;
-        Long teacherId = null;
-        if (r.getTeacher() != null) {
-            teacherId = r.getTeacher().getId();
-            teacherName = (r.getTeacher().getUserProfile() != null && r.getTeacher().getUserProfile().getFullName() != null)
-                ? r.getTeacher().getUserProfile().getFullName()
-                : r.getTeacher().getEmail();
-        }
-
-        Long shiftId = r.getShift() != null ? r.getShift().getId() : null;
-        String shiftCode = r.getShift() != null ? r.getShift().getShiftCode() : null;
-
-        Long campusId = r.getCampus() != null ? r.getCampus().getId() : null;
-        String campusName = r.getCampus() != null ? r.getCampus().getName() : null;
-
-        return AttendanceRecordDetailResponse.builder()
-            .id(r.getId())
-            .shiftId(shiftId)
-            .shiftCode(shiftCode)
-            .teacherId(teacherId)
-            .teacherName(teacherName)
-            .campusId(campusId)
-            .campusName(campusName)
-            .checkInTime(r.getCheckInTime())
-            .checkInLat(r.getCheckInLat())
-            .checkInLng(r.getCheckInLng())
-            .checkInDistanceMeters(r.getCheckInDistanceMeters())
-            .checkInIp(r.getCheckInIp())
-            .checkInPasskeyNickname(r.getCheckInCredential() != null ? r.getCheckInCredential().getCredentialNickname() : null)
-            .checkInUserVerified(r.isCheckInUserVerified())
-            .checkOutTime(r.getCheckOutTime())
-            .checkOutLat(r.getCheckOutLat())
-            .checkOutLng(r.getCheckOutLng())
-            .checkOutDistanceMeters(r.getCheckOutDistanceMeters())
-            .checkOutIp(r.getCheckOutIp())
-            .checkOutPasskeyNickname(r.getCheckOutCredential() != null ? r.getCheckOutCredential().getCredentialNickname() : null)
-            .gpsStatus(r.getGpsStatus())
-            .networkStatus(r.getNetworkStatus())
-            .attendanceStatus(r.getAttendanceStatus())
-            .actualTeachingHours(r.getActualTeachingHours())
-            .note(r.getNote())
-            .build();
-    }
-
-    public AttendanceAdjustmentResponse toAdjustmentResponse(AttendanceAdjustment a) {
-        if (a == null) {
-            return null;
-        }
-
-        String teacherName = null;
-        Long teacherId = null;
-        if (a.getTeacher() != null) {
-            teacherId = a.getTeacher().getId();
-            teacherName = (a.getTeacher().getUserProfile() != null && a.getTeacher().getUserProfile().getFullName() != null)
-                ? a.getTeacher().getUserProfile().getFullName()
-                : a.getTeacher().getEmail();
-        }
-
-        String reviewerName = (a.getReviewedBy() != null && a.getReviewedBy().getUserProfile() != null)
-            ? a.getReviewedBy().getUserProfile().getFullName()
-            : (a.getReviewedBy() != null ? a.getReviewedBy().getEmail() : null);
-
-        Long attendanceId = a.getAttendance() != null ? a.getAttendance().getId() : null;
-        Long shiftId = a.getShift() != null ? a.getShift().getId() : null;
-        String shiftCode = a.getShift() != null ? a.getShift().getShiftCode() : null;
-
-        return AttendanceAdjustmentResponse.builder()
-            .id(a.getId())
-            .attendanceId(attendanceId)
-            .shiftId(shiftId)
-            .shiftCode(shiftCode)
-            .teacherId(teacherId)
-            .teacherName(teacherName)
-            .adjustmentType(a.getAdjustmentType())
-            .requestedCheckIn(a.getRequestedCheckIn())
-            .requestedCheckOut(a.getRequestedCheckOut())
-            .reason(a.getReason())
-            .proofImageUrl(a.getProofImageUrl())
-            .approvalStatus(a.getApprovalStatus())
-            .adminResponseNote(a.getAdminResponseNote())
-            .reviewedByName(reviewerName)
-            .reviewedAt(a.getReviewedAt())
-            .createdAt(a.getCreatedAt())
-            .build();
-    }
-
-    public TeachingShiftResponse toShiftResponse(TeachingShift s, AttendanceRecordDetailResponse recordResp) {
-        if (s == null) {
-            return null;
-        }
-
-        CampusEntity campus = s.getCampus();
-        String teacherName = null;
-        Long teacherId = null;
-        if (s.getTeacher() != null) {
-            teacherId = s.getTeacher().getId();
-            teacherName = (s.getTeacher().getUserProfile() != null && s.getTeacher().getUserProfile().getFullName() != null)
-                ? s.getTeacher().getUserProfile().getFullName()
-                : s.getTeacher().getEmail();
-        }
-
-        ScheduledSession session = s.getClassSession();
-        Long classSessionId = null;
-        Long classId = null;
-        String classCode = null;
-        String className = null;
-        Integer sessionNumber = null;
-        String livekitRoomName = null;
-
-        if (session != null) {
-            classSessionId = session.getId();
-            sessionNumber = session.getSessionNumber();
-            livekitRoomName = session.getLivekitRoomName();
-            if (session.getCourseClass() != null) {
-                classId = session.getCourseClass().getId();
-                classCode = session.getCourseClass().getClassCode();
-                className = session.getCourseClass().getClassName();
-            }
-        }
-
-        return TeachingShiftResponse.builder()
-            .id(s.getId())
-            .shiftCode(s.getShiftCode())
-            .teacherId(teacherId)
-            .teacherName(teacherName)
-            .campusId(campus != null ? campus.getId() : null)
-            .campusName(campus != null ? campus.getName() : null)
-            .roomName(s.getRoomName())
-            .scheduledStartTime(s.getScheduledStartTime())
-            .scheduledEndTime(s.getScheduledEndTime())
-            .shiftType(s.getShiftType())
-            .shiftStatus(s.getShiftStatus())
-            .campusLatitude(campus != null ? campus.getLatitude() : null)
-            .campusLongitude(campus != null ? campus.getLongitude() : null)
-            .geofenceRadiusMeters(campus != null ? campus.getGeofenceRadiusMeters() : 50)
-            .allowedWifiSsid(campus != null ? campus.getAllowedWifiSsid() : null)
-            .isNetworkEnforced(campus != null ? campus.getIsNetworkEnforced() : false)
-            .classSessionId(classSessionId)
-            .sessionNumber(sessionNumber)
-            .classId(classId)
-            .classCode(classCode)
-            .className(className)
-            .livekitRoomName(livekitRoomName)
-            .attendanceRecord(recordResp)
-            .build();
-    }
-
-    public AttendanceRecordResponse toAttendanceResponse(ClassAttendance entity) {
-        if (entity == null) {
-            return null;
-        }
-
-        String studentName = "";
-        String studentEmail = "";
-        Long studentId = null;
-        if (entity.getStudent() != null) {
-            studentId = entity.getStudent().getId();
-            studentEmail = entity.getStudent().getEmail();
-            studentName = entity.getStudent().getEmail();
-        }
-
-        Long classId = entity.getCourseClass() != null ? entity.getCourseClass().getId() : null;
-        String recordedByName = entity.getRecordedBy() != null ? entity.getRecordedBy().getEmail() : "Hệ thống";
-
-        return AttendanceRecordResponse.builder()
-            .id(entity.getId())
-            .classId(classId)
-            .studentId(studentId)
-            .studentName(studentName)
-            .studentEmail(studentEmail)
-            .sessionOrder(entity.getSessionOrder())
-            .attendanceDate(entity.getAttendanceDate())
-            .status(entity.getStatus())
-            .statusDescription(entity.getStatus() != null ? entity.getStatus().getDescription() : "")
-            .notes(entity.getNotes())
-            .recordedById(entity.getRecordedBy() != null ? entity.getRecordedBy().getId() : null)
-            .recordedByName(recordedByName)
-            .createdAt(entity.getCreatedAt())
-            .build();
     }
 }

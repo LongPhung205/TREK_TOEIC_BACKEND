@@ -1,10 +1,31 @@
 package com.phungvanlong.trektoeic.live.service;
 
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.*;
+import com.phungvanlong.trektoeic.attendance.entity.ClassAttendance;
+import com.phungvanlong.trektoeic.attendance.enums.AttendanceStatus;
+import com.phungvanlong.trektoeic.live.dto.response.LiveParticipantAuditItemResponse;
+import com.phungvanlong.trektoeic.live.dto.response.LiveSessionSummaryResponse;
+import com.phungvanlong.trektoeic.live.dto.response.RoomRecordingResponse;
+import com.phungvanlong.trektoeic.live.entity.LiveRoom;
+import com.phungvanlong.trektoeic.live.entity.RoomParticipant;
+import com.phungvanlong.trektoeic.live.entity.RoomRecording;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import com.phungvanlong.trektoeic.account.entity.Account;
 import com.phungvanlong.trektoeic.account.repository.AccountRepository;
 import com.phungvanlong.trektoeic.account.repository.UserProfileRepository;
-import com.phungvanlong.trektoeic.attendance.entity.ClassAttendance;
-import com.phungvanlong.trektoeic.attendance.enums.AttendanceStatus;
 import com.phungvanlong.trektoeic.attendance.repository.ClassAttendanceRepository;
 import com.phungvanlong.trektoeic.common.exception.AppException;
 import com.phungvanlong.trektoeic.common.exception.ErrorCode;
@@ -13,12 +34,6 @@ import com.phungvanlong.trektoeic.course.entity.CourseClass;
 import com.phungvanlong.trektoeic.enrollment.entity.CourseEnrollment;
 import com.phungvanlong.trektoeic.enrollment.repository.CourseEnrollmentRepository;
 import com.phungvanlong.trektoeic.live.dto.request.UpdateLiveAttendanceRequest;
-import com.phungvanlong.trektoeic.live.dto.response.LiveParticipantAuditItemResponse;
-import com.phungvanlong.trektoeic.live.dto.response.LiveSessionSummaryResponse;
-import com.phungvanlong.trektoeic.live.dto.response.RoomRecordingResponse;
-import com.phungvanlong.trektoeic.live.entity.LiveRoom;
-import com.phungvanlong.trektoeic.live.entity.RoomParticipant;
-import com.phungvanlong.trektoeic.live.entity.RoomRecording;
 import com.phungvanlong.trektoeic.live.mapper.LiveMapper;
 import com.phungvanlong.trektoeic.live.repository.LiveRoomRepository;
 import com.phungvanlong.trektoeic.live.repository.RoomChatMessageRepository;
@@ -50,9 +65,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class LiveRoomServiceTest {

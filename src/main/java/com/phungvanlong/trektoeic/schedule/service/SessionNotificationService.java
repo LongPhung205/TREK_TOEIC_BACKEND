@@ -1,11 +1,12 @@
 package com.phungvanlong.trektoeic.schedule.service;
 
+import lombok.*;
+import lombok.RequiredArgsConstructor;
 import com.phungvanlong.trektoeic.enrollment.entity.CourseEnrollment;
 import com.phungvanlong.trektoeic.enrollment.enums.EnrollmentStatus;
 import com.phungvanlong.trektoeic.enrollment.repository.CourseEnrollmentRepository;
 import com.phungvanlong.trektoeic.schedule.entity.ScheduledSession;
 import jakarta.mail.internet.MimeMessage;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;

@@ -1,13 +1,17 @@
 package com.phungvanlong.trektoeic.learning.service.impl;
 
+import lombok.*;
+import com.phungvanlong.trektoeic.exam.dto.response.AttemptDiagnosticResponse;
+import com.phungvanlong.trektoeic.exam.dto.response.AttemptStartResponse;
+import com.phungvanlong.trektoeic.exam.dto.response.DiagnosticGroupDto;
+import com.phungvanlong.trektoeic.question.entity.Question;
+import com.phungvanlong.trektoeic.question.entity.ToeicTest;
+import lombok.RequiredArgsConstructor;
 import com.phungvanlong.trektoeic.account.entity.Account;
 import com.phungvanlong.trektoeic.account.repository.AccountRepository;
 import com.phungvanlong.trektoeic.common.exception.AppException;
 import com.phungvanlong.trektoeic.common.exception.ErrorCode;
 import com.phungvanlong.trektoeic.common.util.SecurityUtils;
-import com.phungvanlong.trektoeic.exam.dto.response.AttemptDiagnosticResponse;
-import com.phungvanlong.trektoeic.exam.dto.response.AttemptStartResponse;
-import com.phungvanlong.trektoeic.exam.dto.response.DiagnosticGroupDto;
 import com.phungvanlong.trektoeic.exam.entity.ExamAnswer;
 import com.phungvanlong.trektoeic.exam.entity.ExamAttempt;
 import com.phungvanlong.trektoeic.exam.enums.AttemptMode;
@@ -28,13 +32,10 @@ import com.phungvanlong.trektoeic.learning.mapper.LearningMapper;
 import com.phungvanlong.trektoeic.learning.repository.RemediationPlanDayRepository;
 import com.phungvanlong.trektoeic.learning.repository.RemediationPlanRepository;
 import com.phungvanlong.trektoeic.learning.service.RemediationPlanService;
-import com.phungvanlong.trektoeic.question.entity.Question;
-import com.phungvanlong.trektoeic.question.entity.ToeicTest;
 import com.phungvanlong.trektoeic.question.enums.TestStatus;
 import com.phungvanlong.trektoeic.question.enums.TestType;
 import com.phungvanlong.trektoeic.question.repository.TestQuestionRepository;
 import com.phungvanlong.trektoeic.question.repository.ToeicTestRepository;
-import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 

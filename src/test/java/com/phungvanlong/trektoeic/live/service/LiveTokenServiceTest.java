@@ -1,5 +1,16 @@
 package com.phungvanlong.trektoeic.live.service;
 
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+import com.phungvanlong.trektoeic.live.dto.response.LiveTokenResponse;
+import com.phungvanlong.trektoeic.live.entity.LiveRoom;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.when;
 import com.phungvanlong.trektoeic.account.entity.Account;
 import com.phungvanlong.trektoeic.account.entity.Role;
 import com.phungvanlong.trektoeic.account.entity.UserProfile;
@@ -11,8 +22,6 @@ import com.phungvanlong.trektoeic.course.entity.CourseClass;
 import com.phungvanlong.trektoeic.enrollment.entity.CourseEnrollment;
 import com.phungvanlong.trektoeic.enrollment.repository.CourseEnrollmentRepository;
 import com.phungvanlong.trektoeic.live.config.LiveKitConfig;
-import com.phungvanlong.trektoeic.live.dto.response.LiveTokenResponse;
-import com.phungvanlong.trektoeic.live.entity.LiveRoom;
 import com.phungvanlong.trektoeic.live.mapper.LiveMapper;
 import com.phungvanlong.trektoeic.live.repository.LiveRoomRepository;
 import com.phungvanlong.trektoeic.schedule.entity.ScheduledSession;
@@ -27,8 +36,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class LiveTokenServiceTest {

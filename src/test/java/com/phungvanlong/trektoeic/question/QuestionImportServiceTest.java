@@ -1,15 +1,17 @@
 package com.phungvanlong.trektoeic.question;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.phungvanlong.trektoeic.account.repository.AccountRepository;
-import com.phungvanlong.trektoeic.common.exception.AppException;
-import com.phungvanlong.trektoeic.common.exception.ErrorCode;
+import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.*;
 import com.phungvanlong.trektoeic.question.dto.response.QuestionImportBatchResponse;
 import com.phungvanlong.trektoeic.question.entity.Question;
 import com.phungvanlong.trektoeic.question.entity.QuestionImportBatch;
 import com.phungvanlong.trektoeic.question.entity.QuestionPassage;
 import com.phungvanlong.trektoeic.question.entity.TestQuestion;
 import com.phungvanlong.trektoeic.question.entity.ToeicTest;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.phungvanlong.trektoeic.account.repository.AccountRepository;
+import com.phungvanlong.trektoeic.common.exception.AppException;
+import com.phungvanlong.trektoeic.common.exception.ErrorCode;
 import com.phungvanlong.trektoeic.question.mapper.QuestionMapper;
 import com.phungvanlong.trektoeic.question.repository.QuestionImportBatchRepository;
 import com.phungvanlong.trektoeic.question.repository.QuestionPassageRepository;
@@ -60,7 +62,7 @@ class QuestionImportServiceTest {
     private ObjectMapper objectMapper = new ObjectMapper();
 
     @Spy
-    private QuestionMapper questionMapper = new QuestionMapper();
+    private QuestionMapper questionMapper = org.mapstruct.factory.Mappers.getMapper(QuestionMapper.class);
 
     @InjectMocks
     private QuestionImportServiceImpl importService;

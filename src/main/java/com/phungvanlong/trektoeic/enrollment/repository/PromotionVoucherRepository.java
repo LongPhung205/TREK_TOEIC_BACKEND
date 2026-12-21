@@ -1,8 +1,7 @@
 package com.phungvanlong.trektoeic.enrollment.repository;
 
+import jakarta.persistence.*;
 import com.phungvanlong.trektoeic.enrollment.entity.PromotionVoucher;
-import jakarta.persistence.LockModeType;
-import jakarta.persistence.QueryHint;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;

@@ -4,71 +4,52 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.phungvanlong.trektoeic.classroom.dto.request.CreateClassroomRequest;
 import com.phungvanlong.trektoeic.classroom.dto.response.ClassroomResponse;
+import com.phungvanlong.trektoeic.classroom.dto.response.ClassroomStatsResponse;
 import com.phungvanlong.trektoeic.classroom.entity.Classroom;
 import com.phungvanlong.trektoeic.classroom.enums.ClassroomStatus;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
 
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-@Slf4j
-@Component
-@RequiredArgsConstructor
-public class ClassroomMapper {
+@Mapper(componentModel = "spring")
+public interface ClassroomMapper {
 
-    private final ObjectMapper objectMapper;
+    ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+    System.Logger LOGGER = System.getLogger(ClassroomMapper.class.getName());
 
-    public Classroom toEntity(CreateClassroomRequest request) {
-        if (request == null) {
-            return null;
-        }
+    @Mapping(target = "code", expression = "java(normalizeCode(request.getCode()))")
+    @Mapping(target = "equipmentTags", expression = "java(serializeTags(request.getEquipmentTags()))")
+    @Mapping(target = "status", expression = "java(com.phungvanlong.trektoeic.classroom.enums.ClassroomStatus.AVAILABLE)")
+    Classroom toEntity(CreateClassroomRequest request);
 
-        String tagsJson = "[]";
-        if (request.getEquipmentTags() != null && !request.getEquipmentTags().isEmpty()) {
-            try {
-                tagsJson = objectMapper.writeValueAsString(request.getEquipmentTags());
-            } catch (Exception e) {
-                log.warn("Lỗi serialize equipmentTags sang JSON: {}", e.getMessage());
-            }
-        }
+    @Mapping(target = "equipmentTags", expression = "java(parseTags(classroom.getEquipmentTags()))")
+    ClassroomResponse toResponse(Classroom classroom);
 
-        return Classroom.builder()
-                .code(request.getCode().trim().toUpperCase())
-                .campus(request.getCampus())
-                .roomType(request.getRoomType())
-                .capacity(request.getCapacity())
-                .equipmentTags(tagsJson)
-                .status(ClassroomStatus.AVAILABLE)
-                .build();
+    ClassroomStatsResponse toStatsResponse(long totalRooms, long availableRooms,
+                                           long maintenanceRooms, long totalCapacity);
+
+    default String normalizeCode(String code) {
+        return code == null ? null : code.trim().toUpperCase();
     }
 
-    public ClassroomResponse toResponse(Classroom classroom) {
-        if (classroom == null) {
-            return null;
+    default String serializeTags(List<String> tags) {
+        if (tags == null || tags.isEmpty()) return "[]";
+        try {
+            return OBJECT_MAPPER.writeValueAsString(tags);
+        } catch (Exception exception) {
+            LOGGER.log(System.Logger.Level.WARNING, "Could not serialize classroom equipment tags", exception);
+            return "[]";
         }
+    }
 
-        List<String> tags = Collections.emptyList();
-        if (classroom.getEquipmentTags() != null && !classroom.getEquipmentTags().isBlank()) {
-            try {
-                tags = objectMapper.readValue(classroom.getEquipmentTags(), new TypeReference<List<String>>() {});
-            } catch (Exception e) {
-                tags = new ArrayList<>();
-            }
+    default List<String> parseTags(String tagsJson) {
+        if (tagsJson == null || tagsJson.isBlank()) return Collections.emptyList();
+        try {
+            return OBJECT_MAPPER.readValue(tagsJson, new TypeReference<List<String>>() {});
+        } catch (Exception exception) {
+            return Collections.emptyList();
         }
-
-        return ClassroomResponse.builder()
-                .id(classroom.getId())
-                .code(classroom.getCode())
-                .campus(classroom.getCampus())
-                .roomType(classroom.getRoomType())
-                .capacity(classroom.getCapacity())
-                .equipmentTags(tags)
-                .status(classroom.getStatus())
-                .createdAt(classroom.getCreatedAt())
-                .updatedAt(classroom.getUpdatedAt())
-                .build();
     }
 }

@@ -1,10 +1,10 @@
 package com.phungvanlong.trektoeic.question.service;
 
+import com.phungvanlong.trektoeic.question.dto.response.QuestionResponse;
 import com.phungvanlong.trektoeic.question.dto.request.CreateGroupedQuestionRequest;
 import com.phungvanlong.trektoeic.question.dto.request.CreateQuestionRequest;
 import com.phungvanlong.trektoeic.question.dto.request.QuestionFilterRequest;
 import com.phungvanlong.trektoeic.question.dto.request.UpdateQuestionRequest;
-import com.phungvanlong.trektoeic.question.dto.response.QuestionResponse;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 

@@ -1,11 +1,12 @@
 package com.phungvanlong.trektoeic.schedule.dto.request;
 
-import com.phungvanlong.trektoeic.course.enums.ClassStatus;
-import com.phungvanlong.trektoeic.course.enums.LearningFormat;
+import lombok.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import com.phungvanlong.trektoeic.course.enums.ClassStatus;
+import com.phungvanlong.trektoeic.course.enums.LearningFormat;
 
 @Data
 @Builder

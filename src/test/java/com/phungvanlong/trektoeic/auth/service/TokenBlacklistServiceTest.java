@@ -1,5 +1,8 @@
 package com.phungvanlong.trektoeic.auth.service;
 
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.*;
 import com.phungvanlong.trektoeic.auth.service.impl.TokenBlacklistServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -68,10 +71,10 @@ class TokenBlacklistServiceTest {
     @Test
     void saveAndGetRefreshToken_ShouldWorkCorrectly() {
         when(redisTemplate.opsForValue()).thenReturn(valueOperations);
-        when(valueOperations.get("jwt:refresh:refresh123")).thenReturn("user@example.com");
+        when(valueOperations.get("jwt:refresh:jti:refresh123")).thenReturn("user@example.com");
 
         tokenBlacklistService.saveRefreshToken("user@example.com", "refresh123", 604800000L);
-        verify(valueOperations).set("jwt:refresh:refresh123", "user@example.com", Duration.ofMillis(604800000L));
+        verify(valueOperations).set("jwt:refresh:jti:refresh123", "user@example.com", Duration.ofMillis(604800000L));
 
         String email = tokenBlacklistService.getRefreshTokenEmail("refresh123");
         assertEquals("user@example.com", email);
@@ -81,7 +84,7 @@ class TokenBlacklistServiceTest {
     void deleteRefreshToken_ShouldDeleteFromRedis() {
         tokenBlacklistService.deleteRefreshToken("refresh123");
 
-        verify(redisTemplate).delete("jwt:refresh:refresh123");
+        verify(redisTemplate).delete("jwt:refresh:jti:refresh123");
     }
 }
 

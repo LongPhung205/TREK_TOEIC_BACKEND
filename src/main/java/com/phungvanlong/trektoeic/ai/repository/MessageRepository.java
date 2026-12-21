@@ -1,8 +1,8 @@
 package com.phungvanlong.trektoeic.ai.repository;
 
-import com.phungvanlong.trektoeic.ai.entity.ConversationMessage;
 import java.util.List;
 import java.util.UUID;
+import com.phungvanlong.trektoeic.ai.entity.ConversationMessage;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;

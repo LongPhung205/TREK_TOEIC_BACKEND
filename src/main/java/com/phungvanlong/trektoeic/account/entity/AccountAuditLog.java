@@ -1,7 +1,7 @@
 package com.phungvanlong.trektoeic.account.entity;
 
-import com.phungvanlong.trektoeic.account.enums.AuditActionType;
-import com.phungvanlong.trektoeic.account.enums.AuditStatus;
+import lombok.*;
+import jakarta.persistence.*;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -18,6 +18,8 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import com.phungvanlong.trektoeic.account.enums.AuditActionType;
+import com.phungvanlong.trektoeic.account.enums.AuditStatus;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;

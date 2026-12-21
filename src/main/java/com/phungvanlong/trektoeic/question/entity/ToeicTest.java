@@ -1,9 +1,7 @@
 package com.phungvanlong.trektoeic.question.entity;
 
-import com.phungvanlong.trektoeic.account.entity.Account;
-import com.phungvanlong.trektoeic.common.entity.BaseAuditEntity;
-import com.phungvanlong.trektoeic.question.enums.TestStatus;
-import com.phungvanlong.trektoeic.question.enums.TestType;
+import lombok.*;
+import jakarta.persistence.*;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -23,6 +21,10 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import com.phungvanlong.trektoeic.account.entity.Account;
+import com.phungvanlong.trektoeic.common.entity.BaseAuditEntity;
+import com.phungvanlong.trektoeic.question.enums.TestStatus;
+import com.phungvanlong.trektoeic.question.enums.TestType;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;

@@ -1,5 +1,7 @@
 package com.phungvanlong.trektoeic.auth.google;
 
+import lombok.*;
+import lombok.RequiredArgsConstructor;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.phungvanlong.trektoeic.account.entity.Account;
 import com.phungvanlong.trektoeic.account.entity.AccountIdentity;
@@ -13,7 +15,6 @@ import com.phungvanlong.trektoeic.auth.dto.response.GoogleLoginResult;
 import com.phungvanlong.trektoeic.auth.service.EmailService;
 import com.phungvanlong.trektoeic.common.exception.AppException;
 import com.phungvanlong.trektoeic.common.exception.ErrorCode;
-import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;

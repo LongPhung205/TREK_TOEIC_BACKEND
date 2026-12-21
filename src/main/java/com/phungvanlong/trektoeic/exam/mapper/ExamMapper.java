@@ -1,6 +1,5 @@
 package com.phungvanlong.trektoeic.exam.mapper;
 
-import com.phungvanlong.trektoeic.exam.dto.request.StudentAnswerDto;
 import com.phungvanlong.trektoeic.exam.dto.response.AttemptDiagnosticResponse;
 import com.phungvanlong.trektoeic.exam.dto.response.AttemptProgressResponse;
 import com.phungvanlong.trektoeic.exam.dto.response.AttemptResultResponse;
@@ -15,365 +14,156 @@ import com.phungvanlong.trektoeic.exam.dto.response.QuestionReviewItemResponse;
 import com.phungvanlong.trektoeic.exam.dto.response.ScoreTrendPointResponse;
 import com.phungvanlong.trektoeic.exam.dto.response.StudentExamTestItemResponse;
 import com.phungvanlong.trektoeic.exam.dto.response.StudentResultsSummaryResponse;
-import com.phungvanlong.trektoeic.exam.entity.ExamAnswer;
-import com.phungvanlong.trektoeic.exam.entity.ExamAttempt;
 import com.phungvanlong.trektoeic.question.entity.Question;
-import com.phungvanlong.trektoeic.question.entity.QuestionPassage;
 import com.phungvanlong.trektoeic.question.entity.TestQuestion;
 import com.phungvanlong.trektoeic.question.entity.ToeicTest;
+import com.phungvanlong.trektoeic.exam.dto.request.StudentAnswerDto;
+import com.phungvanlong.trektoeic.exam.entity.ExamAnswer;
+import com.phungvanlong.trektoeic.exam.entity.ExamAttempt;
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
 
 import java.util.ArrayList;
 import java.util.List;
 
-import org.springframework.stereotype.Component;
+@Mapper(componentModel = "spring")
+public interface ExamMapper {
 
-/**
- * Maps exam domain entities to API response DTOs.
- */
-@Component
-public class ExamMapper {
+    @Mapping(target = "seriesId", source = "test.testSeries.id")
+    @Mapping(target = "totalCompletedAttempts", source = "completedCount")
+    @Mapping(target = "hasCompletedByMe", source = "hasCompleted")
+    @Mapping(target = "hasInProgressByMe", expression = "java(inProgressAttemptId != null)")
+    StudentExamTestItemResponse toStudentExamTestItem(ToeicTest test, long completedCount,
+                                                      boolean hasCompleted, Long inProgressAttemptId);
 
-    public StudentExamTestItemResponse toStudentExamTestItem(
-        ToeicTest test,
-        long completedCount,
-        boolean hasCompleted,
-        Long inProgressAttemptId) {
-        if (test == null) {
-            return null;
-        }
+    @Mapping(target = "attemptId", source = "attempt.id")
+    @Mapping(target = "testId", source = "attempt.test.id")
+    @Mapping(target = "testCode", source = "attempt.test.testCode")
+    @Mapping(target = "testTitle", source = "title")
+    @Mapping(target = "durationSeconds", source = "durationSeconds")
+    @Mapping(target = "remainingSeconds", source = "remainingSeconds")
+    @Mapping(target = "totalQuestions", expression = "java(questions != null ? questions.size() : 0)")
+    AttemptStartResponse toAttemptStartResponse(ExamAttempt attempt, String title, int durationSeconds,
+                                                int remainingSeconds, List<ExamQuestionItemResponse> questions);
 
-        return StudentExamTestItemResponse.builder()
-            .id(test.getId())
-            .testCode(test.getTestCode())
-            .title(test.getTitle())
-            .titleVi(test.getTitleVi())
-            .testType(test.getTestType())
-            .targetPart(test.getTargetPart())
-            .totalQuestions(test.getTotalQuestions())
-            .durationMinutes(test.getDurationMinutes())
-            .targetScore(test.getTargetScore())
-            .series(test.getSeries())
-            .seriesId(test.getTestSeries() != null ? test.getTestSeries().getId() : null)
-            .imageUrl(test.getImageUrl())
-            .testNumber(test.getTestNumber())
-            .totalCompletedAttempts(completedCount)
-            .hasCompletedByMe(hasCompleted)
-            .hasInProgressByMe(inProgressAttemptId != null)
-            .inProgressAttemptId(inProgressAttemptId)
-            .createdAt(test.getCreatedAt())
-            .build();
+    @Mapping(target = "attemptId", source = "attempt.id")
+    @Mapping(target = "testId", source = "attempt.test.id")
+    @Mapping(target = "testCode", source = "attempt.test.testCode")
+    @Mapping(target = "testTitle", source = "attempt.test.title")
+    AttemptProgressResponse toAttemptProgressResponse(ExamAttempt attempt, int remainingSeconds,
+                                                      List<StudentAnswerDto> answers,
+                                                      List<ExamQuestionItemResponse> questions);
+
+    PartStatDto toPartStat(short partNumber, String partName, String section, int totalQuestions,
+                           int correctCount, int wrongCount, int unattemptedCount, double accuracyPercentage);
+
+    @Mapping(target = "attemptId", source = "attempt.id")
+    @Mapping(target = "testId", source = "attempt.test.id")
+    @Mapping(target = "testCode", source = "attempt.test.testCode")
+    @Mapping(target = "testTitle", source = "attempt.test.title")
+    @Mapping(target = "timeSpentSeconds", expression = "java(attempt.getTimeSpentSeconds() != null ? attempt.getTimeSpentSeconds() : 0)")
+    @Mapping(target = "listeningCorrect", expression = "java(attempt.getListeningCorrect() != null ? attempt.getListeningCorrect() : 0)")
+    @Mapping(target = "readingCorrect", expression = "java(attempt.getReadingCorrect() != null ? attempt.getReadingCorrect() : 0)")
+    @Mapping(target = "listeningScore", expression = "java(attempt.getListeningScore() != null ? attempt.getListeningScore() : 5)")
+    @Mapping(target = "readingScore", expression = "java(attempt.getReadingScore() != null ? attempt.getReadingScore() : 5)")
+    @Mapping(target = "totalScore", expression = "java(attempt.getTotalScore() != null ? attempt.getTotalScore() : 10)")
+    AttemptResultResponse toAttemptResultResponse(ExamAttempt attempt, int totalQuestions, int totalCorrect,
+                                                  double overallAccuracyPercentage, List<PartStatDto> partStats);
+
+    @Mapping(target = "totalQuestions", constant = "0")
+    @Mapping(target = "answeredCount", constant = "0")
+    @Mapping(target = "correctCount", constant = "0")
+    @Mapping(target = "wrongCount", constant = "0")
+    @Mapping(target = "unattemptedCount", constant = "0")
+    @Mapping(target = "wrongRate", constant = "0.0")
+    @Mapping(target = "accuracyPercentage", constant = "0.0")
+    PartDiagnosticDto newPartDiagnostic(String partName, short partNumber, String section);
+
+    @Mapping(target = "totalCount", constant = "0")
+    @Mapping(target = "answeredCount", constant = "0")
+    @Mapping(target = "wrongCount", constant = "0")
+    @Mapping(target = "unattemptedCount", constant = "0")
+    @Mapping(target = "wrongRate", constant = "0.0")
+    DiagnosticGroupDto newDiagnosticGroup(short partNumber, String questionType, String topicTag, String label);
+
+    AttemptDiagnosticResponse toAttemptDiagnosticResponse(Long attemptId, List<PartDiagnosticDto> parts,
+                                                          List<DiagnosticGroupDto> wrongGroups,
+                                                          List<DiagnosticGroupDto> questionTypeGroups);
+    StudentResultsSummaryResponse toStudentResultsSummary(long totalAttempts, Integer highestScore,
+                                                          Integer latestScore, Integer listeningScore,
+                                                          Integer readingScore, Integer improvement,
+                                                          List<ScoreTrendPointResponse> scoreTrend);
+
+    @Mapping(target = "questionId", source = "question.id")
+    @Mapping(target = "displayOrder", source = "displayOrder")
+    @Mapping(target = "section", source = "section")
+    @Mapping(target = "passageId", source = "question.passage.id")
+    @Mapping(target = "passageCode", source = "question.passage.passageCode")
+    @Mapping(target = "passageTitle", source = "question.passage.passageTitle")
+    @Mapping(target = "passageText", source = "question.passage.passageText")
+    @Mapping(target = "passageAudioUrl", source = "question.passage.audioUrl")
+    @Mapping(target = "passageImageUrls", source = "question.passage.imageUrls")
+    @Mapping(target = "passageType", source = "question.passage.passageType")
+    ExamQuestionItemResponse mapExamQuestionItem(Question question, int displayOrder, String section);
+
+    default ExamQuestionItemResponse toExamQuestionItem(TestQuestion testQuestion) {
+        return testQuestion == null || testQuestion.getQuestion() == null ? null
+                : mapExamQuestionItem(testQuestion.getQuestion(), testQuestion.getDisplayOrder(), testQuestion.getSection());
     }
-
-    public AttemptStartResponse toAttemptStartResponse(
-        ExamAttempt attempt,
-        String title,
-        int durationSeconds,
-        int remainingSeconds,
-        List<ExamQuestionItemResponse> questions) {
-        if (attempt == null) {
-            return null;
-        }
-        return AttemptStartResponse.builder()
-            .attemptId(attempt.getId())
-            .testId(attempt.getTest().getId())
-            .testCode(attempt.getTest().getTestCode())
-            .testTitle(title)
-            .mode(attempt.getMode())
-            .durationSeconds(durationSeconds)
-            .remainingSeconds(remainingSeconds)
-            .startedAt(attempt.getStartedAt())
-            .totalQuestions(questions.size())
-            .questions(questions)
-            .build();
+    default ExamQuestionItemResponse toExamQuestionItem(Question question, int displayOrder) {
+        return question == null ? null : mapExamQuestionItem(question, displayOrder,
+                question.getPartNumber() <= 4 ? "LISTENING" : "READING");
     }
-
-    public AttemptProgressResponse toAttemptProgressResponse(
-        ExamAttempt attempt,
-        int remainingSeconds,
-        List<StudentAnswerDto> answers,
-        List<ExamQuestionItemResponse> questions) {
-        if (attempt == null) {
-            return null;
-        }
-        return AttemptProgressResponse.builder()
-            .attemptId(attempt.getId())
-            .testId(attempt.getTest().getId())
-            .testCode(attempt.getTest().getTestCode())
-            .testTitle(attempt.getTest().getTitle())
-            .mode(attempt.getMode())
-            .remainingSeconds(remainingSeconds)
-            .startedAt(attempt.getStartedAt())
-            .answers(answers)
-            .questions(questions)
-            .build();
-    }
-
-    public PartStatDto toPartStat(
-        short partNumber,
-        String partName,
-        String section,
-        int totalQuestions,
-        int correctCount,
-        int wrongCount,
-        int unattemptedCount,
-        double accuracyPercentage) {
-        return PartStatDto.builder()
-            .partNumber(partNumber)
-            .partName(partName)
-            .section(section)
-            .totalQuestions(totalQuestions)
-            .correctCount(correctCount)
-            .wrongCount(wrongCount)
-            .unattemptedCount(unattemptedCount)
-            .accuracyPercentage(accuracyPercentage)
-            .build();
-    }
-
-    public AttemptResultResponse toAttemptResultResponse(
-        ExamAttempt attempt,
-        int totalQuestions,
-        int totalCorrect,
-        double overallAccuracyPercentage,
-        List<PartStatDto> partStats) {
-        if (attempt == null) {
-            return null;
-        }
-        return AttemptResultResponse.builder()
-            .attemptId(attempt.getId())
-            .testId(attempt.getTest().getId())
-            .testCode(attempt.getTest().getTestCode())
-            .testTitle(attempt.getTest().getTitle())
-            .mode(attempt.getMode())
-            .status(attempt.getStatus())
-            .startedAt(attempt.getStartedAt())
-            .submittedAt(attempt.getSubmittedAt())
-            .timeSpentSeconds(attempt.getTimeSpentSeconds() != null ? attempt.getTimeSpentSeconds() : 0)
-            .totalQuestions(totalQuestions)
-            .totalCorrect(totalCorrect)
-            .listeningCorrect(attempt.getListeningCorrect() != null ? attempt.getListeningCorrect() : 0)
-            .readingCorrect(attempt.getReadingCorrect() != null ? attempt.getReadingCorrect() : 0)
-            .listeningScore(attempt.getListeningScore() != null ? attempt.getListeningScore() : 5)
-            .readingScore(attempt.getReadingScore() != null ? attempt.getReadingScore() : 5)
-            .totalScore(attempt.getTotalScore() != null ? attempt.getTotalScore() : 10)
-            .overallAccuracyPercentage(overallAccuracyPercentage)
-            .partStats(partStats)
-            .build();
-    }
-
-    public PartDiagnosticDto newPartDiagnostic(String partName, short partNumber, String section) {
-        return PartDiagnosticDto.builder()
-            .partNumber(partNumber)
-            .partName(partName)
-            .section(section)
-            .totalQuestions(0)
-            .answeredCount(0)
-            .correctCount(0)
-            .wrongCount(0)
-            .unattemptedCount(0)
-            .wrongRate(0.0)
-            .accuracyPercentage(0.0)
-            .build();
-    }
-
-    public DiagnosticGroupDto newDiagnosticGroup(
-        short partNumber, String questionType, String topicTag, String label) {
-        return DiagnosticGroupDto.builder()
-            .partNumber(partNumber)
-            .questionType(questionType)
-            .topicTag(topicTag)
-            .label(label)
-            .totalCount(0)
-            .answeredCount(0)
-            .wrongCount(0)
-            .unattemptedCount(0)
-            .wrongRate(0.0)
-            .build();
-    }
-
-    public AttemptDiagnosticResponse toAttemptDiagnosticResponse(
-        Long attemptId,
-        List<PartDiagnosticDto> parts,
-        List<DiagnosticGroupDto> wrongGroups,
-        List<DiagnosticGroupDto> questionTypeGroups) {
-        return AttemptDiagnosticResponse.builder()
-            .attemptId(attemptId)
-            .parts(parts)
-            .wrongGroups(wrongGroups)
-            .questionTypeGroups(questionTypeGroups)
-            .build();
-    }
-
-    public StudentResultsSummaryResponse toStudentResultsSummary(
-        long totalAttempts,
-        Integer highestScore,
-        Integer latestScore,
-        Integer listeningScore,
-        Integer readingScore,
-        Integer improvement,
-        List<ScoreTrendPointResponse> scoreTrend) {
-        return StudentResultsSummaryResponse.builder()
-            .totalAttempts(totalAttempts)
-            .highestScore(highestScore)
-            .latestScore(latestScore)
-            .listeningScore(listeningScore)
-            .readingScore(readingScore)
-            .improvement(improvement)
-            .scoreTrend(scoreTrend)
-            .build();
-    }
-
-    public ExamQuestionItemResponse toExamQuestionItem(TestQuestion testQuestion) {
-        if (testQuestion == null || testQuestion.getQuestion() == null) {
-            return null;
-        }
-
-        Question question = testQuestion.getQuestion();
-        return toExamQuestionItem(question, (int) testQuestion.getDisplayOrder(), testQuestion.getSection());
-    }
-
-    public ExamQuestionItemResponse toExamQuestionItem(Question question, int displayOrder) {
-        if (question == null) {
-            return null;
-        }
-        String section = question.getPartNumber() <= 4 ? "LISTENING" : "READING";
-        return toExamQuestionItem(question, displayOrder, section);
-    }
-
-    public List<ExamQuestionItemResponse> toExamQuestionItems(List<Question> questions) {
+    default List<ExamQuestionItemResponse> toExamQuestionItems(List<Question> questions) {
         List<ExamQuestionItemResponse> responses = new ArrayList<>(questions.size());
-        for (int index = 0; index < questions.size(); index++) {
-            responses.add(toExamQuestionItem(questions.get(index), index + 1));
-        }
+        for (int index = 0; index < questions.size(); index++) responses.add(toExamQuestionItem(questions.get(index), index + 1));
         return responses;
     }
 
-    public QuestionReviewItemResponse toQuestionReviewItem(ExamAnswer answer, int displayOrder) {
-        if (answer == null || answer.getQuestion() == null) {
-            return null;
-        }
+    @Mapping(target = "questionId", source = "answer.question.id")
+    @Mapping(target = "displayOrder", source = "displayOrder")
+    @Mapping(target = "section", expression = "java(answer.getQuestion().getPartNumber() <= 4 ? \"LISTENING\" : \"READING\")")
+    @Mapping(target = "partNumber", source = "answer.question.partNumber")
+    @Mapping(target = "questionNumberInPart", source = "answer.question.questionNumberInPart")
+    @Mapping(target = "questionText", source = "answer.question.questionText")
+    @Mapping(target = "audioUrl", source = "answer.question.audioUrl")
+    @Mapping(target = "imageUrl", source = "answer.question.imageUrl")
+    @Mapping(target = "optionA", source = "answer.question.optionA")
+    @Mapping(target = "optionB", source = "answer.question.optionB")
+    @Mapping(target = "optionC", source = "answer.question.optionC")
+    @Mapping(target = "optionD", source = "answer.question.optionD")
+    @Mapping(target = "correctOption", source = "answer.question.correctOption")
+    @Mapping(target = "explanation", source = "answer.question.explanation")
+    @Mapping(target = "transcript", source = "answer.question.transcript")
+    @Mapping(target = "questionType", source = "answer.question.questionType")
+    @Mapping(target = "topicTag", source = "answer.question.topicTag")
+    @Mapping(target = "passageId", source = "answer.question.passage.id")
+    @Mapping(target = "passageCode", source = "answer.question.passage.passageCode")
+    @Mapping(target = "passageTitle", source = "answer.question.passage.passageTitle")
+    @Mapping(target = "passageText", source = "answer.question.passage.passageText")
+    @Mapping(target = "passageAudioUrl", source = "answer.question.passage.audioUrl")
+    @Mapping(target = "passageImageUrls", source = "answer.question.passage.imageUrls")
+    @Mapping(target = "passageType", source = "answer.question.passage.passageType")
+    QuestionReviewItemResponse toQuestionReviewItem(ExamAnswer answer, int displayOrder);
 
-        Question question = answer.getQuestion();
-        QuestionPassage passage = question.getPassage();
-        return QuestionReviewItemResponse.builder()
-            .questionId(question.getId())
-            .displayOrder(displayOrder)
-            .section(question.getPartNumber() <= 4 ? "LISTENING" : "READING")
-            .partNumber(question.getPartNumber())
-            .questionNumberInPart(question.getQuestionNumberInPart())
-            .questionText(question.getQuestionText())
-            .audioUrl(question.getAudioUrl())
-            .imageUrl(question.getImageUrl())
-            .optionA(question.getOptionA())
-            .optionB(question.getOptionB())
-            .optionC(question.getOptionC())
-            .optionD(question.getOptionD())
-            .correctOption(question.getCorrectOption())
-            .selectedOption(answer.getSelectedOption())
-            .isCorrect(answer.getIsCorrect())
-            .isFlagged(answer.getIsFlagged())
-            .explanation(question.getExplanation())
-            .transcript(question.getTranscript())
-            .questionType(question.getQuestionType())
-            .topicTag(question.getTopicTag())
-            .passageId(passage != null ? passage.getId() : null)
-            .passageCode(passage != null ? passage.getPassageCode() : null)
-            .passageTitle(passage != null ? passage.getPassageTitle() : null)
-            .passageText(passage != null ? passage.getPassageText() : null)
-            .passageAudioUrl(passage != null ? passage.getAudioUrl() : null)
-            .passageImageUrls(passage != null ? passage.getImageUrls() : null)
-            .passageType(passage != null ? passage.getPassageType() : null)
-            .build();
-    }
+    @Mapping(target = "attemptId", source = "attempt.id")
+    @Mapping(target = "testId", source = "attempt.test.id")
+    @Mapping(target = "testCode", source = "attempt.test.testCode")
+    @Mapping(target = "testTitle", source = "attempt.test.title")
+    AttemptReviewResponse toAttemptReviewResponse(ExamAttempt attempt, List<QuestionReviewItemResponse> questions);
 
-    public AttemptReviewResponse toAttemptReviewResponse(
-        ExamAttempt attempt, List<QuestionReviewItemResponse> questions) {
-        if (attempt == null) {
-            return null;
-        }
+    @Mapping(target = "attemptId", source = "attempt.id")
+    @Mapping(target = "testId", source = "attempt.test.id")
+    @Mapping(target = "testCode", source = "attempt.test.testCode")
+    @Mapping(target = "testTitle", source = "attempt.test.title")
+    @Mapping(target = "series", source = "attempt.test.series")
+    @Mapping(target = "testType", source = "attempt.test.testType")
+    @Mapping(target = "totalQuestions", expression = "java(attempt.getAnswers() != null ? attempt.getAnswers().size() : 200)")
+    @Mapping(target = "totalCorrect", expression = "java((attempt.getListeningCorrect() != null ? attempt.getListeningCorrect() : 0) + (attempt.getReadingCorrect() != null ? attempt.getReadingCorrect() : 0))")
+    MyAttemptItemResponse toMyAttemptItem(ExamAttempt attempt);
 
-        return AttemptReviewResponse.builder()
-            .attemptId(attempt.getId())
-            .testId(attempt.getTest().getId())
-            .testCode(attempt.getTest().getTestCode())
-            .testTitle(attempt.getTest().getTitle())
-            .mode(attempt.getMode())
-            .startedAt(attempt.getStartedAt())
-            .submittedAt(attempt.getSubmittedAt())
-            .timeSpentSeconds(attempt.getTimeSpentSeconds())
-            .listeningScore(attempt.getListeningScore())
-            .readingScore(attempt.getReadingScore())
-            .totalScore(attempt.getTotalScore())
-            .questions(questions)
-            .build();
-    }
-
-    public MyAttemptItemResponse toMyAttemptItem(ExamAttempt attempt) {
-        if (attempt == null) {
-            return null;
-        }
-
-        int totalQuestions = attempt.getAnswers() != null ? attempt.getAnswers().size() : 200;
-        int totalCorrect = (attempt.getListeningCorrect() != null ? attempt.getListeningCorrect() : 0)
-            + (attempt.getReadingCorrect() != null ? attempt.getReadingCorrect() : 0);
-        return MyAttemptItemResponse.builder()
-            .attemptId(attempt.getId())
-            .testId(attempt.getTest().getId())
-            .liveExamSessionId(attempt.getLiveExamSessionId())
-            .testCode(attempt.getTest().getTestCode())
-            .testTitle(attempt.getTest().getTitle())
-            .series(attempt.getTest().getSeries())
-            .testType(attempt.getTest().getTestType())
-            .mode(attempt.getMode())
-            .status(attempt.getStatus())
-            .listeningScore(attempt.getListeningScore())
-            .readingScore(attempt.getReadingScore())
-            .totalScore(attempt.getTotalScore())
-            .totalCorrect(totalCorrect)
-            .totalQuestions(totalQuestions)
-            .timeSpentSeconds(attempt.getTimeSpentSeconds())
-            .startedAt(attempt.getStartedAt())
-            .submittedAt(attempt.getSubmittedAt())
-            .build();
-    }
-
-    public ScoreTrendPointResponse toScoreTrendPoint(ExamAttempt attempt) {
-        if (attempt == null) {
-            return null;
-        }
-        return ScoreTrendPointResponse.builder()
-            .submittedAt(attempt.getSubmittedAt())
-            .testTitle(attempt.getTest().getTitle())
-            .totalScore(attempt.getTotalScore())
-            .totalCorrect((attempt.getListeningCorrect() != null ? attempt.getListeningCorrect() : 0)
-                + (attempt.getReadingCorrect() != null ? attempt.getReadingCorrect() : 0))
-            .totalQuestions(attempt.getAnswers() != null ? attempt.getAnswers().size() : 200)
-            .build();
-    }
-
-    private ExamQuestionItemResponse toExamQuestionItem(Question question, int displayOrder, String section) {
-        QuestionPassage passage = question.getPassage();
-        return ExamQuestionItemResponse.builder()
-            .questionId(question.getId())
-            .displayOrder(displayOrder)
-            .section(section)
-            .partNumber(question.getPartNumber())
-            .questionNumberInPart(question.getQuestionNumberInPart())
-            .questionText(question.getQuestionText())
-            .audioUrl(question.getAudioUrl())
-            .imageUrl(question.getImageUrl())
-            .optionA(question.getOptionA())
-            .optionB(question.getOptionB())
-            .optionC(question.getOptionC())
-            .optionD(question.getOptionD())
-            .questionType(question.getQuestionType())
-            .topicTag(question.getTopicTag())
-            .passageId(passage != null ? passage.getId() : null)
-            .passageCode(passage != null ? passage.getPassageCode() : null)
-            .passageTitle(passage != null ? passage.getPassageTitle() : null)
-            .passageText(passage != null ? passage.getPassageText() : null)
-            .passageAudioUrl(passage != null ? passage.getAudioUrl() : null)
-            .passageImageUrls(passage != null ? passage.getImageUrls() : null)
-            .passageType(passage != null ? passage.getPassageType() : null)
-            .build();
-    }
+    @Mapping(target = "testTitle", source = "test.title")
+    @Mapping(target = "totalCorrect", expression = "java((attempt.getListeningCorrect() != null ? attempt.getListeningCorrect() : 0) + (attempt.getReadingCorrect() != null ? attempt.getReadingCorrect() : 0))")
+    @Mapping(target = "totalQuestions", expression = "java(attempt.getAnswers() != null ? attempt.getAnswers().size() : 200)")
+    ScoreTrendPointResponse toScoreTrendPoint(ExamAttempt attempt);
 }

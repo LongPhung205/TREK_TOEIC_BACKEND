@@ -1,9 +1,7 @@
 package com.phungvanlong.trektoeic.teacher.entity;
 
-import com.phungvanlong.trektoeic.account.entity.Account;
-import com.phungvanlong.trektoeic.common.entity.BaseAuditEntity;
-import com.phungvanlong.trektoeic.course.entity.CourseClass;
-import com.phungvanlong.trektoeic.teacher.enums.EvaluationPeriod;
+import lombok.*;
+import jakarta.persistence.*;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -20,6 +18,10 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import com.phungvanlong.trektoeic.account.entity.Account;
+import com.phungvanlong.trektoeic.common.entity.BaseAuditEntity;
+import com.phungvanlong.trektoeic.course.entity.CourseClass;
+import com.phungvanlong.trektoeic.teacher.enums.EvaluationPeriod;
 
 import java.time.LocalDateTime;
 

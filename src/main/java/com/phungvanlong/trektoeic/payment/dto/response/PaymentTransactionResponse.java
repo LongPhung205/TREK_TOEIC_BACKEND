@@ -1,10 +1,11 @@
 package com.phungvanlong.trektoeic.payment.dto.response;
 
-import com.phungvanlong.trektoeic.payment.enums.PaymentStatus;
+import lombok.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import com.phungvanlong.trektoeic.payment.enums.PaymentStatus;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
 import java.math.BigDecimal;

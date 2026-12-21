@@ -1,10 +1,10 @@
 package com.phungvanlong.trektoeic.ai.ingestion;
 
-import com.phungvanlong.trektoeic.ai.ingestion.DocumentParser.Passage;
-import java.text.BreakIterator;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import com.phungvanlong.trektoeic.ai.ingestion.DocumentParser.Passage;
+import java.text.BreakIterator;
 
 /** Sentence-aware chunking shared by PDF, text, Markdown and DOCX ingestion. */
 public final class DocumentChunker {

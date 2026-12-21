@@ -1,10 +1,12 @@
 package com.phungvanlong.trektoeic.course.repository;
 
+import jakarta.persistence.*;
+import jakarta.persistence.criteria.*;
+import jakarta.persistence.criteria.JoinType;
+import jakarta.persistence.criteria.Predicate;
 import com.phungvanlong.trektoeic.course.dto.request.CourseFilterRequest;
 import com.phungvanlong.trektoeic.course.entity.Course;
 import com.phungvanlong.trektoeic.course.enums.CourseStatus;
-import jakarta.persistence.criteria.JoinType;
-import jakarta.persistence.criteria.Predicate;
 import org.springframework.data.jpa.domain.Specification;
 
 import java.util.ArrayList;

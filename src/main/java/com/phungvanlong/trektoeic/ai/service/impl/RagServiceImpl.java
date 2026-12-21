@@ -1,5 +1,6 @@
 package com.phungvanlong.trektoeic.ai.service.impl;
 
+import java.util.List;
 import com.phungvanlong.trektoeic.ai.api.dto.response.CitationResponse;
 import com.phungvanlong.trektoeic.ai.api.dto.response.AnswerExplanationResponse;
 import com.phungvanlong.trektoeic.ai.api.dto.response.RagChatResponse;
@@ -7,7 +8,6 @@ import com.phungvanlong.trektoeic.ai.infrastructure.vectorstore.VectorStore;
 import com.phungvanlong.trektoeic.ai.orchestration.RagAssistant;
 import com.phungvanlong.trektoeic.ai.retrieval.MetadataFilter;
 import com.phungvanlong.trektoeic.ai.service.RagService;
-import java.util.List;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 

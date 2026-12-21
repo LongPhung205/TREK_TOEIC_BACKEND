@@ -1,14 +1,13 @@
 package com.phungvanlong.trektoeic.ai.orchestration;
 
+import java.util.LinkedHashSet;
+import java.util.List;
 import com.phungvanlong.trektoeic.ai.memory.ConversationMemoryService;
 import com.phungvanlong.trektoeic.ai.memory.ConversationContextState;
 import com.phungvanlong.trektoeic.ai.memory.ConversationContextStateTracker;
 import com.phungvanlong.trektoeic.ai.memory.ContextResolutionStatus;
 import com.phungvanlong.trektoeic.ai.memory.KnownTestSeries;
 import java.text.Normalizer;
-import java.util.List;
-import java.util.LinkedHashSet;
-import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 

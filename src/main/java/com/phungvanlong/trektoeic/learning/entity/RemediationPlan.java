@@ -1,8 +1,7 @@
 package com.phungvanlong.trektoeic.learning.entity;
 
-import com.phungvanlong.trektoeic.account.entity.Account;
-import com.phungvanlong.trektoeic.common.entity.BaseAuditEntity;
-import com.phungvanlong.trektoeic.exam.entity.ExamAttempt;
+import lombok.*;
+import jakarta.persistence.*;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -20,6 +19,9 @@ import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import com.phungvanlong.trektoeic.account.entity.Account;
+import com.phungvanlong.trektoeic.common.entity.BaseAuditEntity;
+import com.phungvanlong.trektoeic.exam.entity.ExamAttempt;
 
 import java.util.ArrayList;
 import java.util.List;

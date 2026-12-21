@@ -1,11 +1,12 @@
 package com.phungvanlong.trektoeic.enrollment.dto.response;
 
-import com.phungvanlong.trektoeic.enrollment.enums.DiscountType;
-import com.phungvanlong.trektoeic.enrollment.enums.VoucherStatus;
+import lombok.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import com.phungvanlong.trektoeic.enrollment.enums.DiscountType;
+import com.phungvanlong.trektoeic.enrollment.enums.VoucherStatus;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;

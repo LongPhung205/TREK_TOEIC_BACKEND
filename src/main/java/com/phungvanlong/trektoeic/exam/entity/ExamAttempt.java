@@ -1,8 +1,7 @@
 package com.phungvanlong.trektoeic.exam.entity;
 
-import com.phungvanlong.trektoeic.account.entity.Account;
-import com.phungvanlong.trektoeic.exam.enums.AttemptMode;
-import com.phungvanlong.trektoeic.exam.enums.AttemptStatus;
+import lombok.*;
+import jakarta.persistence.*;
 import com.phungvanlong.trektoeic.question.entity.ToeicTest;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
@@ -22,6 +21,9 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import com.phungvanlong.trektoeic.account.entity.Account;
+import com.phungvanlong.trektoeic.exam.enums.AttemptMode;
+import com.phungvanlong.trektoeic.exam.enums.AttemptStatus;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 

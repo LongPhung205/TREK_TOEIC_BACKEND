@@ -1,10 +1,11 @@
 package com.phungvanlong.trektoeic.webauthn.dto.request;
 
-import jakarta.validation.constraints.Size;
+import lombok.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import jakarta.validation.constraints.Size;
 
 @Data
 @Builder

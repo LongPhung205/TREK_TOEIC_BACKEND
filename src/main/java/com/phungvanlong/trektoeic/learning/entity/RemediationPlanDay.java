@@ -1,7 +1,7 @@
 package com.phungvanlong.trektoeic.learning.entity;
 
-import com.phungvanlong.trektoeic.common.entity.BaseAuditEntity;
-import com.phungvanlong.trektoeic.exam.entity.ExamAttempt;
+import lombok.*;
+import jakarta.persistence.*;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -16,6 +16,8 @@ import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import com.phungvanlong.trektoeic.common.entity.BaseAuditEntity;
+import com.phungvanlong.trektoeic.exam.entity.ExamAttempt;
 
 @Entity
 @Table(name = "remediation_plan_days")

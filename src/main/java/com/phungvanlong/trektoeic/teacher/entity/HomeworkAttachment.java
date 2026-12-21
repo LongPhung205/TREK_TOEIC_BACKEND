@@ -1,14 +1,15 @@
 package com.phungvanlong.trektoeic.teacher.entity;
 
-import com.phungvanlong.trektoeic.teacher.enums.HomeworkAttachmentType;
+import lombok.*;
+import jakarta.persistence.*;
 import jakarta.persistence.Column;
-import jakarta.persistence.Embeddable;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import com.phungvanlong.trektoeic.teacher.enums.HomeworkAttachmentType;
 
 @Embeddable
 @Getter

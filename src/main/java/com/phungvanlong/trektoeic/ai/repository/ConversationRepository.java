@@ -1,11 +1,11 @@
 package com.phungvanlong.trektoeic.ai.repository;
 
-import com.phungvanlong.trektoeic.ai.entity.Conversation;
-import jakarta.persistence.LockModeType;
-import java.time.Instant;
+import jakarta.persistence.*;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import com.phungvanlong.trektoeic.ai.entity.Conversation;
+import java.time.Instant;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;

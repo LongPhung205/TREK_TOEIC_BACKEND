@@ -1,12 +1,13 @@
 package com.phungvanlong.trektoeic.schedule.dto.response;
 
-import com.phungvanlong.trektoeic.course.enums.LearningFormat;
-import com.phungvanlong.trektoeic.schedule.enums.SessionStatus;
-import com.phungvanlong.trektoeic.schedule.enums.SessionType;
+import lombok.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import com.phungvanlong.trektoeic.course.enums.LearningFormat;
+import com.phungvanlong.trektoeic.schedule.enums.SessionStatus;
+import com.phungvanlong.trektoeic.schedule.enums.SessionType;
 
 import java.time.LocalDate;
 import java.time.LocalTime;

@@ -1,5 +1,10 @@
 package com.phungvanlong.trektoeic.account.service.impl;
 
+import lombok.*;
+import jakarta.persistence.*;
+import jakarta.persistence.criteria.*;
+import jakarta.persistence.criteria.Predicate;
+import lombok.RequiredArgsConstructor;
 import com.phungvanlong.trektoeic.account.dto.request.ChangePasswordRequest;
 import com.phungvanlong.trektoeic.account.dto.request.NotificationSettingRequest;
 import com.phungvanlong.trektoeic.account.dto.request.UpdateProfileRequest;
@@ -34,8 +39,7 @@ import com.phungvanlong.trektoeic.common.exception.AppException;
 import com.phungvanlong.trektoeic.common.exception.ErrorCode;
 import com.phungvanlong.trektoeic.common.storage.FileStorageService;
 import com.phungvanlong.trektoeic.common.util.SecurityUtils;
-import jakarta.persistence.criteria.Predicate;
-import lombok.RequiredArgsConstructor;
+import com.phungvanlong.trektoeic.security.jwt.JwtTokenProvider;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.data.domain.Page;
@@ -72,6 +76,7 @@ public class AccountServiceImpl implements AccountService {
     private final PasswordEncoder passwordEncoder;
     private final EmailService emailService;
     private final TokenBlacklistService tokenBlacklistService;
+    private final JwtTokenProvider tokenProvider;
     private final AccountMapper accountMapper;
 
     @Override
@@ -252,6 +257,7 @@ public class AccountServiceImpl implements AccountService {
                 .orElseThrow(() -> new AppException(ErrorCode.SESSION_NOT_FOUND));
 
         session.setRevoked(true);
+        tokenBlacklistService.revokeSessionAccess(session.getId(), tokenProvider.getAccessTokenExpirationInMs());
         accountSessionRepository.save(session);
 
         auditLogService.log(account, AuditActionType.REVOKE_SESSION, "Thu hồi phiên làm việc trên thiết bị: " + session.getDeviceName(), clientIp, userAgent, AuditStatus.SUCCESS);
@@ -269,6 +275,7 @@ public class AccountServiceImpl implements AccountService {
         for (AccountSession session : sessions) {
             if (!session.getRefreshTokenHash().equals(currentHash)) {
                 session.setRevoked(true);
+                tokenBlacklistService.revokeSessionAccess(session.getId(), tokenProvider.getAccessTokenExpirationInMs());
                 accountSessionRepository.save(session);
                 revokedCount++;
             }

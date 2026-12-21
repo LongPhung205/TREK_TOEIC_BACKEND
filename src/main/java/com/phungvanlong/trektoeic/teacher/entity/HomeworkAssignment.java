@@ -1,14 +1,8 @@
 package com.phungvanlong.trektoeic.teacher.entity;
 
-import com.phungvanlong.trektoeic.account.entity.Account;
-import com.phungvanlong.trektoeic.common.entity.BaseAuditEntity;
-import com.phungvanlong.trektoeic.course.entity.CourseClass;
-import com.phungvanlong.trektoeic.course.entity.CurriculumLesson;
-import com.phungvanlong.trektoeic.teacher.enums.AssignmentStatus;
-import com.phungvanlong.trektoeic.teacher.enums.AssignmentType;
+import lombok.*;
+import jakarta.persistence.*;
 import jakarta.persistence.Column;
-import jakarta.persistence.CollectionTable;
-import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -17,7 +11,6 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
-import jakarta.persistence.OrderColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
@@ -26,6 +19,12 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import com.phungvanlong.trektoeic.account.entity.Account;
+import com.phungvanlong.trektoeic.common.entity.BaseAuditEntity;
+import com.phungvanlong.trektoeic.course.entity.CourseClass;
+import com.phungvanlong.trektoeic.course.entity.CurriculumLesson;
+import com.phungvanlong.trektoeic.teacher.enums.AssignmentStatus;
+import com.phungvanlong.trektoeic.teacher.enums.AssignmentType;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;

@@ -1,5 +1,6 @@
 package com.phungvanlong.trektoeic.attendance.dto.response;
 
+import lombok.*;
 import com.phungvanlong.trektoeic.attendance.enums.AttendanceRecordStatus;
 import com.phungvanlong.trektoeic.attendance.enums.GpsStatus;
 import com.phungvanlong.trektoeic.attendance.enums.NetworkStatus;

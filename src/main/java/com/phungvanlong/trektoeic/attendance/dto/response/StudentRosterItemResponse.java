@@ -1,12 +1,13 @@
 package com.phungvanlong.trektoeic.attendance.dto.response;
 
-import com.phungvanlong.trektoeic.enrollment.enums.AcademicStatus;
-import com.phungvanlong.trektoeic.enrollment.enums.RiskWarningLevel;
+import lombok.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import com.phungvanlong.trektoeic.enrollment.enums.AcademicStatus;
+import com.phungvanlong.trektoeic.enrollment.enums.RiskWarningLevel;
 
 @Getter
 @Setter

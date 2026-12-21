@@ -1,10 +1,8 @@
 package com.phungvanlong.trektoeic.attendance.entity;
 
-import com.phungvanlong.trektoeic.account.entity.Account;
+import lombok.*;
+import jakarta.persistence.*;
 import com.phungvanlong.trektoeic.attendance.enums.AttendanceStatus;
-import com.phungvanlong.trektoeic.common.entity.BaseAuditEntity;
-import com.phungvanlong.trektoeic.course.entity.CourseClass;
-import com.phungvanlong.trektoeic.schedule.entity.ScheduledSession;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -16,12 +14,15 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
-import jakarta.persistence.UniqueConstraint;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import com.phungvanlong.trektoeic.account.entity.Account;
+import com.phungvanlong.trektoeic.common.entity.BaseAuditEntity;
+import com.phungvanlong.trektoeic.course.entity.CourseClass;
+import com.phungvanlong.trektoeic.schedule.entity.ScheduledSession;
 
 import java.time.LocalDate;
 

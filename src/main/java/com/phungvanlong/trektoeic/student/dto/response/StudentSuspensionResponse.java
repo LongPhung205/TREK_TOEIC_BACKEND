@@ -1,10 +1,11 @@
 package com.phungvanlong.trektoeic.student.dto.response;
 
-import com.phungvanlong.trektoeic.student.enums.SuspensionStatus;
+import lombok.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import com.phungvanlong.trektoeic.student.enums.SuspensionStatus;
 
 import java.time.LocalDate;
 

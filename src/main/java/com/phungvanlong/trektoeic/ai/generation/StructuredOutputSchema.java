@@ -1,5 +1,8 @@
 package com.phungvanlong.trektoeic.ai.generation;
 
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import dev.langchain4j.model.chat.request.ResponseFormat;
 import dev.langchain4j.model.chat.request.ResponseFormatType;
 import dev.langchain4j.model.chat.request.ChatRequestParameters;
@@ -14,9 +17,6 @@ import dev.langchain4j.model.chat.request.json.JsonSchema;
 import dev.langchain4j.model.chat.request.json.JsonSchemaElement;
 import dev.langchain4j.model.chat.request.json.JsonStringSchema;
 import dev.langchain4j.model.openai.OpenAiChatRequestParameters;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
 
 /** Strict Muse response contracts translated by LangChain4j into response_format=json_schema. */
 public final class StructuredOutputSchema {

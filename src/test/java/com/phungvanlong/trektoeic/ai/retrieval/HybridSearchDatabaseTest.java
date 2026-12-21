@@ -1,17 +1,18 @@
 package com.phungvanlong.trektoeic.ai.retrieval;
 
+import static org.junit.jupiter.api.Assertions.*;
+import java.util.List;
+import java.util.UUID;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import com.phungvanlong.trektoeic.ai.ingestion.DocumentParser;
 import com.phungvanlong.trektoeic.ai.infrastructure.vectorstore.PgVectorStore;
 import java.sql.DriverManager;
-import java.util.List;
-import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.SingleConnectionDataSource;
 import org.springframework.jdbc.datasource.init.ScriptUtils;
-import static org.junit.jupiter.api.Assertions.assertEquals;
 
 @EnabledIfEnvironmentVariable(named = "RAG_TEST_JDBC_URL", matches = ".+")
 class HybridSearchDatabaseTest {

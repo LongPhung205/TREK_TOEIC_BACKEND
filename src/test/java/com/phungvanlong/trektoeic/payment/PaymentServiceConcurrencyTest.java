@@ -1,5 +1,8 @@
 package com.phungvanlong.trektoeic.payment;
 
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.*;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.phungvanlong.trektoeic.account.entity.Account;
 import com.phungvanlong.trektoeic.account.repository.AccountRepository;
@@ -74,7 +77,7 @@ class PaymentServiceConcurrencyTest {
         private PaymentGatewayRegistry paymentGatewayRegistry;
 
         @Spy
-        private PaymentMapper paymentMapper = new PaymentMapper();
+        private PaymentMapper paymentMapper = org.mapstruct.factory.Mappers.getMapper(PaymentMapper.class);
 
         @Spy
         private SepayProperties sepayProperties = new SepayProperties();

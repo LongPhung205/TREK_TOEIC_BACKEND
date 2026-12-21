@@ -4,138 +4,89 @@ import com.phungvanlong.trektoeic.course.dto.response.CourseCategoryResponse;
 import com.phungvanlong.trektoeic.course.dto.response.CourseClassResponse;
 import com.phungvanlong.trektoeic.course.dto.response.CourseDetailResponse;
 import com.phungvanlong.trektoeic.course.dto.response.CourseSummaryResponse;
+import com.phungvanlong.trektoeic.course.dto.response.CurriculumLessonResponse;
+import com.phungvanlong.trektoeic.course.dto.response.TeacherSummaryResponse;
+import com.phungvanlong.trektoeic.account.entity.Account;
+import com.phungvanlong.trektoeic.account.entity.TeacherProfile;
 import com.phungvanlong.trektoeic.course.entity.Course;
 import com.phungvanlong.trektoeic.course.entity.CourseCategory;
 import com.phungvanlong.trektoeic.course.entity.CourseClass;
-import org.springframework.stereotype.Component;
+import com.phungvanlong.trektoeic.course.entity.CurriculumLesson;
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
 
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.stream.Collectors;
 
-/**
- * Entity to DTO mapper for Course domain.
- */
-@Component
-public class CourseMapper {
+@Mapper(componentModel = "spring")
+public interface CourseMapper {
 
-    public CourseCategoryResponse toCategoryResponse(CourseCategory category) {
-        if (category == null) {
-            return null;
-        }
-        return CourseCategoryResponse.builder()
-                .id(category.getId())
-                .categoryCode(category.getCategoryCode())
-                .categoryName(category.getCategoryName())
-                .categoryNameEn(category.getCategoryNameEn() != null ? category.getCategoryNameEn() : category.getCategoryName())
-                .description(category.getDescription())
-                .build();
-    }
+    @Mapping(target = "categoryNameEn", expression = "java(category.getCategoryNameEn() != null ? category.getCategoryNameEn() : category.getCategoryName())")
+    CourseCategoryResponse toCategoryResponse(CourseCategory category);
 
-    public CourseClassResponse toClassResponse(CourseClass courseClass) {
-        if (courseClass == null) {
-            return null;
-        }
-        int max = courseClass.getMaxStudents() != null ? courseClass.getMaxStudents() : 0;
-        int current = courseClass.getCurrentStudents() != null ? courseClass.getCurrentStudents() : 0;
-        int remaining = Math.max(0, max - current);
+    @Mapping(target = "courseId", source = "course.id")
+    @Mapping(target = "courseName", source = "course.courseName")
+    @Mapping(target = "courseNameEn", source = "course.courseNameEn")
+    @Mapping(target = "originalFee", source = "course.originalFee")
+    @Mapping(target = "discountedFee", source = "course.discountedFee")
+    @Mapping(target = "courseBannerUrl", source = "course.bannerUrl")
+    @Mapping(target = "bannerUrl", expression = "java(resolveBannerUrl(courseClass))")
+    @Mapping(target = "teacherName", expression = "java(resolveTeacherName(courseClass))")
+    @Mapping(target = "teacherAvatarUrl", source = "teacher.userProfile.avatarUrl")
+    @Mapping(target = "teacherBio", source = "teacher.userProfile.bio")
+    @Mapping(target = "firstSessionDate", source = "startDate")
+    @Mapping(target = "maxStudents", expression = "java(safeInt(courseClass.getMaxStudents()))")
+    @Mapping(target = "currentStudents", expression = "java(safeInt(courseClass.getCurrentStudents()))")
+    @Mapping(target = "remainingSeats", expression = "java(Math.max(0, safeInt(courseClass.getMaxStudents()) - safeInt(courseClass.getCurrentStudents())))")
+    CourseClassResponse toClassResponse(CourseClass courseClass);
 
-        String teacherName = null;
-        String teacherAvatarUrl = null;
-        String teacherBio = null;
-        if (courseClass.getTeacher() != null && courseClass.getTeacher().getUserProfile() != null) {
-            teacherName = courseClass.getTeacher().getUserProfile().getFullName();
-            teacherAvatarUrl = courseClass.getTeacher().getUserProfile().getAvatarUrl();
-            teacherBio = courseClass.getTeacher().getUserProfile().getBio();
-        }
+    @Mapping(target = "categoryId", source = "course.category.id")
+    @Mapping(target = "categoryName", source = "course.category.categoryName")
+    @Mapping(target = "categoryNameEn", expression = "java(resolveCategoryNameEn(course))")
+    @Mapping(target = "openClassesCount", source = "openClassesCount")
+    @Mapping(target = "classes", source = "classes")
+    CourseSummaryResponse toSummaryResponse(Course course, int openClassesCount, List<CourseClassResponse> classes);
 
-        return CourseClassResponse.builder()
-                .id(courseClass.getId())
-                .courseId(courseClass.getCourse() != null ? courseClass.getCourse().getId() : null)
-                .courseName(courseClass.getCourse() != null ? courseClass.getCourse().getCourseName() : null)
-                .courseNameEn(courseClass.getCourse() != null ? courseClass.getCourse().getCourseNameEn() : null)
-                .originalFee(courseClass.getCourse() != null ? courseClass.getCourse().getOriginalFee() : null)
-                .discountedFee(courseClass.getCourse() != null ? courseClass.getCourse().getDiscountedFee() : null)
-                .courseBannerUrl(courseClass.getCourse() != null ? courseClass.getCourse().getBannerUrl() : null)
-                .bannerUrl(courseClass.getBannerUrl() != null && !courseClass.getBannerUrl().isBlank() ? courseClass.getBannerUrl() : (courseClass.getCourse() != null ? courseClass.getCourse().getBannerUrl() : null))
-                .teacherId(courseClass.getTeacherId())
-                .teacherName(teacherName)
-                .teacherAvatarUrl(teacherAvatarUrl)
-                .teacherBio(teacherBio)
-                .classCode(courseClass.getClassCode())
-                .className(courseClass.getClassName())
-                .classNameEn(courseClass.getClassNameEn())
-                .learningFormat(courseClass.getLearningFormat())
-                .scheduleText(courseClass.getScheduleText())
-                .roomOrLink(courseClass.getRoomOrLink())
-                .startDate(courseClass.getStartDate())
-                .firstSessionDate(courseClass.getStartDate())
-                .endDate(courseClass.getEndDate())
-                .maxStudents(max)
-                .currentStudents(current)
-                .remainingSeats(remaining)
-                .status(courseClass.getStatus())
-                .build();
-    }
-
-    public CourseSummaryResponse toSummaryResponse(Course course, int openClassesCount) {
+    default CourseSummaryResponse toSummaryResponse(Course course, int openClassesCount) {
         return toSummaryResponse(course, openClassesCount, Collections.emptyList());
     }
 
-    public CourseSummaryResponse toSummaryResponse(Course course, int openClassesCount, List<CourseClassResponse> classes) {
-        if (course == null) {
-            return null;
-        }
-        return CourseSummaryResponse.builder()
-                .id(course.getId())
-                .courseCode(course.getCourseCode())
-                .courseName(course.getCourseName())
-                .courseNameEn(course.getCourseNameEn())
-                .categoryId(course.getCategory() != null ? course.getCategory().getId() : null)
-                .categoryName(course.getCategory() != null ? course.getCategory().getCategoryName() : null)
-                .categoryNameEn(course.getCategory() != null ? (course.getCategory().getCategoryNameEn() != null ? course.getCategory().getCategoryNameEn() : course.getCategory().getCategoryName()) : null)
-                .targetScore(course.getTargetScore())
-                .durationWeeks(course.getDurationWeeks())
-                .totalSessions(course.getTotalSessions())
-                .originalFee(course.getOriginalFee())
-                .discountedFee(course.getDiscountedFee())
-                .bannerUrl(course.getBannerUrl())
-                .status(course.getStatus())
-                .openClassesCount(openClassesCount)
-                .classes(classes != null ? classes : Collections.emptyList())
-                .build();
+    @Mapping(target = "categoryId", source = "course.category.id")
+    @Mapping(target = "categoryName", source = "course.category.categoryName")
+    @Mapping(target = "categoryNameEn", expression = "java(resolveCategoryNameEn(course))")
+    @Mapping(target = "classes", source = "classes")
+    CourseDetailResponse toDetailResponse(Course course, List<CourseClass> classes);
+
+    @Mapping(target = "courseId", source = "course.id")
+    CurriculumLessonResponse toCurriculumLessonResponse(CurriculumLesson lesson);
+
+    @Mapping(target = "id", source = "account.id")
+    @Mapping(target = "fullName", expression = "java(account.getUserProfile() != null ? account.getUserProfile().getFullName() : account.getEmail())")
+    @Mapping(target = "avatarUrl", source = "account.userProfile.avatarUrl")
+    @Mapping(target = "toeicScore", source = "profile.toeicScore")
+    @Mapping(target = "specialization", source = "profile.specialization")
+    TeacherSummaryResponse toTeacherSummaryResponse(Account account, TeacherProfile profile);
+
+    default int safeInt(Integer value) {
+        return value == null ? 0 : value;
     }
 
-    public CourseDetailResponse toDetailResponse(Course course, List<CourseClass> classes) {
-        if (course == null) {
-            return null;
-        }
-        List<CourseClassResponse> classResponses = new ArrayList<>();
-        if (classes != null) {
-            classResponses = classes.stream()
-                    .map(this::toClassResponse)
-                    .collect(Collectors.toList());
-        }
+    default String resolveBannerUrl(CourseClass courseClass) {
+        if (courseClass == null) return null;
+        return courseClass.getBannerUrl() != null && !courseClass.getBannerUrl().isBlank()
+                ? courseClass.getBannerUrl()
+                : courseClass.getCourse() != null ? courseClass.getCourse().getBannerUrl() : null;
+    }
 
-        return CourseDetailResponse.builder()
-                .id(course.getId())
-                .courseCode(course.getCourseCode())
-                .courseName(course.getCourseName())
-                .courseNameEn(course.getCourseNameEn())
-                .categoryId(course.getCategory() != null ? course.getCategory().getId() : null)
-                .categoryName(course.getCategory() != null ? course.getCategory().getCategoryName() : null)
-                .categoryNameEn(course.getCategory() != null ? (course.getCategory().getCategoryNameEn() != null ? course.getCategory().getCategoryNameEn() : course.getCategory().getCategoryName()) : null)
-                .targetScore(course.getTargetScore())
-                .durationWeeks(course.getDurationWeeks())
-                .totalSessions(course.getTotalSessions())
-                .originalFee(course.getOriginalFee())
-                .discountedFee(course.getDiscountedFee())
-                .bannerUrl(course.getBannerUrl())
-                .syllabus(course.getSyllabus())
-                .status(course.getStatus())
-                .classes(classResponses)
-                .build();
+    default String resolveTeacherName(CourseClass courseClass) {
+        if (courseClass == null || courseClass.getTeacher() == null
+                || courseClass.getTeacher().getUserProfile() == null) return null;
+        return courseClass.getTeacher().getUserProfile().getFullName();
+    }
+
+    default String resolveCategoryNameEn(Course course) {
+        return course == null || course.getCategory() == null ? null
+                : course.getCategory().getCategoryNameEn() != null
+                ? course.getCategory().getCategoryNameEn() : course.getCategory().getCategoryName();
     }
 }
-

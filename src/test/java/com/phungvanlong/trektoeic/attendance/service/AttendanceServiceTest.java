@@ -1,5 +1,14 @@
 package com.phungvanlong.trektoeic.attendance.service;
 
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.*;
+import com.phungvanlong.trektoeic.attendance.dto.response.AtRiskStudentResponse;
+import com.phungvanlong.trektoeic.attendance.dto.response.AttendanceRecordResponse;
+import com.phungvanlong.trektoeic.attendance.dto.response.AttendanceSessionDataResponse;
+import com.phungvanlong.trektoeic.attendance.dto.response.ClassRosterResponse;
+import com.phungvanlong.trektoeic.attendance.entity.ClassAttendance;
+import com.phungvanlong.trektoeic.attendance.enums.AttendanceStatus;
 import com.phungvanlong.trektoeic.account.entity.Account;
 import com.phungvanlong.trektoeic.account.repository.AccountRepository;
 import com.phungvanlong.trektoeic.attendance.dto.request.RecordAttendanceRequest;
@@ -7,12 +16,6 @@ import com.phungvanlong.trektoeic.attendance.dto.request.RecordAttendanceSession
 import com.phungvanlong.trektoeic.attendance.dto.request.RecordAttendanceItemRequest;
 import com.phungvanlong.trektoeic.attendance.dto.request.SendWarningAlertRequest;
 import com.phungvanlong.trektoeic.attendance.dto.request.StudentAttendanceItemRequest;
-import com.phungvanlong.trektoeic.attendance.dto.response.AtRiskStudentResponse;
-import com.phungvanlong.trektoeic.attendance.dto.response.AttendanceRecordResponse;
-import com.phungvanlong.trektoeic.attendance.dto.response.AttendanceSessionDataResponse;
-import com.phungvanlong.trektoeic.attendance.dto.response.ClassRosterResponse;
-import com.phungvanlong.trektoeic.attendance.entity.ClassAttendance;
-import com.phungvanlong.trektoeic.attendance.enums.AttendanceStatus;
 import com.phungvanlong.trektoeic.attendance.mapper.AttendanceMapper;
 import com.phungvanlong.trektoeic.attendance.repository.ClassAttendanceRepository;
 import com.phungvanlong.trektoeic.attendance.repository.ClassAttendanceAuditRepository;
@@ -70,7 +73,7 @@ class AttendanceServiceTest {
     private ScheduledSessionRepository scheduledSessionRepository;
 
     @Spy
-    private AttendanceMapper attendanceMapper = new AttendanceMapper();
+    private AttendanceMapper attendanceMapper = org.mapstruct.factory.Mappers.getMapper(AttendanceMapper.class);
 
     @InjectMocks
     private AttendanceServiceImpl attendanceService;

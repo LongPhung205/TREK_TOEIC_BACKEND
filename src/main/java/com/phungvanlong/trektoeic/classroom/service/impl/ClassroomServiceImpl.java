@@ -1,5 +1,7 @@
 package com.phungvanlong.trektoeic.classroom.service.impl;
 
+import lombok.*;
+import lombok.RequiredArgsConstructor;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.phungvanlong.trektoeic.classroom.dto.request.ClassroomFilterRequest;
 import com.phungvanlong.trektoeic.classroom.dto.request.CreateClassroomRequest;
@@ -16,7 +18,6 @@ import com.phungvanlong.trektoeic.classroom.service.ClassroomService;
 import com.phungvanlong.trektoeic.common.dto.PageResponse;
 import com.phungvanlong.trektoeic.common.exception.AppException;
 import com.phungvanlong.trektoeic.common.exception.ErrorCode;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -148,11 +149,6 @@ public class ClassroomServiceImpl implements ClassroomService {
         long maintenanceRooms = allActive.stream().filter(c -> c.getStatus() == ClassroomStatus.MAINTENANCE).count();
         long totalCapacity = allActive.stream().mapToLong(c -> c.getCapacity() != null ? c.getCapacity() : 0).sum();
 
-        return ClassroomStatsResponse.builder()
-                .totalRooms(totalRooms)
-                .availableRooms(availableRooms)
-                .maintenanceRooms(maintenanceRooms)
-                .totalCapacity(totalCapacity)
-                .build();
+        return classroomMapper.toStatsResponse(totalRooms, availableRooms, maintenanceRooms, totalCapacity);
     }
 }

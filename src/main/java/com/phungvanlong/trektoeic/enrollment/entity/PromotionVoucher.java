@@ -1,8 +1,7 @@
 package com.phungvanlong.trektoeic.enrollment.entity;
 
-import com.phungvanlong.trektoeic.common.entity.BaseAuditEntity;
-import com.phungvanlong.trektoeic.enrollment.enums.DiscountType;
-import com.phungvanlong.trektoeic.enrollment.enums.VoucherStatus;
+import lombok.*;
+import jakarta.persistence.*;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -16,6 +15,9 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import com.phungvanlong.trektoeic.common.entity.BaseAuditEntity;
+import com.phungvanlong.trektoeic.enrollment.enums.DiscountType;
+import com.phungvanlong.trektoeic.enrollment.enums.VoucherStatus;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;

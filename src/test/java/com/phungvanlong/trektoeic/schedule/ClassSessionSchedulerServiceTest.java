@@ -1,5 +1,18 @@
 package com.phungvanlong.trektoeic.schedule;
 
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.*;
+import com.phungvanlong.trektoeic.schedule.dto.response.ClassKpiStatsResponse;
+import com.phungvanlong.trektoeic.schedule.dto.response.PreviewScheduleResponse;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.eq;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import com.phungvanlong.trektoeic.account.entity.Account;
 import com.phungvanlong.trektoeic.account.repository.AccountRepository;
 import com.phungvanlong.trektoeic.classroom.entity.Classroom;
@@ -16,8 +29,6 @@ import com.phungvanlong.trektoeic.course.repository.CourseRepository;
 import com.phungvanlong.trektoeic.course.service.VietnamHolidayService;
 import com.phungvanlong.trektoeic.schedule.dto.request.ClassScheduleItemRequest;
 import com.phungvanlong.trektoeic.schedule.dto.request.PreviewScheduleRequest;
-import com.phungvanlong.trektoeic.schedule.dto.response.ClassKpiStatsResponse;
-import com.phungvanlong.trektoeic.schedule.dto.response.PreviewScheduleResponse;
 import com.phungvanlong.trektoeic.schedule.entity.ClassSchedule;
 import com.phungvanlong.trektoeic.schedule.entity.ScheduledSession;
 import com.phungvanlong.trektoeic.schedule.mapper.ScheduleMapper;
@@ -41,9 +52,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class ClassSessionSchedulerServiceTest {
@@ -73,7 +82,7 @@ class ClassSessionSchedulerServiceTest {
     private ScheduleConflictValidator conflictValidator;
 
     @Spy
-    private ScheduleMapper scheduleMapper = new ScheduleMapper();
+    private ScheduleMapper scheduleMapper = org.mapstruct.factory.Mappers.getMapper(ScheduleMapper.class);
 
     @InjectMocks
     private ClassSessionSchedulerServiceImpl schedulerService;

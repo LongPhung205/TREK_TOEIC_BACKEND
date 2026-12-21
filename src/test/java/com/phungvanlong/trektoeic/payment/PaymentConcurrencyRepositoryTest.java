@@ -1,5 +1,6 @@
 package com.phungvanlong.trektoeic.payment;
 
+import static org.junit.jupiter.api.Assertions.*;
 import com.phungvanlong.trektoeic.payment.entity.PaymentTransaction;
 import com.phungvanlong.trektoeic.payment.enums.PaymentStatus;
 import com.phungvanlong.trektoeic.payment.repository.PaymentTransactionRepository;

@@ -1,5 +1,8 @@
 package com.phungvanlong.trektoeic.auth.service;
 
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.*;
 import com.phungvanlong.trektoeic.account.entity.Account;
 import com.phungvanlong.trektoeic.account.entity.AccountIdentity;
 import com.phungvanlong.trektoeic.account.entity.Role;
@@ -110,7 +113,7 @@ class AuthServiceGoogleLoginTest {
         });
         when(profileRepository.findById(8L)).thenReturn(Optional.empty());
         when(tokenProvider.generateAccessToken(8L, "google@example.com", RoleType.USER, 0L)).thenReturn("access-token");
-        when(tokenProvider.generateRefreshToken("google@example.com", false)).thenReturn("refresh-token");
+        when(tokenProvider.generateRefreshToken(8L, false)).thenReturn("refresh-token");
         when(tokenProvider.getRefreshTokenExpirationInMs()).thenReturn(60000L);
         when(authMapper.toUserInfoResponse(any(), any(), any())).thenReturn(UserInfoResponse.builder()
                 .id(8L).email("google@example.com").role(RoleType.USER).fullName("Google User").build());
@@ -206,7 +209,7 @@ class AuthServiceGoogleLoginTest {
     private void prepareSession(Account account) {
         when(accountRepository.saveAndFlush(account)).thenReturn(account);
         when(tokenProvider.generateAccessToken(account.getId(), account.getEmail(), RoleType.USER, 0L)).thenReturn("access-token");
-        when(tokenProvider.generateRefreshToken(account.getEmail(), false)).thenReturn("refresh-token");
+        when(tokenProvider.generateRefreshToken(account.getId(), false)).thenReturn("refresh-token");
         when(tokenProvider.getRefreshTokenExpirationInMs()).thenReturn(60000L);
         when(profileRepository.findById(account.getId())).thenReturn(Optional.empty());
         when(authMapper.toUserInfoResponse(any(), any(), any())).thenReturn(UserInfoResponse.builder()

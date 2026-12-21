@@ -1,5 +1,12 @@
 package com.phungvanlong.trektoeic.teacher.service.impl;
 
+import lombok.*;
+import com.phungvanlong.trektoeic.teacher.dto.response.HomeworkSubmissionResponse;
+import com.phungvanlong.trektoeic.teacher.dto.response.PartAccuracyDto;
+import com.phungvanlong.trektoeic.teacher.dto.response.ScoreHistoryItemDto;
+import com.phungvanlong.trektoeic.teacher.dto.response.StudentAnalyticsResponse;
+import com.phungvanlong.trektoeic.teacher.dto.response.StudentEvaluationResponse;
+import lombok.RequiredArgsConstructor;
 import com.phungvanlong.trektoeic.account.entity.Account;
 import com.phungvanlong.trektoeic.account.repository.AccountRepository;
 import com.phungvanlong.trektoeic.common.exception.AppException;
@@ -8,25 +15,24 @@ import com.phungvanlong.trektoeic.course.entity.CourseClass;
 import com.phungvanlong.trektoeic.course.repository.CourseClassRepository;
 import com.phungvanlong.trektoeic.enrollment.entity.CourseEnrollment;
 import com.phungvanlong.trektoeic.enrollment.repository.CourseEnrollmentRepository;
+import com.phungvanlong.trektoeic.exam.entity.ExamAnswer;
+import com.phungvanlong.trektoeic.exam.repository.ExamAttemptRepository;
+import com.phungvanlong.trektoeic.exam.enums.AttemptMode;
+import com.phungvanlong.trektoeic.exam.enums.AttemptStatus;
+import com.phungvanlong.trektoeic.exam.repository.ExamAnswerRepository;
 import com.phungvanlong.trektoeic.teacher.dto.request.CreateEvaluationRequest;
-import com.phungvanlong.trektoeic.teacher.dto.response.HomeworkSubmissionResponse;
-import com.phungvanlong.trektoeic.teacher.dto.response.PartAccuracyDto;
-import com.phungvanlong.trektoeic.teacher.dto.response.ScoreHistoryItemDto;
-import com.phungvanlong.trektoeic.teacher.dto.response.StudentAnalyticsResponse;
-import com.phungvanlong.trektoeic.teacher.dto.response.StudentEvaluationResponse;
 import com.phungvanlong.trektoeic.teacher.entity.StudentEvaluation;
 import com.phungvanlong.trektoeic.teacher.entity.StudentHomeworkSubmission;
 import com.phungvanlong.trektoeic.teacher.mapper.TeacherMapper;
 import com.phungvanlong.trektoeic.teacher.repository.StudentEvaluationRepository;
 import com.phungvanlong.trektoeic.teacher.repository.StudentHomeworkSubmissionRepository;
 import com.phungvanlong.trektoeic.teacher.service.StudentAnalyticsService;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -41,7 +47,20 @@ public class StudentAnalyticsServiceImpl implements StudentAnalyticsService {
     private final AccountRepository accountRepository;
     private final StudentEvaluationRepository studentEvaluationRepository;
     private final StudentHomeworkSubmissionRepository studentHomeworkSubmissionRepository;
+    private final ExamAnswerRepository examAnswerRepository;
+    private final ExamAttemptRepository examAttemptRepository;
     private final TeacherMapper teacherMapper;
+
+    private static final String[] PART_LABELS = {
+            "",
+            "Mô tả hình ảnh (Photographs)",
+            "Hỏi - Đáp (Question - Response)",
+            "Đoạn hội thoại (Conversations)",
+            "Bài nói ngắn (Short Talks)",
+            "Hoàn thành câu (Incomplete Sentences)",
+            "Hoàn thành đoạn văn (Text Completion)",
+            "Đọc hiểu (Reading Comprehension)"
+    };
 
     @Override
     @Transactional(readOnly = true)
@@ -49,7 +68,8 @@ public class StudentAnalyticsServiceImpl implements StudentAnalyticsService {
         CourseClass courseClass = courseClassRepository.findById(classId)
                 .orElseThrow(() -> new AppException(ErrorCode.CLASS_NOT_FOUND, "Không tìm thấy lớp học với ID: " + classId));
 
-        CourseEnrollment enrollment = courseEnrollmentRepository.findByCourseClassIdAndAccountIdAndIsDeletedFalse(classId, studentId)
+        CourseEnrollment enrollment = courseEnrollmentRepository
+                .findFirstByCourseClassIdAndAccountIdAndIsDeletedFalseOrderByCreatedAtDesc(classId, studentId)
                 .orElseThrow(() -> new AppException(ErrorCode.ENROLLMENT_NOT_FOUND, "Không tìm thấy hồ sơ học viên trong lớp"));
 
         Integer entryScore = enrollment.getEntryTestScore() != null ? enrollment.getEntryTestScore() : 450;
@@ -58,16 +78,7 @@ public class StudentAnalyticsServiceImpl implements StudentAnalyticsService {
         // Current estimated score (based on progress or mid-point)
         int estimated = Math.min(990, entryScore + (int) ((targetScore - entryScore) * 0.65));
 
-        // Part 1 to 7 accuracy breakdown (Radar chart data)
-        List<PartAccuracyDto> partAccuracies = List.of(
-                PartAccuracyDto.builder().partName("PART_1").partLabel("Part 1: Mô tả hình ảnh (Photographs)").totalQuestions(20).correctQuestions(17).accuracyPercent(85.0).build(),
-                PartAccuracyDto.builder().partName("PART_2").partLabel("Part 2: Hỏi - Đáp (Question - Response)").totalQuestions(50).correctQuestions(36).accuracyPercent(72.0).build(),
-                PartAccuracyDto.builder().partName("PART_3").partLabel("Part 3: Đoạn hội thoại (Conversations)").totalQuestions(60).correctQuestions(41).accuracyPercent(68.3).build(),
-                PartAccuracyDto.builder().partName("PART_4").partLabel("Part 4: Bài nói ngắn (Short Talks)").totalQuestions(60).correctQuestions(38).accuracyPercent(63.3).build(),
-                PartAccuracyDto.builder().partName("PART_5").partLabel("Part 5: Hoàn thành câu (Incomplete Sentences)").totalQuestions(60).correctQuestions(43).accuracyPercent(71.7).build(),
-                PartAccuracyDto.builder().partName("PART_6").partLabel("Part 6: Đoạn văn ngắn (Text Completion)").totalQuestions(32).correctQuestions(21).accuracyPercent(65.6).build(),
-                PartAccuracyDto.builder().partName("PART_7").partLabel("Part 7: Đọc hiểu đoạn văn (Reading Comprehension)").totalQuestions(80).correctQuestions(44).accuracyPercent(55.0).build()
-        );
+        List<PartAccuracyDto> partAccuracies = calculatePartAccuracies(studentId);
 
         // Top error weaknesses
         List<String> topWeaknesses = List.of(
@@ -76,14 +87,21 @@ public class StudentAnalyticsServiceImpl implements StudentAnalyticsService {
                 "Part 5: Mệnh đề quan hệ rút gọn & Đảo ngữ câu điều kiện - Tỷ lệ đúng 58%"
         );
 
-        // Score history across weeks (Line chart data)
-        LocalDate startDate = courseClass.getStartDate() != null ? courseClass.getStartDate() : LocalDate.now().minusWeeks(4);
-        List<ScoreHistoryItemDto> scoreHistory = List.of(
-                ScoreHistoryItemDto.builder().testName("Đánh giá đầu vào").testDate(startDate.minusDays(5)).listeningScore(230).readingScore(220).totalScore(entryScore).targetScore(targetScore).build(),
-                ScoreHistoryItemDto.builder().testName("Mini-Test Tuần 2").testDate(startDate.plusWeeks(2)).listeningScore(260).readingScore(245).totalScore(505).targetScore(targetScore).build(),
-                ScoreHistoryItemDto.builder().testName("Mini-Test Tuần 4 (Giữa kỳ)").testDate(startDate.plusWeeks(4)).listeningScore(290).readingScore(275).totalScore(565).targetScore(targetScore).build(),
-                ScoreHistoryItemDto.builder().testName("Thi thử TOEIC ETS Mới nhất").testDate(startDate.plusWeeks(6)).listeningScore(320).readingScore(295).totalScore(615).targetScore(targetScore).build()
-        );
+        List<ScoreHistoryItemDto> scoreHistory = examAttemptRepository
+                .findByAccount_IdAndStatusAndModeAndTotalScoreNotNullOrderBySubmittedAtAsc(
+                        studentId, AttemptStatus.COMPLETED, AttemptMode.FULL_TEST)
+                .stream()
+                .filter(attempt -> attempt.getSubmittedAt() != null)
+                .map(attempt -> ScoreHistoryItemDto.builder()
+                        .testName(attempt.getTest().getTitle() != null
+                                ? attempt.getTest().getTitle() : attempt.getTest().getTestCode())
+                        .testDate(attempt.getSubmittedAt().toLocalDate())
+                        .listeningScore(attempt.getListeningScore())
+                        .readingScore(attempt.getReadingScore())
+                        .totalScore(attempt.getTotalScore())
+                        .targetScore(targetScore)
+                        .build())
+                .toList();
 
         // Recent homework submissions
         List<HomeworkSubmissionResponse> recentHomework = studentHomeworkSubmissionRepository
@@ -117,6 +135,43 @@ public class StudentAnalyticsServiceImpl implements StudentAnalyticsService {
                 .recentHomework(recentHomework)
                 .evaluations(evaluations)
                 .build();
+    }
+
+    private List<PartAccuracyDto> calculatePartAccuracies(Long studentId) {
+        int[] totalByPart = new int[PART_LABELS.length];
+        int[] correctByPart = new int[PART_LABELS.length];
+
+        List<ExamAnswer> answers = examAnswerRepository.findByStudentIdAndAttemptStatusAndMode(
+                studentId, AttemptStatus.COMPLETED, AttemptMode.FULL_TEST);
+
+        for (ExamAnswer answer : answers) {
+            Short partNumber = answer.getQuestion().getPartNumber();
+            if (partNumber == null || partNumber < 1 || partNumber >= PART_LABELS.length) {
+                continue;
+            }
+
+            totalByPart[partNumber]++;
+            if (Boolean.TRUE.equals(answer.getIsCorrect())) {
+                correctByPart[partNumber]++;
+            }
+        }
+
+        List<PartAccuracyDto> partAccuracies = new ArrayList<>(PART_LABELS.length - 1);
+        for (short partNumber = 1; partNumber < PART_LABELS.length; partNumber++) {
+            int totalQuestions = totalByPart[partNumber];
+            int correctQuestions = correctByPart[partNumber];
+            double accuracy = totalQuestions == 0 ? 0.0 : correctQuestions * 100.0 / totalQuestions;
+
+            partAccuracies.add(PartAccuracyDto.builder()
+                    .partNumber(partNumber)
+                    .partName("Part " + partNumber)
+                    .partLabel(PART_LABELS[partNumber])
+                    .totalQuestions(totalQuestions)
+                    .correctQuestions(correctQuestions)
+                    .accuracyPercent(Math.round(accuracy * 10.0) / 10.0)
+                    .build());
+        }
+        return partAccuracies;
     }
 
     @Override

@@ -1,10 +1,11 @@
 package com.phungvanlong.trektoeic.ai.generation;
 
-import com.phungvanlong.trektoeic.ai.context.CitationBuilder;
+import lombok.*;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import com.phungvanlong.trektoeic.ai.context.CitationBuilder;
 
 @Data
 @NoArgsConstructor

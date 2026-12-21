@@ -1,5 +1,14 @@
 package com.phungvanlong.trektoeic.student;
 
+import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.eq;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import com.phungvanlong.trektoeic.account.entity.Account;
 import com.phungvanlong.trektoeic.account.entity.UserProfile;
 import com.phungvanlong.trektoeic.account.repository.AccountRepository;
@@ -46,7 +55,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class AcademicRequestServiceTest {
@@ -73,7 +81,7 @@ class AcademicRequestServiceTest {
     private ScheduledSessionRepository scheduledSessionRepository;
 
     @Spy
-    private StudentMapper studentMapper = new StudentMapper();
+    private StudentMapper studentMapper = org.mapstruct.factory.Mappers.getMapper(StudentMapper.class);
 
     @InjectMocks
     private AcademicRequestServiceImpl service;

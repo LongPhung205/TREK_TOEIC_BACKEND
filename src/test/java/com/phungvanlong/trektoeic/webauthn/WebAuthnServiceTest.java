@@ -1,5 +1,26 @@
 package com.phungvanlong.trektoeic.webauthn;
 
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.*;
+import com.yubico.webauthn.*;
+import com.yubico.webauthn.data.*;
+import com.yubico.webauthn.RelyingParty;
+import com.yubico.webauthn.data.ByteArray;
+import com.yubico.webauthn.data.PublicKeyCredentialCreationOptions;
+import com.yubico.webauthn.data.PublicKeyCredentialRequestOptions;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 import com.phungvanlong.trektoeic.account.entity.Account;
 import com.phungvanlong.trektoeic.account.entity.UserProfile;
 import com.phungvanlong.trektoeic.account.repository.AccountRepository;
@@ -12,11 +33,6 @@ import com.phungvanlong.trektoeic.webauthn.entity.WebAuthnCredential;
 import com.phungvanlong.trektoeic.webauthn.repository.WebAuthnChallengeRepository;
 import com.phungvanlong.trektoeic.webauthn.repository.WebAuthnCredentialRepository;
 import com.phungvanlong.trektoeic.webauthn.service.impl.WebAuthnServiceImpl;
-import com.yubico.webauthn.AssertionRequest;
-import com.yubico.webauthn.RelyingParty;
-import com.yubico.webauthn.data.ByteArray;
-import com.yubico.webauthn.data.PublicKeyCredentialCreationOptions;
-import com.yubico.webauthn.data.PublicKeyCredentialRequestOptions;
 import com.phungvanlong.trektoeic.webauthn.mapper.WebAuthnMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -35,10 +51,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class WebAuthnServiceTest {
@@ -62,7 +76,7 @@ class WebAuthnServiceTest {
     private ValueOperations<String, Object> valueOperations;
 
     @Spy
-    private WebAuthnMapper webAuthnMapper = new WebAuthnMapper();
+    private WebAuthnMapper webAuthnMapper = org.mapstruct.factory.Mappers.getMapper(WebAuthnMapper.class);
 
     @InjectMocks
     private WebAuthnServiceImpl webAuthnService;

@@ -1,5 +1,7 @@
 package com.phungvanlong.trektoeic.course.service.impl;
 
+import lombok.*;
+import lombok.RequiredArgsConstructor;
 import com.phungvanlong.trektoeic.account.entity.Account;
 import com.phungvanlong.trektoeic.account.entity.TeacherProfile;
 import com.phungvanlong.trektoeic.account.repository.AccountRepository;
@@ -31,7 +33,6 @@ import com.phungvanlong.trektoeic.course.service.CourseService;
 import com.phungvanlong.trektoeic.schedule.dto.request.ClassScheduleItemRequest;
 import com.phungvanlong.trektoeic.schedule.entity.ScheduledSession;
 import com.phungvanlong.trektoeic.schedule.service.ClassSessionSchedulerService;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -412,28 +413,10 @@ public class CourseServiceImpl implements CourseService {
     @Override
     public List<TeacherSummaryResponse> getActiveTeachers() {
         List<Account> teacherAccounts = accountRepository.findActiveTeachers();
-        return teacherAccounts.stream().map(a -> {
-            String fullName = a.getUserProfile() != null ? a.getUserProfile().getFullName() : a.getEmail();
-            String avatarUrl = a.getUserProfile() != null ? a.getUserProfile().getAvatarUrl() : null;
-            Integer toeicScore = null;
-            String specialization = null;
-
-            Optional<TeacherProfile> profileOpt = teacherProfileRepository.findById(a.getId());
-            if (profileOpt.isPresent()) {
-                toeicScore = profileOpt.get().getToeicScore();
-                specialization = profileOpt.get().getSpecialization();
-            }
-
-            return TeacherSummaryResponse.builder()
-                    .id(a.getId())
-                    .fullName(fullName)
-                    .email(a.getEmail())
-                    .phoneNumber(a.getPhoneNumber())
-                    .avatarUrl(avatarUrl)
-                    .toeicScore(toeicScore)
-                    .specialization(specialization)
-                    .build();
-        }).toList();
+        return teacherAccounts.stream()
+                .map(account -> courseMapper.toTeacherSummaryResponse(
+                        account, teacherProfileRepository.findById(account.getId()).orElse(null)))
+                .toList();
     }
 }
 

@@ -1,9 +1,10 @@
 package com.phungvanlong.trektoeic.auth.service.impl;
 
+import lombok.*;
+import lombok.RequiredArgsConstructor;
 import com.phungvanlong.trektoeic.auth.service.EmailService;
 import com.phungvanlong.trektoeic.common.util.MessageUtils;
 import jakarta.mail.internet.MimeMessage;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.javamail.JavaMailSender;

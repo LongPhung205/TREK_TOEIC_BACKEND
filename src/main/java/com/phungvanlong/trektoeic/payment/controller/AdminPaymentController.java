@@ -1,20 +1,29 @@
 package com.phungvanlong.trektoeic.payment.controller;
 
+import lombok.*;
+import org.springframework.web.bind.annotation.*;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 import com.phungvanlong.trektoeic.common.dto.ApiResponse;
 import com.phungvanlong.trektoeic.common.dto.PageResponse;
 import com.phungvanlong.trektoeic.common.util.SecurityUtils;
 import com.phungvanlong.trektoeic.payment.dto.response.PaymentTransactionResponse;
 import com.phungvanlong.trektoeic.payment.enums.PaymentStatus;
+import com.phungvanlong.trektoeic.payment.enums.ReconciliationType;
 import com.phungvanlong.trektoeic.payment.service.PaymentService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
 
@@ -59,6 +68,18 @@ public class AdminPaymentController {
         Long currentAdminId = SecurityUtils.getCurrentUserId();
         PaymentTransactionResponse response = paymentService.manualConfirmTransaction(transactionId, currentAdminId, note);
         return ResponseEntity.ok(ApiResponse.success("Duyệt đối soát giao dịch thành công", response));
+    }
+
+    @PutMapping("/{transactionId}/reconciliation")
+    @Operation(summary = "Điều chỉnh trạng thái đối soát kèm lý do quản trị")
+    public ResponseEntity<ApiResponse<PaymentTransactionResponse>> adjustReconciliationStatus(
+            @PathVariable Long transactionId,
+            @RequestParam ReconciliationType reconciliationType,
+            @RequestParam String note) {
+        Long currentAdminId = SecurityUtils.getCurrentUserId();
+        PaymentTransactionResponse response = paymentService.adjustReconciliationStatus(
+                transactionId, currentAdminId, reconciliationType, note);
+        return ResponseEntity.ok(ApiResponse.success("Đã cập nhật trạng thái đối soát", response));
     }
 
     @PostMapping("/{transactionId}/cash-not-received")

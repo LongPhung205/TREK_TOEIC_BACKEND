@@ -1,11 +1,12 @@
 package com.phungvanlong.trektoeic.ai.api.dto.response;
 
-import com.fasterxml.jackson.annotation.JsonInclude;
+import lombok.*;
 import java.util.List;
 import java.util.UUID;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import com.fasterxml.jackson.annotation.JsonInclude;
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @Data

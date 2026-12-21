@@ -1,10 +1,11 @@
 package com.phungvanlong.trektoeic.common.dto;
 
-import com.fasterxml.jackson.annotation.JsonInclude;
+import lombok.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import com.fasterxml.jackson.annotation.JsonInclude;
 
 import java.time.LocalDateTime;
 

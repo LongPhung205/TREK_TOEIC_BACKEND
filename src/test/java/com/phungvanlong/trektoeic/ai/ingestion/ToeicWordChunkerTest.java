@@ -1,13 +1,16 @@
 package com.phungvanlong.trektoeic.ai.ingestion;
 
+import static org.junit.jupiter.api.Assertions.*;
+import java.util.HashSet;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.regex.Pattern;
-import java.util.HashSet;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
-import static org.junit.jupiter.api.Assertions.*;
 
 class ToeicWordChunkerTest {
     @Test

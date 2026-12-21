@@ -1,5 +1,10 @@
 package com.phungvanlong.trektoeic.ai.memory;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.phungvanlong.trektoeic.ai.entity.Conversation;
 import com.phungvanlong.trektoeic.ai.entity.ConversationMessage;
@@ -9,9 +14,6 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.phungvanlong.trektoeic.ai.repository.ConversationRepository;
 import com.phungvanlong.trektoeic.ai.repository.MessageRepository;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.UUID;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
@@ -19,7 +21,6 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
-import java.util.Collections;
 @Service
 @ConditionalOnProperty(name = "rag.enabled", havingValue = "true")
 public class ConversationMemoryService {

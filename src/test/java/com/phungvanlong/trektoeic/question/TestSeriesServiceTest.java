@@ -1,11 +1,13 @@
 package com.phungvanlong.trektoeic.question;
 
-import com.phungvanlong.trektoeic.common.exception.AppException;
-import com.phungvanlong.trektoeic.common.exception.ErrorCode;
-import com.phungvanlong.trektoeic.question.dto.request.CreateTestSeriesRequest;
+import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.*;
 import com.phungvanlong.trektoeic.question.dto.response.TestSeriesResponse;
 import com.phungvanlong.trektoeic.question.entity.TestSeries;
 import com.phungvanlong.trektoeic.question.entity.ToeicTest;
+import com.phungvanlong.trektoeic.common.exception.AppException;
+import com.phungvanlong.trektoeic.common.exception.ErrorCode;
+import com.phungvanlong.trektoeic.question.dto.request.CreateTestSeriesRequest;
 import com.phungvanlong.trektoeic.question.enums.TestStatus;
 import com.phungvanlong.trektoeic.question.enums.TestType;
 import com.phungvanlong.trektoeic.question.mapper.QuestionMapper;
@@ -41,7 +43,7 @@ class TestSeriesServiceTest {
     private ToeicTestRepository testRepository;
 
     @Spy
-    private QuestionMapper questionMapper = new QuestionMapper();
+    private QuestionMapper questionMapper = org.mapstruct.factory.Mappers.getMapper(QuestionMapper.class);
 
     @InjectMocks
     private TestSeriesServiceImpl seriesService;

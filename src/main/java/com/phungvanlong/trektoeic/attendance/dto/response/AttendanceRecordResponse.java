@@ -1,5 +1,6 @@
 package com.phungvanlong.trektoeic.attendance.dto.response;
 
+import lombok.*;
 import com.phungvanlong.trektoeic.attendance.enums.AttendanceStatus;
 import lombok.AllArgsConstructor;
 import lombok.Builder;

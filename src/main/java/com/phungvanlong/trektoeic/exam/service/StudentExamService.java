@@ -1,19 +1,20 @@
 package com.phungvanlong.trektoeic.exam.service;
 
+import com.phungvanlong.trektoeic.exam.dto.response.AttemptDiagnosticResponse;
+import com.phungvanlong.trektoeic.exam.dto.response.AttemptProgressResponse;
+import com.phungvanlong.trektoeic.exam.dto.response.AttemptResultResponse;
+import com.phungvanlong.trektoeic.exam.dto.response.AttemptReviewResponse;
+import com.phungvanlong.trektoeic.exam.dto.response.AttemptStartResponse;
+import com.phungvanlong.trektoeic.exam.dto.response.MyAttemptItemResponse;
+import com.phungvanlong.trektoeic.exam.dto.response.PartStatDto;
+import com.phungvanlong.trektoeic.exam.dto.response.StudentExamTestItemResponse;
+import com.phungvanlong.trektoeic.exam.dto.response.StudentResultsSummaryResponse;
+import com.phungvanlong.trektoeic.live.entity.LiveExamSession;
+import java.util.List;
 import com.phungvanlong.trektoeic.exam.dto.request.SaveProgressRequest;
 import com.phungvanlong.trektoeic.exam.dto.request.StartPracticeRequest;
 import com.phungvanlong.trektoeic.exam.dto.request.StartTestRequest;
 import com.phungvanlong.trektoeic.exam.dto.request.SubmitAttemptRequest;
-import com.phungvanlong.trektoeic.exam.dto.response.AttemptProgressResponse;
-import com.phungvanlong.trektoeic.exam.dto.response.AttemptDiagnosticResponse;
-import com.phungvanlong.trektoeic.exam.dto.response.AttemptResultResponse;
-import com.phungvanlong.trektoeic.exam.dto.response.AttemptReviewResponse;
-import com.phungvanlong.trektoeic.exam.dto.response.AttemptStartResponse;
-import java.util.List;
-import com.phungvanlong.trektoeic.exam.dto.response.MyAttemptItemResponse;
-import com.phungvanlong.trektoeic.exam.dto.response.StudentResultsSummaryResponse;
-import com.phungvanlong.trektoeic.exam.dto.response.StudentExamTestItemResponse;
-import com.phungvanlong.trektoeic.live.entity.LiveExamSession;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import java.time.LocalDate;
@@ -89,4 +90,6 @@ public interface StudentExamService {
     Page<MyAttemptItemResponse> getMyAttempts(Pageable pageable, String category, LocalDate fromDate, LocalDate toDate, String keyword);
 
     StudentResultsSummaryResponse getMyResultsSummary();
+
+    List<PartStatDto> getMyAllAttemptPartStats();
 }

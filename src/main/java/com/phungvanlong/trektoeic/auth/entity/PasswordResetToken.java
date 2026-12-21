@@ -1,6 +1,7 @@
 package com.phungvanlong.trektoeic.auth.entity;
 
-import com.phungvanlong.trektoeic.account.entity.Account;
+import lombok.*;
+import jakarta.persistence.*;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -15,6 +16,7 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import com.phungvanlong.trektoeic.account.entity.Account;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;

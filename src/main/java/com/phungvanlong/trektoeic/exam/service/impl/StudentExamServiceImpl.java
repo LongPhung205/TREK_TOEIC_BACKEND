@@ -1,5 +1,33 @@
 package com.phungvanlong.trektoeic.exam.service.impl;
 
+import lombok.*;
+import jakarta.persistence.*;
+import jakarta.persistence.criteria.*;
+import com.phungvanlong.trektoeic.exam.dto.response.AttemptDiagnosticResponse;
+import com.phungvanlong.trektoeic.exam.dto.response.AttemptProgressResponse;
+import com.phungvanlong.trektoeic.exam.dto.response.AttemptResultResponse;
+import com.phungvanlong.trektoeic.exam.dto.response.AttemptReviewResponse;
+import com.phungvanlong.trektoeic.exam.dto.response.AttemptStartResponse;
+import com.phungvanlong.trektoeic.exam.dto.response.DiagnosticGroupDto;
+import com.phungvanlong.trektoeic.exam.dto.response.ExamQuestionItemResponse;
+import com.phungvanlong.trektoeic.exam.dto.response.MyAttemptItemResponse;
+import com.phungvanlong.trektoeic.exam.dto.response.PartDiagnosticDto;
+import com.phungvanlong.trektoeic.exam.dto.response.PartStatDto;
+import com.phungvanlong.trektoeic.exam.dto.response.QuestionReviewItemResponse;
+import com.phungvanlong.trektoeic.exam.dto.response.ScoreTrendPointResponse;
+import com.phungvanlong.trektoeic.exam.dto.response.StudentExamTestItemResponse;
+import com.phungvanlong.trektoeic.exam.dto.response.StudentResultsSummaryResponse;
+import com.phungvanlong.trektoeic.live.entity.LiveExamSession;
+import com.phungvanlong.trektoeic.question.entity.Question;
+import com.phungvanlong.trektoeic.question.entity.TestQuestion;
+import com.phungvanlong.trektoeic.question.entity.TestSeries;
+import com.phungvanlong.trektoeic.question.entity.ToeicTest;
+import jakarta.persistence.criteria.Join;
+import jakarta.persistence.criteria.JoinType;
+import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
+import lombok.RequiredArgsConstructor;
 import com.phungvanlong.trektoeic.account.entity.Account;
 import com.phungvanlong.trektoeic.account.repository.AccountRepository;
 import com.phungvanlong.trektoeic.common.exception.AppException;
@@ -10,20 +38,6 @@ import com.phungvanlong.trektoeic.exam.dto.request.StartPracticeRequest;
 import com.phungvanlong.trektoeic.exam.dto.request.StartTestRequest;
 import com.phungvanlong.trektoeic.exam.dto.request.StudentAnswerDto;
 import com.phungvanlong.trektoeic.exam.dto.request.SubmitAttemptRequest;
-import com.phungvanlong.trektoeic.exam.dto.response.AttemptProgressResponse;
-import com.phungvanlong.trektoeic.exam.dto.response.AttemptDiagnosticResponse;
-import com.phungvanlong.trektoeic.exam.dto.response.AttemptResultResponse;
-import com.phungvanlong.trektoeic.exam.dto.response.AttemptReviewResponse;
-import com.phungvanlong.trektoeic.exam.dto.response.AttemptStartResponse;
-import com.phungvanlong.trektoeic.exam.dto.response.ExamQuestionItemResponse;
-import com.phungvanlong.trektoeic.exam.dto.response.MyAttemptItemResponse;
-import com.phungvanlong.trektoeic.exam.dto.response.ScoreTrendPointResponse;
-import com.phungvanlong.trektoeic.exam.dto.response.StudentResultsSummaryResponse;
-import com.phungvanlong.trektoeic.exam.dto.response.PartStatDto;
-import com.phungvanlong.trektoeic.exam.dto.response.PartDiagnosticDto;
-import com.phungvanlong.trektoeic.exam.dto.response.DiagnosticGroupDto;
-import com.phungvanlong.trektoeic.exam.dto.response.QuestionReviewItemResponse;
-import com.phungvanlong.trektoeic.exam.dto.response.StudentExamTestItemResponse;
 import com.phungvanlong.trektoeic.exam.entity.ExamAnswer;
 import com.phungvanlong.trektoeic.exam.entity.ExamAttempt;
 import com.phungvanlong.trektoeic.exam.enums.AttemptMode;
@@ -37,22 +51,13 @@ import com.phungvanlong.trektoeic.learning.repository.RemediationPlanDayReposito
 import com.phungvanlong.trektoeic.exam.service.ExamRedisService;
 import com.phungvanlong.trektoeic.exam.service.StudentExamService;
 import com.phungvanlong.trektoeic.exam.service.ToeicScoreCalculator;
-import com.phungvanlong.trektoeic.live.entity.LiveExamSession;
 import com.phungvanlong.trektoeic.live.repository.LiveExamSessionRepository;
-import com.phungvanlong.trektoeic.question.entity.Question;
-import com.phungvanlong.trektoeic.question.entity.TestQuestion;
-import com.phungvanlong.trektoeic.question.entity.TestSeries;
-import com.phungvanlong.trektoeic.question.entity.ToeicTest;
 import com.phungvanlong.trektoeic.question.enums.TestStatus;
 import com.phungvanlong.trektoeic.question.enums.TestType;
 import com.phungvanlong.trektoeic.learning.entity.RemediationPlanDayStatus;
 import com.phungvanlong.trektoeic.question.repository.QuestionRepository;
 import com.phungvanlong.trektoeic.question.repository.TestQuestionRepository;
 import com.phungvanlong.trektoeic.question.repository.ToeicTestRepository;
-import jakarta.persistence.criteria.Join;
-import jakarta.persistence.criteria.JoinType;
-import jakarta.persistence.criteria.Predicate;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -853,6 +858,37 @@ public class StudentExamServiceImpl implements StudentExamService {
             latest == null ? null : latest.getReadingScore(),
             improvement,
             trend);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<PartStatDto> getMyAllAttemptPartStats() {
+        Long accountId = SecurityUtils.getCurrentUserId();
+        Map<Short, long[]> totalsByPart = new HashMap<>();
+        for (Object[] row : answerRepository.aggregatePartStatsByStudentAndAttemptStatus(
+                accountId, AttemptStatus.COMPLETED)) {
+            short partNumber = ((Number) row[0]).shortValue();
+            totalsByPart.put(partNumber, new long[] {
+                    ((Number) row[1]).longValue(),
+                    ((Number) row[2]).longValue(),
+                    ((Number) row[3]).longValue()
+            });
+        }
+
+        List<PartStatDto> partStats = new ArrayList<>(7);
+        for (short partNumber = 1; partNumber <= 7; partNumber++) {
+            long[] totals = totalsByPart.getOrDefault(partNumber, new long[] {0, 0, 0});
+            long total = totals[0];
+            long correct = totals[1];
+            long unattempted = totals[2];
+            double accuracy = total > 0 ? correct * 100.0 / total : 0.0;
+            partStats.add(examMapper.toPartStat(partNumber, PART_NAMES[partNumber],
+                    partNumber <= 4 ? "LISTENING" : "READING",
+                    Math.toIntExact(total), Math.toIntExact(correct),
+                    Math.toIntExact(total - correct - unattempted), Math.toIntExact(unattempted),
+                    Math.round(accuracy * 10.0) / 10.0));
+        }
+        return partStats;
     }
 
     // ==========================================

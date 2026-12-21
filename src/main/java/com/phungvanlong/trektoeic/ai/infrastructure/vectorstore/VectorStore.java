@@ -1,8 +1,8 @@
 package com.phungvanlong.trektoeic.ai.infrastructure.vectorstore;
 
+import java.util.List;
 import com.phungvanlong.trektoeic.ai.ingestion.DocumentParser;
 import com.phungvanlong.trektoeic.ai.retrieval.MetadataFilter;
-import java.util.List;
 
 public interface VectorStore {
     record DocumentSummary(long id, String sourceName, String category, long chunkCount) {}

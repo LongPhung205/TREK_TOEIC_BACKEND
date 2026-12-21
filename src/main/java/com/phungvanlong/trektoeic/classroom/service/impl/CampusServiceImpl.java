@@ -1,5 +1,7 @@
 package com.phungvanlong.trektoeic.classroom.service.impl;
 
+import lombok.*;
+import lombok.RequiredArgsConstructor;
 import com.phungvanlong.trektoeic.classroom.dto.request.CreateCampusRequest;
 import com.phungvanlong.trektoeic.classroom.dto.request.UpdateCampusGeofenceRequest;
 import com.phungvanlong.trektoeic.classroom.dto.request.UpdateCampusRequest;
@@ -11,7 +13,6 @@ import com.phungvanlong.trektoeic.classroom.repository.ClassroomRepository;
 import com.phungvanlong.trektoeic.classroom.service.CampusService;
 import com.phungvanlong.trektoeic.common.exception.AppException;
 import com.phungvanlong.trektoeic.common.exception.ErrorCode;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

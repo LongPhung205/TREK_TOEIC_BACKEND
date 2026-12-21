@@ -1,7 +1,8 @@
 package com.phungvanlong.trektoeic.auth.dto.request;
 
-import jakarta.validation.constraints.NotBlank;
+import lombok.*;
 import lombok.Data;
+import jakarta.validation.constraints.NotBlank;
 
 @Data
 public class GoogleLoginRequest {

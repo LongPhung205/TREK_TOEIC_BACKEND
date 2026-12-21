@@ -1,10 +1,11 @@
 package com.phungvanlong.trektoeic.exam.dto.response;
 
-import com.phungvanlong.trektoeic.question.enums.PassageType;
+import lombok.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import com.phungvanlong.trektoeic.question.enums.PassageType;
 
 import java.util.List;
 

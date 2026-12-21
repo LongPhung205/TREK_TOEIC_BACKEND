@@ -1,5 +1,16 @@
 package com.phungvanlong.trektoeic.classroom;
 
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.phungvanlong.trektoeic.classroom.dto.request.CreateClassroomRequest;
 import com.phungvanlong.trektoeic.classroom.dto.request.UpdateClassroomRequest;
@@ -26,9 +37,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class ClassroomServiceTest {
@@ -40,7 +49,7 @@ class ClassroomServiceTest {
     private ObjectMapper objectMapper = new ObjectMapper();
 
     @Spy
-    private ClassroomMapper classroomMapper = new ClassroomMapper(new ObjectMapper());
+    private ClassroomMapper classroomMapper = org.mapstruct.factory.Mappers.getMapper(ClassroomMapper.class);
 
     @InjectMocks
     private ClassroomServiceImpl classroomService;

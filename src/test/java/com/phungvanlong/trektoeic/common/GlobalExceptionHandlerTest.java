@@ -1,5 +1,6 @@
 package com.phungvanlong.trektoeic.common;
 
+import static org.junit.jupiter.api.Assertions.*;
 import com.phungvanlong.trektoeic.common.dto.ApiResponse;
 import com.phungvanlong.trektoeic.common.exception.AppException;
 import com.phungvanlong.trektoeic.common.exception.ErrorCode;

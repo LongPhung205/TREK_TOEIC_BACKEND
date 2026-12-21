@@ -1,5 +1,6 @@
 package com.phungvanlong.trektoeic.security.jwt;
 
+import static org.junit.jupiter.api.Assertions.*;
 import com.phungvanlong.trektoeic.account.enums.RoleType;
 import io.jsonwebtoken.Claims;
 import org.junit.jupiter.api.BeforeEach;
@@ -34,23 +35,23 @@ class JwtTokenProviderTest {
 
         Claims claims = tokenProvider.extractClaims(token);
         assertNotNull(claims);
-        assertEquals("student@trektoeic.com", claims.getSubject());
+        assertEquals("1", claims.getSubject());
         assertEquals("ACCESS", claims.get("tokenType", String.class));
         assertEquals("STUDENT", claims.get("role", String.class));
-        assertEquals(1, ((Number) claims.get("userId")).longValue());
+        assertNotNull(claims.getId()); // UUID jti
         assertTrue(tokenProvider.getRemainingTtl(token) > 0);
     }
 
     @Test
     void generateRefreshToken_ShouldContainTokenTypeRefreshAndJti() {
-        String refreshToken = tokenProvider.generateRefreshToken("student@trektoeic.com", false);
+        String refreshToken = tokenProvider.generateRefreshToken(1L, false);
 
         assertNotNull(refreshToken);
         assertTrue(tokenProvider.validateToken(refreshToken));
 
         Claims claims = tokenProvider.extractClaims(refreshToken);
         assertNotNull(claims);
-        assertEquals("student@trektoeic.com", claims.getSubject());
+        assertEquals("1", claims.getSubject());
         assertEquals("REFRESH", claims.get("tokenType", String.class));
         assertNotNull(claims.getId()); // UUID jti
     }

@@ -1,9 +1,9 @@
 package com.phungvanlong.trektoeic.ai.ingestion;
 
-import java.io.ByteArrayInputStream;
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.util.regex.Pattern;
 import java.util.zip.ZipInputStream;
 import javax.xml.XMLConstants;

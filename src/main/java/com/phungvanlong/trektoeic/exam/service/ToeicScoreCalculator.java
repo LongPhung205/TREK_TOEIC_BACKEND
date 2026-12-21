@@ -1,12 +1,13 @@
 package com.phungvanlong.trektoeic.exam.service;
 
+import lombok.*;
+import lombok.Builder;
+import lombok.Data;
+import lombok.RequiredArgsConstructor;
 import com.phungvanlong.trektoeic.exam.entity.ToeicScoreTable;
 import com.phungvanlong.trektoeic.exam.enums.ScoreSection;
 import com.phungvanlong.trektoeic.exam.repository.ToeicScoreTableRepository;
 import jakarta.annotation.PostConstruct;
-import lombok.Builder;
-import lombok.Data;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 

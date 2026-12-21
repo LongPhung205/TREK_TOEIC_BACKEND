@@ -1,5 +1,8 @@
 package com.phungvanlong.trektoeic.account.service;
 
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.*;
 import com.phungvanlong.trektoeic.account.dto.request.ChangePasswordRequest;
 import com.phungvanlong.trektoeic.account.dto.request.UpdateProfileRequest;
 import com.phungvanlong.trektoeic.account.dto.response.AccountProfileResponse;

@@ -1,58 +1,64 @@
 package com.phungvanlong.trektoeic.timetable.mapper;
 
+import com.phungvanlong.trektoeic.timetable.dto.TimetableDailyCellDto;
+import com.phungvanlong.trektoeic.timetable.dto.TimetableGridResponse;
+import com.phungvanlong.trektoeic.timetable.dto.TimetableRoomRowDto;
+import com.phungvanlong.trektoeic.timetable.dto.TimetableSessionDto;
 import com.phungvanlong.trektoeic.classroom.entity.Classroom;
+import com.phungvanlong.trektoeic.classroom.enums.ClassroomStatus;
+import com.phungvanlong.trektoeic.classroom.enums.RoomType;
 import com.phungvanlong.trektoeic.schedule.entity.ScheduledSession;
-import com.phungvanlong.trektoeic.timetable.dto.*;
-import org.springframework.stereotype.Component;
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
-@Component
-public class TimetableMapper {
-    public TimetableRoomRowDto toRoomRow(Classroom room) {
-        return TimetableRoomRowDto.builder().classroomId(room.getId()).classroomCode(room.getCode())
-            .campus(room.getCampus()).capacity(room.getCapacity()).roomType(room.getRoomType())
-            .status(room.getStatus()).cells(new ArrayList<>()).build();
-    }
+@Mapper(componentModel = "spring")
+public interface TimetableMapper {
 
-    public TimetableRoomRowDto toOnlineRow() {
+    @Mapping(target = "classroomId", source = "id")
+    @Mapping(target = "classroomCode", source = "code")
+    @Mapping(target = "cells", expression = "java(new ArrayList<>())")
+    TimetableRoomRowDto toRoomRow(Classroom room);
+
+    default TimetableRoomRowDto toOnlineRow() {
         return TimetableRoomRowDto.builder().classroomCode("ONLINE-VIRTUAL").campus("ONLINE")
-            .capacity(999).roomType(com.phungvanlong.trektoeic.classroom.enums.RoomType.ONLINE)
-            .status(com.phungvanlong.trektoeic.classroom.enums.ClassroomStatus.AVAILABLE)
-            .cells(new ArrayList<>()).build();
+                .capacity(999).roomType(RoomType.ONLINE).status(ClassroomStatus.AVAILABLE)
+                .cells(new ArrayList<>()).build();
     }
 
-    public TimetableDailyCellDto toDailyCell(LocalDate date, int dayOfWeek, String label,
-                                             List<TimetableSessionDto> sessions) {
-        return TimetableDailyCellDto.builder().date(date).dayOfWeek(dayOfWeek)
-            .dayOfWeekLabel(label).sessions(sessions).build();
-    }
+    @Mapping(target = "date", source = "date")
+    @Mapping(target = "dayOfWeek", source = "dayOfWeek")
+    @Mapping(target = "dayOfWeekLabel", source = "label")
+    @Mapping(target = "sessions", source = "sessions")
+    TimetableDailyCellDto toDailyCell(LocalDate date, int dayOfWeek, String label, List<TimetableSessionDto> sessions);
 
-    public TimetableGridResponse toGrid(LocalDate weekStart, LocalDate weekEnd, List<LocalDate> dates,
-                                        String campus, int totalRooms, int totalSessions, double averageUtilization,
-                                        List<TimetableRoomRowDto> rows) {
-        return TimetableGridResponse.builder().weekStartDate(weekStart).weekEndDate(weekEnd).weekDates(dates)
-            .selectedCampus(campus).totalRooms(totalRooms).totalSessionsInWeek(totalSessions)
-            .averageUtilizationRate(averageUtilization).rows(rows).build();
-    }
+    @Mapping(target = "weekStartDate", source = "weekStart")
+    @Mapping(target = "weekEndDate", source = "weekEnd")
+    @Mapping(target = "weekDates", source = "dates")
+    @Mapping(target = "selectedCampus", source = "campus")
+    @Mapping(target = "totalRooms", source = "totalRooms")
+    @Mapping(target = "totalSessionsInWeek", source = "totalSessions")
+    @Mapping(target = "averageUtilizationRate", source = "averageUtilization")
+    @Mapping(target = "rows", source = "rows")
+    TimetableGridResponse toGrid(LocalDate weekStart, LocalDate weekEnd, List<LocalDate> dates, String campus,
+                                 int totalRooms, int totalSessions, double averageUtilization,
+                                 List<TimetableRoomRowDto> rows);
 
-    public TimetableSessionDto toSession(ScheduledSession session, String teacherName) {
-        return TimetableSessionDto.builder().sessionId(session.getId())
-            .classId(session.getCourseClass().getId()).classCode(session.getCourseClass().getClassCode())
-            .className(session.getCourseClass().getClassName())
-            .courseCode(session.getCourseClass().getCourse().getCourseCode())
-            .courseName(session.getCourseClass().getCourse().getCourseName())
-            .sessionNumber(session.getSessionNumber()).sessionDate(session.getSessionDate())
-            .startTime(session.getStartTime()).endTime(session.getEndTime())
-            .classroomId(session.getClassroom() != null ? session.getClassroom().getId() : null)
-            .classroomCode(session.getClassroom() != null ? session.getClassroom().getCode() : "Online")
-            .campus(session.getClassroom() != null ? session.getClassroom().getCampus() : null)
-            .teacherId(session.getTeacher() != null ? session.getTeacher().getId() : null)
-            .teacherName(teacherName).isSubstitute(session.getIsSubstitute()).status(session.getStatus())
-            .sessionType(session.getSessionType()).livekitRoomName(session.getLivekitRoomName())
-            .currentStudents(session.getCourseClass().getCurrentStudents())
-            .maxStudents(session.getCourseClass().getMaxStudents()).build();
-    }
+    @Mapping(target = "sessionId", source = "session.id")
+    @Mapping(target = "classId", source = "session.courseClass.id")
+    @Mapping(target = "classCode", source = "session.courseClass.classCode")
+    @Mapping(target = "className", source = "session.courseClass.className")
+    @Mapping(target = "courseCode", source = "session.courseClass.course.courseCode")
+    @Mapping(target = "courseName", source = "session.courseClass.course.courseName")
+    @Mapping(target = "classroomId", source = "session.classroom.id")
+    @Mapping(target = "classroomCode", expression = "java(session.getClassroom() != null ? session.getClassroom().getCode() : \"Online\")")
+    @Mapping(target = "campus", source = "session.classroom.campus")
+    @Mapping(target = "teacherId", source = "session.teacher.id")
+    @Mapping(target = "teacherName", source = "teacherName")
+    @Mapping(target = "currentStudents", source = "session.courseClass.currentStudents")
+    @Mapping(target = "maxStudents", source = "session.courseClass.maxStudents")
+    TimetableSessionDto toSession(ScheduledSession session, String teacherName);
 }

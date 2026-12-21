@@ -1,49 +1,45 @@
 package com.phungvanlong.trektoeic.enrollment.mapper;
 
-import com.phungvanlong.trektoeic.course.entity.Course;
-import com.phungvanlong.trektoeic.course.entity.CourseClass;
 import com.phungvanlong.trektoeic.enrollment.dto.response.EnrollmentResponse;
+import com.phungvanlong.trektoeic.enrollment.dto.response.AdminVoucherResponse;
+import com.phungvanlong.trektoeic.enrollment.dto.response.VoucherApplyResponse;
 import com.phungvanlong.trektoeic.enrollment.entity.CourseEnrollment;
-import org.springframework.stereotype.Component;
+import com.phungvanlong.trektoeic.enrollment.entity.PromotionVoucher;
+import com.phungvanlong.trektoeic.enrollment.enums.VoucherStatus;
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
 
-/**
- * Mapper for converting CourseEnrollment entity to EnrollmentResponse DTO.
- */
-@Component
-public class EnrollmentMapper {
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
 
-    public EnrollmentResponse toResponse(CourseEnrollment enrollment) {
-        if (enrollment == null) {
-            return null;
-        }
+@Mapper(componentModel = "spring")
+public interface EnrollmentMapper {
 
-        CourseClass courseClass = enrollment.getCourseClass();
-        Course course = courseClass != null ? courseClass.getCourse() : null;
+    @Mapping(target = "courseId", source = "courseClass.course.id")
+    @Mapping(target = "courseName", source = "courseClass.course.courseName")
+    @Mapping(target = "classId", source = "courseClass.id")
+    @Mapping(target = "classCode", source = "courseClass.classCode")
+    @Mapping(target = "className", source = "courseClass.className")
+    @Mapping(target = "learningFormat", source = "courseClass.learningFormat")
+    @Mapping(target = "scheduleText", source = "courseClass.scheduleText")
+    @Mapping(target = "roomOrLink", source = "courseClass.roomOrLink")
+    @Mapping(target = "startDate", source = "courseClass.startDate")
+    @Mapping(target = "voucherCode", source = "voucher.voucherCode")
+    EnrollmentResponse toResponse(CourseEnrollment enrollment);
 
-        return EnrollmentResponse.builder()
-                .id(enrollment.getId())
-                .enrollmentCode(enrollment.getEnrollmentCode())
-                .courseId(course != null ? course.getId() : null)
-                .courseName(course != null ? course.getCourseName() : null)
-                .classId(courseClass != null ? courseClass.getId() : null)
-                .classCode(courseClass != null ? courseClass.getClassCode() : null)
-                .className(courseClass != null ? courseClass.getClassName() : null)
-                .learningFormat(courseClass != null ? courseClass.getLearningFormat() : null)
-                .scheduleText(courseClass != null ? courseClass.getScheduleText() : null)
-                .roomOrLink(courseClass != null ? courseClass.getRoomOrLink() : null)
-                .startDate(courseClass != null ? courseClass.getStartDate() : null)
-                .studentName(enrollment.getStudentName())
-                .studentPhone(enrollment.getStudentPhone())
-                .studentEmail(enrollment.getStudentEmail())
-                .originalFee(enrollment.getOriginalFee())
-                .discountAmount(enrollment.getDiscountAmount())
-                .finalFee(enrollment.getFinalFee())
-                .voucherCode(enrollment.getVoucher() != null ? enrollment.getVoucher().getVoucherCode() : null)
-                .status(enrollment.getStatus())
-                .holdExpiresAt(enrollment.getHoldExpiresAt())
-                .note(enrollment.getNote())
-                .createdAt(enrollment.getCreatedAt())
-                .build();
+    @Mapping(target = "originalFee", source = "baseFee")
+    @Mapping(target = "message", constant = "Áp dụng mã giảm giá thành công!")
+    VoucherApplyResponse toVoucherApplyResponse(PromotionVoucher voucher, BigDecimal discountAmount,
+                                                BigDecimal baseFee, BigDecimal finalFee);
+
+    @Mapping(target = "remainingUsage", expression = "java(voucher.getUsageLimit() != null ? Math.max(0, voucher.getUsageLimit() - voucher.getUsedCount()) : 0)")
+    @Mapping(target = "active", expression = "java(isActive(voucher, now))")
+    AdminVoucherResponse toAdminVoucherResponse(PromotionVoucher voucher, LocalDateTime now);
+
+    default boolean isActive(PromotionVoucher voucher, LocalDateTime now) {
+        return voucher.getStatus() == VoucherStatus.ACTIVE
+                && !now.isBefore(voucher.getStartDate())
+                && !now.isAfter(voucher.getEndDate())
+                && (voucher.getUsageLimit() == null || voucher.getUsedCount() < voucher.getUsageLimit());
     }
 }
-

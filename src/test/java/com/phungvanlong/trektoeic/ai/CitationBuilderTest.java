@@ -1,8 +1,9 @@
 package com.phungvanlong.trektoeic.ai;
 
+import static org.junit.jupiter.api.Assertions.*;
+import java.util.List;
 import com.phungvanlong.trektoeic.ai.context.CitationBuilder;
 import com.phungvanlong.trektoeic.ai.infrastructure.vectorstore.VectorStore;
-import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

@@ -1,11 +1,11 @@
 package com.phungvanlong.trektoeic.ai.retrieval;
 
-import com.phungvanlong.trektoeic.ai.infrastructure.vectorstore.VectorStore;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import com.phungvanlong.trektoeic.ai.infrastructure.vectorstore.VectorStore;
 
 public final class HybridRetriever {
     public static final int MAX_RERANK_CANDIDATES = 20;

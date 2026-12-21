@@ -1,10 +1,9 @@
 package com.phungvanlong.trektoeic.payment.repository;
 
+import jakarta.persistence.*;
 import com.phungvanlong.trektoeic.payment.entity.PaymentTransaction;
 import com.phungvanlong.trektoeic.payment.enums.PaymentStatus;
 import com.phungvanlong.trektoeic.payment.enums.ReconciliationType;
-import jakarta.persistence.LockModeType;
-import jakarta.persistence.QueryHint;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -117,8 +116,8 @@ public interface PaymentTransactionRepository extends JpaRepository<PaymentTrans
             """, nativeQuery = true)
     List<Object[]> sumSuccessfulRevenueByDaySince(@Param("start") LocalDateTime start);
 
-    long countByReconciliationType(ReconciliationType type);
+    long countByReconciliationTypeAndStatus(ReconciliationType type, PaymentStatus status);
 
-    @Query("SELECT COALESCE(SUM(t.amount), 0) FROM PaymentTransaction t WHERE t.reconciliationType = :type")
-    BigDecimal sumAmountByReconciliationType(@Param("type") ReconciliationType type);
+    @Query("SELECT COALESCE(SUM(t.amount), 0) FROM PaymentTransaction t WHERE t.reconciliationType = :type AND t.status = :status")
+    BigDecimal sumAmountByReconciliationTypeAndStatus(@Param("type") ReconciliationType type, @Param("status") PaymentStatus status);
 }

@@ -1,6 +1,7 @@
 package com.phungvanlong.trektoeic.course.entity;
 
-import com.phungvanlong.trektoeic.common.entity.BaseAuditEntity;
+import lombok.*;
+import jakarta.persistence.*;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -12,6 +13,7 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import com.phungvanlong.trektoeic.common.entity.BaseAuditEntity;
 
 /**
  * Category grouping for TOEIC courses (Foundation, Target 650, Intensive 800+).

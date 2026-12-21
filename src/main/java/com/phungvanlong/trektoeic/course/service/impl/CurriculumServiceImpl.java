@@ -1,5 +1,7 @@
 package com.phungvanlong.trektoeic.course.service.impl;
 
+import lombok.*;
+import lombok.RequiredArgsConstructor;
 import com.phungvanlong.trektoeic.common.exception.AppException;
 import com.phungvanlong.trektoeic.common.exception.ErrorCode;
 import com.phungvanlong.trektoeic.course.dto.request.CreateCurriculumLessonRequest;
@@ -7,10 +9,10 @@ import com.phungvanlong.trektoeic.course.dto.request.UpdateCurriculumLessonReque
 import com.phungvanlong.trektoeic.course.dto.response.CurriculumLessonResponse;
 import com.phungvanlong.trektoeic.course.entity.Course;
 import com.phungvanlong.trektoeic.course.entity.CurriculumLesson;
+import com.phungvanlong.trektoeic.course.mapper.CourseMapper;
 import com.phungvanlong.trektoeic.course.repository.CourseRepository;
 import com.phungvanlong.trektoeic.course.repository.CurriculumLessonRepository;
 import com.phungvanlong.trektoeic.course.service.CurriculumService;
-import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,6 +26,7 @@ public class CurriculumServiceImpl implements CurriculumService {
 
     private final CurriculumLessonRepository curriculumLessonRepository;
     private final CourseRepository courseRepository;
+    private final CourseMapper courseMapper;
 
     @Override
     @Transactional(readOnly = true)
@@ -103,18 +106,7 @@ public class CurriculumServiceImpl implements CurriculumService {
     }
 
     private CurriculumLessonResponse mapToResponse(CurriculumLesson entity) {
-        return CurriculumLessonResponse.builder()
-                .id(entity.getId())
-                .courseId(entity.getCourse().getId())
-                .sessionOrder(entity.getSessionOrder())
-                .lessonTitle(entity.getLessonTitle())
-                .targetSkills(entity.getTargetSkills())
-                .lessonContent(entity.getLessonContent())
-                .materialsUrl(entity.getMaterialsUrl())
-                .audioMaterialsUrl(entity.getAudioMaterialsUrl())
-                .createdAt(entity.getCreatedAt())
-                .updatedAt(entity.getUpdatedAt())
-                .build();
+        return courseMapper.toCurriculumLessonResponse(entity);
     }
 }
 

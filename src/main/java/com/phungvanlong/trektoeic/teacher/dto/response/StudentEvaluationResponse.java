@@ -1,11 +1,12 @@
 package com.phungvanlong.trektoeic.teacher.dto.response;
 
-import com.phungvanlong.trektoeic.teacher.enums.EvaluationPeriod;
+import lombok.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import com.phungvanlong.trektoeic.teacher.enums.EvaluationPeriod;
 
 import java.time.LocalDateTime;
 

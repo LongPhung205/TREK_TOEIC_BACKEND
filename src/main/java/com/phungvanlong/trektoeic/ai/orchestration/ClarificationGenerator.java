@@ -11,15 +11,15 @@ import org.springframework.stereotype.Service;
 @ConditionalOnProperty(name = "rag.enabled", havingValue = "true")
 public class ClarificationGenerator {
     private static final Logger log = LoggerFactory.getLogger(ClarificationGenerator.class);
-    private final MuseAiService contributor;
+    private final MuseAiService muse;
 
-    public ClarificationGenerator(@Qualifier("museContributorAiService") MuseAiService contributor) {
-        this.contributor = contributor;
+    public ClarificationGenerator(@Qualifier("museAiService") MuseAiService muse) {
+        this.muse = muse;
     }
 
     public String askForTestNumber(String originalQuestion) {
         try {
-            String response = contributor.completeText("""
+            String response = muse.completeText("""
                     You are a TOEIC tutor clarifying an ambiguous exam reference. The request lacks only the test number.
                     Do not answer the TOEIC question and do not search or invent document content. Ask exactly one short,
                     polite follow-up question in the same language as the learner, requesting the missing test number.

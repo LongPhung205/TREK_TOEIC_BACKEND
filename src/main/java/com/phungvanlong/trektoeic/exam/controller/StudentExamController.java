@@ -1,31 +1,19 @@
 package com.phungvanlong.trektoeic.exam.controller;
 
-import com.phungvanlong.trektoeic.common.dto.ApiResponse;
-import com.phungvanlong.trektoeic.common.dto.PageResponse;
-import com.phungvanlong.trektoeic.exam.dto.request.SaveProgressRequest;
-import com.phungvanlong.trektoeic.exam.dto.request.StartPracticeRequest;
-import com.phungvanlong.trektoeic.exam.dto.request.StartTestRequest;
-import com.phungvanlong.trektoeic.exam.dto.request.SubmitAttemptRequest;
-import com.phungvanlong.trektoeic.exam.dto.response.AttemptProgressResponse;
+import lombok.*;
+import org.springframework.web.bind.annotation.*;
 import com.phungvanlong.trektoeic.exam.dto.response.AttemptDiagnosticResponse;
+import com.phungvanlong.trektoeic.exam.dto.response.AttemptProgressResponse;
 import com.phungvanlong.trektoeic.exam.dto.response.AttemptResultResponse;
 import com.phungvanlong.trektoeic.exam.dto.response.AttemptReviewResponse;
 import com.phungvanlong.trektoeic.exam.dto.response.AttemptStartResponse;
 import com.phungvanlong.trektoeic.exam.dto.response.MyAttemptItemResponse;
-import com.phungvanlong.trektoeic.exam.dto.response.StudentResultsSummaryResponse;
+import com.phungvanlong.trektoeic.exam.dto.response.PartStatDto;
 import com.phungvanlong.trektoeic.exam.dto.response.StudentExamTestItemResponse;
-import com.phungvanlong.trektoeic.exam.service.StudentExamService;
+import com.phungvanlong.trektoeic.exam.dto.response.StudentResultsSummaryResponse;
 import com.phungvanlong.trektoeic.question.dto.response.TestSeriesResponse;
-import com.phungvanlong.trektoeic.question.service.TestSeriesService;
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.validation.Valid;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -33,8 +21,23 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import com.phungvanlong.trektoeic.common.dto.ApiResponse;
+import com.phungvanlong.trektoeic.common.dto.PageResponse;
+import com.phungvanlong.trektoeic.exam.dto.request.SaveProgressRequest;
+import com.phungvanlong.trektoeic.exam.dto.request.StartPracticeRequest;
+import com.phungvanlong.trektoeic.exam.dto.request.StartTestRequest;
+import com.phungvanlong.trektoeic.exam.dto.request.SubmitAttemptRequest;
+import com.phungvanlong.trektoeic.exam.service.StudentExamService;
+import com.phungvanlong.trektoeic.question.service.TestSeriesService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.ResponseEntity;
 import org.springframework.format.annotation.DateTimeFormat;
-import java.util.List;
 import java.time.LocalDate;
 
 /**
@@ -184,5 +187,11 @@ public class StudentExamController {
     @Operation(summary = "Get the current student's TOEIC result history summary")
     public ResponseEntity<ApiResponse<StudentResultsSummaryResponse>> getMyResultsSummary() {
         return ResponseEntity.ok(ApiResponse.success(studentExamService.getMyResultsSummary()));
+    }
+
+    @GetMapping("/my-attempts/part-stats-average")
+    @Operation(summary = "Get the current student's weighted average accuracy across completed attempts by TOEIC part")
+    public ResponseEntity<ApiResponse<List<PartStatDto>>> getMyAllAttemptPartStats() {
+        return ResponseEntity.ok(ApiResponse.success(studentExamService.getMyAllAttemptPartStats()));
     }
 }

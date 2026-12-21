@@ -1,5 +1,6 @@
 package com.phungvanlong.trektoeic.attendance.dto.response;
 
+import lombok.*;
 import com.phungvanlong.trektoeic.attendance.enums.ShiftStatus;
 import com.phungvanlong.trektoeic.attendance.enums.ShiftType;
 import lombok.AllArgsConstructor;

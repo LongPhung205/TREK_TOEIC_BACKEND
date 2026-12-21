@@ -1,8 +1,9 @@
 package com.phungvanlong.trektoeic.teacher.entity;
 
+import lombok.*;
+import jakarta.persistence.*;
 import com.phungvanlong.trektoeic.question.entity.ToeicTest;
 import jakarta.persistence.Column;
-import jakarta.persistence.Embeddable;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;

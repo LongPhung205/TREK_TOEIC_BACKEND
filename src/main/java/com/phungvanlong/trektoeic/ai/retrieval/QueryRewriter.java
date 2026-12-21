@@ -1,10 +1,10 @@
 package com.phungvanlong.trektoeic.ai.retrieval;
 
+import java.util.LinkedHashMap;
+import java.util.Locale;
 import com.phungvanlong.trektoeic.ai.generation.MuseAiService;
 import com.phungvanlong.trektoeic.ai.generation.StructuredOutputSchema;
 import java.text.Normalizer;
-import java.util.LinkedHashMap;
-import java.util.Locale;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -23,19 +23,26 @@ public class QueryRewriter {
                     + "|\\bC\\u00E2u\\s*\\d+\\b|\\bQUESTION\\s*\\d+\\b");
     record Analysis(QueryClassifier.Classification classification, String query, boolean fallback) {}
 
-    private final MuseAiService contributor;
+    private final MuseAiService muse;
 
-    public QueryRewriter(@Qualifier("museContributorAiService") MuseAiService contributor) {
-        this.contributor = contributor;
+    public QueryRewriter(@Qualifier("museAiService") MuseAiService muse) {
+        this.muse = muse;
     }
 
     Analysis analyze(String original, String history) {
         String identifiers = identifierQuery(original);
         try {
-            var response = contributor.rewriteQuery(identifiers, history, original,
+            if (log.isDebugEnabled()) {
+                log.debug("Muse query rewrite request. identifiers={}, history={}, question={}",
+                        logExcerpt(identifiers), logExcerpt(history), logExcerpt(original));
+            }
+            var response = muse.rewriteQuery(identifiers, history, original,
                     StructuredOutputSchema.parametersForTask("query_rewrite"));
             var classification = QueryClassifier.parse(response);
             String query = response == null ? null : response.getRetrievalQuery();
+            log.debug("Muse query rewrite response. intent={}, categoryHint={}, retrievalQuery={}",
+                    response == null ? null : response.getIntent(),
+                    response == null ? null : response.getCategoryHint(), query);
             if (query != null && !query.isBlank() && query.length() <= 2000) {
                 boolean preserved = PROTECTED_TEXT.matcher(original).results()
                         .allMatch(match -> query.contains(match.group().strip()));
@@ -62,6 +69,11 @@ public class QueryRewriter {
             identifiers.putIfAbsent(identifier.toLowerCase(Locale.ROOT), identifier);
         }
         return String.join(" ", identifiers.values());
+    }
+
+    private static String logExcerpt(String value) {
+        if (value == null || value.length() <= 20_000) return value;
+        return value.substring(0, 20_000) + "...[truncated; chars=" + value.length() + "]";
     }
 
     private static String normalizeForComparison(String text) {

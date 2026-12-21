@@ -1,11 +1,12 @@
 package com.phungvanlong.trektoeic.attendance.repository;
 
-import com.phungvanlong.trektoeic.account.entity.Account;
+import jakarta.persistence.*;
+import jakarta.persistence.criteria.*;
 import com.phungvanlong.trektoeic.attendance.entity.AttendanceRecord;
 import com.phungvanlong.trektoeic.attendance.enums.AttendanceRecordStatus;
-import jakarta.persistence.criteria.Fetch;
 import jakarta.persistence.criteria.JoinType;
 import jakarta.persistence.criteria.Predicate;
+import com.phungvanlong.trektoeic.account.entity.Account;
 import org.springframework.data.jpa.domain.Specification;
 
 import java.time.LocalDateTime;

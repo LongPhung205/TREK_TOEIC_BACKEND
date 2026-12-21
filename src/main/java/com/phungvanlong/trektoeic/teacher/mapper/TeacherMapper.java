@@ -1,195 +1,110 @@
 package com.phungvanlong.trektoeic.teacher.mapper;
 
-import com.phungvanlong.trektoeic.account.entity.Account;
-import com.phungvanlong.trektoeic.account.entity.TeacherProfile;
-import com.phungvanlong.trektoeic.account.entity.UserProfile;
-import com.phungvanlong.trektoeic.course.entity.CourseClass;
 import com.phungvanlong.trektoeic.teacher.dto.response.HomeworkAssignmentResponse;
 import com.phungvanlong.trektoeic.teacher.dto.response.HomeworkSubmissionResponse;
 import com.phungvanlong.trektoeic.teacher.dto.response.StudentEvaluationResponse;
 import com.phungvanlong.trektoeic.teacher.dto.response.TeacherClassSummaryResponse;
 import com.phungvanlong.trektoeic.teacher.dto.response.TeacherProfileSummaryResponse;
-import com.phungvanlong.trektoeic.teacher.entity.HomeworkAssignment;
-import com.phungvanlong.trektoeic.teacher.dto.request.HomeworkTestPartRequest;
+import com.phungvanlong.trektoeic.account.entity.Account;
+import com.phungvanlong.trektoeic.account.entity.TeacherProfile;
+import com.phungvanlong.trektoeic.course.entity.CourseClass;
 import com.phungvanlong.trektoeic.teacher.dto.request.HomeworkAttachmentRequest;
+import com.phungvanlong.trektoeic.teacher.dto.request.HomeworkTestPartRequest;
+import com.phungvanlong.trektoeic.teacher.entity.HomeworkAssignment;
 import com.phungvanlong.trektoeic.teacher.entity.StudentEvaluation;
 import com.phungvanlong.trektoeic.teacher.entity.StudentHomeworkSubmission;
-import org.springframework.stereotype.Component;
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
 
-/**
- * Mapper for Teacher module entities (assignments, submissions, evaluations, profiles).
- */
-@Component
-public class TeacherMapper {
+import java.util.List;
 
-    public HomeworkAssignmentResponse toAssignmentResponse(HomeworkAssignment entity, long totalSubmissions) {
-        if (entity == null) {
-            return null;
-        }
+@Mapper(componentModel = "spring")
+public interface TeacherMapper {
 
-        String teacherName = entity.getTeacher() != null ? entity.getTeacher().getEmail() : "Giáo viên";
-        String classCode = entity.getCourseClass() != null ? entity.getCourseClass().getClassCode() : "";
+    @Mapping(target = "classId", source = "entity.courseClass.id")
+    @Mapping(target = "classCode", source = "entity.courseClass.classCode")
+    @Mapping(target = "teacherId", source = "entity.teacher.id")
+    @Mapping(target = "teacherName", expression = "java(entity.getTeacher() != null ? entity.getTeacher().getEmail() : \"Giáo viên\")")
+    @Mapping(target = "curriculumId", source = "entity.curriculumLesson.id")
+    @Mapping(target = "assignmentTypeDescription", expression = "java(entity.getAssignmentType() != null ? entity.getAssignmentType().getDescription() : \"\")")
+    @Mapping(target = "testParts", expression = "java(toTestParts(entity))")
+    @Mapping(target = "questionIds", expression = "java(entity.getQuestionIds() == null ? java.util.List.of() : entity.getQuestionIds())")
+    @Mapping(target = "attachments", expression = "java(toAttachments(entity))")
+    @Mapping(target = "statusDescription", expression = "java(entity.getStatus() != null ? entity.getStatus().getDescription() : \"\")")
+    @Mapping(target = "totalSubmissions", source = "totalSubmissions")
+    HomeworkAssignmentResponse toAssignmentResponse(HomeworkAssignment entity, long totalSubmissions);
 
-        Long classId = entity.getCourseClass() != null ? entity.getCourseClass().getId() : null;
-        Long teacherId = entity.getTeacher() != null ? entity.getTeacher().getId() : null;
-        Long curriculumId = entity.getCurriculumLesson() != null ? entity.getCurriculumLesson().getId() : null;
+    @Mapping(target = "assignmentId", source = "assignment.id")
+    @Mapping(target = "assignmentTitle", source = "assignment.title")
+    @Mapping(target = "studentId", source = "student.id")
+    @Mapping(target = "studentName", source = "student.email")
+    @Mapping(target = "studentEmail", source = "student.email")
+    @Mapping(target = "gradedById", source = "gradedBy.id")
+    @Mapping(target = "gradedByName", source = "gradedBy.email")
+    @Mapping(target = "statusDescription", expression = "java(entity.getStatus() != null ? entity.getStatus().getDescription() : \"\")")
+    HomeworkSubmissionResponse toSubmissionResponse(StudentHomeworkSubmission entity);
 
-        return HomeworkAssignmentResponse.builder()
-            .id(entity.getId())
-            .classId(classId)
-            .classCode(classCode)
-            .teacherId(teacherId)
-            .teacherName(teacherName)
-            .curriculumId(curriculumId)
-            .sessionOrder(entity.getSessionOrder())
-            .title(entity.getTitle())
-            .assignmentType(entity.getAssignmentType())
-            .assignmentTypeDescription(entity.getAssignmentType() != null ? entity.getAssignmentType().getDescription() : "")
-            .testId(entity.getTestId())
-            .testParts(entity.getTestParts() == null ? java.util.List.of() : entity.getTestParts().stream()
-                .map(part -> new HomeworkTestPartRequest(part.getTest().getId(), part.getPartNumber()))
-                .toList())
-            .questionIds(entity.getQuestionIds() == null ? java.util.List.of() : entity.getQuestionIds())
-            .attachments(entity.getAttachments() == null ? java.util.List.of() : entity.getAttachments().stream()
-                .map(file -> new HomeworkAttachmentRequest(file.getName(), file.getUrl(), file.getType()))
-                .toList())
-            .dueDate(entity.getDueDate())
-            .allowLateSubmission(entity.getAllowLateSubmission())
-            .maxScore(entity.getMaxScore())
-            .instructions(entity.getInstructions())
-            .status(entity.getStatus())
-            .statusDescription(entity.getStatus() != null ? entity.getStatus().getDescription() : "")
-            .totalSubmissions(totalSubmissions)
-            .createdAt(entity.getCreatedAt())
-            .build();
+    @Mapping(target = "classId", source = "courseClass.id")
+    @Mapping(target = "studentId", source = "student.id")
+    @Mapping(target = "studentName", source = "student.email")
+    @Mapping(target = "teacherId", source = "teacher.id")
+    @Mapping(target = "teacherName", source = "teacher.email")
+    @Mapping(target = "evaluationPeriodDescription", expression = "java(entity.getEvaluationPeriod() != null ? entity.getEvaluationPeriod().getDescription() : \"\")")
+    StudentEvaluationResponse toEvaluationResponse(StudentEvaluation entity);
+
+    @Mapping(target = "accountId", source = "account.id")
+    @Mapping(target = "email", source = "account.email")
+    @Mapping(target = "fullName", expression = "java(account.getUserProfile() != null && account.getUserProfile().getFullName() != null ? account.getUserProfile().getFullName() : account.getEmail())")
+    @Mapping(target = "avatarUrl", source = "account.userProfile.avatarUrl")
+    @Mapping(target = "teacherCode", source = "tp.teacherCode")
+    @Mapping(target = "specialization", source = "tp.specialization")
+    @Mapping(target = "toeicScore", source = "tp.toeicScore")
+    @Mapping(target = "experienceYears", source = "tp.experienceYears")
+    @Mapping(target = "certificateDetails", source = "tp.certificateDetails")
+    TeacherProfileSummaryResponse toTeacherProfileSummary(Account account, TeacherProfile tp);
+
+    @Mapping(target = "classId", source = "c.id")
+    @Mapping(target = "courseTitle", source = "c.course.courseName")
+    @Mapping(target = "targetScore", source = "c.course.targetScore")
+    @Mapping(target = "classroomName", source = "c.roomOrLink")
+    @Mapping(target = "roomOrLink", source = "c.roomOrLink")
+    @Mapping(target = "bannerUrl", expression = "java(resolveBanner(c))")
+    @Mapping(target = "currentStudents", expression = "java(safeInt(c.getCurrentStudents()))")
+    @Mapping(target = "maxStudents", expression = "java(safeInt(c.getMaxStudents()))")
+    @Mapping(target = "capacityRatePercent", expression = "java(capacityRate(c))")
+    @Mapping(target = "completedSessions", source = "completedSessions")
+    @Mapping(target = "totalSessions", expression = "java(totalSessions(c))")
+    @Mapping(target = "progressPercent", expression = "java(progressPercent(c, completedSessions))")
+    TeacherClassSummaryResponse toTeacherClassSummary(CourseClass c, int completedSessions);
+
+    default List<HomeworkTestPartRequest> toTestParts(HomeworkAssignment entity) {
+        if (entity.getTestParts() == null) return List.of();
+        return entity.getTestParts().stream()
+                .map(part -> new HomeworkTestPartRequest(part.getTest().getId(), part.getPartNumber())).toList();
     }
 
-    public HomeworkSubmissionResponse toSubmissionResponse(StudentHomeworkSubmission entity) {
-        if (entity == null) {
-            return null;
-        }
-
-        String studentName = entity.getStudent() != null ? entity.getStudent().getEmail() : "";
-        String studentEmail = entity.getStudent() != null ? entity.getStudent().getEmail() : "";
-        String gradedByName = entity.getGradedBy() != null ? entity.getGradedBy().getEmail() : null;
-
-        Long assignmentId = entity.getAssignment() != null ? entity.getAssignment().getId() : null;
-        String assignmentTitle = entity.getAssignment() != null ? entity.getAssignment().getTitle() : null;
-        Long studentId = entity.getStudent() != null ? entity.getStudent().getId() : null;
-        Long gradedById = entity.getGradedBy() != null ? entity.getGradedBy().getId() : null;
-
-        return HomeworkSubmissionResponse.builder()
-            .id(entity.getId())
-            .assignmentId(assignmentId)
-            .assignmentTitle(assignmentTitle)
-            .studentId(studentId)
-            .studentName(studentName)
-            .studentEmail(studentEmail)
-            .submissionTime(entity.getSubmissionTime())
-            .score(entity.getScore())
-            .isLate(entity.getIsLate())
-            .submissionData(entity.getSubmissionData())
-            .teacherFeedback(entity.getTeacherFeedback())
-            .gradedById(gradedById)
-            .gradedByName(gradedByName)
-            .gradedAt(entity.getGradedAt())
-            .status(entity.getStatus())
-            .statusDescription(entity.getStatus() != null ? entity.getStatus().getDescription() : "")
-            .build();
+    default List<HomeworkAttachmentRequest> toAttachments(HomeworkAssignment entity) {
+        if (entity.getAttachments() == null) return List.of();
+        return entity.getAttachments().stream()
+                .map(file -> new HomeworkAttachmentRequest(file.getName(), file.getUrl(), file.getType())).toList();
     }
 
-    public StudentEvaluationResponse toEvaluationResponse(StudentEvaluation entity) {
-        if (entity == null) {
-            return null;
-        }
-
-        String studentName = entity.getStudent() != null ? entity.getStudent().getEmail() : "";
-        String teacherName = entity.getTeacher() != null ? entity.getTeacher().getEmail() : "";
-
-        Long classId = entity.getCourseClass() != null ? entity.getCourseClass().getId() : null;
-        Long studentId = entity.getStudent() != null ? entity.getStudent().getId() : null;
-        Long teacherId = entity.getTeacher() != null ? entity.getTeacher().getId() : null;
-
-        return StudentEvaluationResponse.builder()
-            .id(entity.getId())
-            .classId(classId)
-            .studentId(studentId)
-            .studentName(studentName)
-            .teacherId(teacherId)
-            .teacherName(teacherName)
-            .evaluationPeriod(entity.getEvaluationPeriod())
-            .evaluationPeriodDescription(entity.getEvaluationPeriod() != null ? entity.getEvaluationPeriod().getDescription() : "")
-            .listeningAssessment(entity.getListeningAssessment())
-            .readingAssessment(entity.getReadingAssessment())
-            .attitudeAssessment(entity.getAttitudeAssessment())
-            .recommendedAction(entity.getRecommendedAction())
-            .evaluatedAt(entity.getEvaluatedAt())
-            .build();
+    default int safeInt(Integer value) { return value == null ? 0 : value; }
+    default int totalSessions(CourseClass courseClass) {
+        Integer total = courseClass.getCourse() != null ? courseClass.getCourse().getTotalSessions() : null;
+        return total != null ? total : 24;
     }
-
-    public TeacherProfileSummaryResponse toTeacherProfileSummary(Account account, TeacherProfile tp) {
-        if (account == null) {
-            return null;
-        }
-
-        UserProfile up = account.getUserProfile();
-
-        return TeacherProfileSummaryResponse.builder()
-            .accountId(account.getId())
-            .email(account.getEmail())
-            .fullName(up != null ? up.getFullName() : account.getEmail())
-            .avatarUrl(up != null ? up.getAvatarUrl() : null)
-            .phoneNumber(account.getPhoneNumber())
-            .teacherCode(tp != null ? tp.getTeacherCode() : null)
-            .specialization(tp != null ? tp.getSpecialization() : null)
-            .toeicScore(tp != null ? tp.getToeicScore() : null)
-            .experienceYears(tp != null ? tp.getExperienceYears() : null)
-            .certificateDetails(tp != null ? tp.getCertificateDetails() : null)
-            .build();
+    default double capacityRate(CourseClass courseClass) {
+        int max = safeInt(courseClass.getMaxStudents());
+        return max > 0 ? Math.round((safeInt(courseClass.getCurrentStudents()) * 1000.0) / max) / 10.0 : 0.0;
     }
-
-    public TeacherClassSummaryResponse toTeacherClassSummary(CourseClass c, int completedSessions) {
-        if (c == null) {
-            return null;
-        }
-
-        int max = c.getMaxStudents() != null ? c.getMaxStudents() : 0;
-        int current = c.getCurrentStudents() != null ? c.getCurrentStudents() : 0;
-        double capacityRate = max > 0 ? Math.round((current * 100.0 / max) * 10.0) / 10.0 : 0.0;
-
-        int totalSessions = (c.getCourse() != null && c.getCourse().getTotalSessions() != null)
-            ? c.getCourse().getTotalSessions()
-            : 24;
-
-        double progress = totalSessions > 0 ? Math.round((completedSessions * 100.0 / totalSessions) * 10.0) / 10.0 : 0.0;
-
-        String courseTitle = c.getCourse() != null ? c.getCourse().getCourseName() : null;
-        Integer targetScore = c.getCourse() != null ? c.getCourse().getTargetScore() : null;
-
-        String bannerUrl = (c.getBannerUrl() != null && !c.getBannerUrl().isBlank())
-            ? c.getBannerUrl()
-            : (c.getCourse() != null ? c.getCourse().getBannerUrl() : null);
-
-        return TeacherClassSummaryResponse.builder()
-            .classId(c.getId())
-            .classCode(c.getClassCode())
-            .className(c.getClassName())
-            .courseTitle(courseTitle)
-            .targetScore(targetScore)
-            .learningFormat(c.getLearningFormat())
-            .classroomName(c.getRoomOrLink())
-            .roomOrLink(c.getRoomOrLink())
-            .bannerUrl(bannerUrl)
-            .currentStudents(current)
-            .maxStudents(max)
-            .capacityRatePercent(capacityRate)
-            .completedSessions(completedSessions)
-            .totalSessions(totalSessions)
-            .progressPercent(progress)
-            .startDate(c.getStartDate())
-            .endDate(c.getEndDate())
-            .status(c.getStatus())
-            .scheduleText(c.getScheduleText())
-            .build();
+    default double progressPercent(CourseClass courseClass, int completedSessions) {
+        int total = totalSessions(courseClass);
+        return total > 0 ? Math.round((completedSessions * 1000.0) / total) / 10.0 : 0.0;
+    }
+    default String resolveBanner(CourseClass courseClass) {
+        return courseClass.getBannerUrl() != null && !courseClass.getBannerUrl().isBlank()
+                ? courseClass.getBannerUrl()
+                : courseClass.getCourse() != null ? courseClass.getCourse().getBannerUrl() : null;
     }
 }

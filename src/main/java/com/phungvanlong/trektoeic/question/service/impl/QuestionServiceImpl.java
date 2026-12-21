@@ -1,5 +1,13 @@
 package com.phungvanlong.trektoeic.question.service.impl;
 
+import lombok.*;
+import jakarta.persistence.*;
+import jakarta.persistence.criteria.*;
+import com.phungvanlong.trektoeic.question.dto.response.QuestionResponse;
+import com.phungvanlong.trektoeic.question.entity.Question;
+import com.phungvanlong.trektoeic.question.entity.QuestionPassage;
+import jakarta.persistence.criteria.Predicate;
+import lombok.RequiredArgsConstructor;
 import com.phungvanlong.trektoeic.account.entity.Account;
 import com.phungvanlong.trektoeic.account.repository.AccountRepository;
 import com.phungvanlong.trektoeic.common.exception.AppException;
@@ -8,17 +16,12 @@ import com.phungvanlong.trektoeic.question.dto.request.CreateGroupedQuestionRequ
 import com.phungvanlong.trektoeic.question.dto.request.CreateQuestionRequest;
 import com.phungvanlong.trektoeic.question.dto.request.QuestionFilterRequest;
 import com.phungvanlong.trektoeic.question.dto.request.UpdateQuestionRequest;
-import com.phungvanlong.trektoeic.question.dto.response.QuestionResponse;
-import com.phungvanlong.trektoeic.question.entity.Question;
-import com.phungvanlong.trektoeic.question.entity.QuestionPassage;
 import com.phungvanlong.trektoeic.question.mapper.QuestionMapper;
 import com.phungvanlong.trektoeic.question.repository.QuestionImportBatchRepository;
 import com.phungvanlong.trektoeic.question.repository.QuestionPassageRepository;
 import com.phungvanlong.trektoeic.question.repository.QuestionRepository;
 import com.phungvanlong.trektoeic.question.repository.ToeicTestRepository;
 import com.phungvanlong.trektoeic.question.service.QuestionService;
-import jakarta.persistence.criteria.Predicate;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -185,10 +188,14 @@ public class QuestionServiceImpl implements QuestionService {
         Question question = questionRepository.findByIdAndIsDeletedFalse(id)
                 .orElseThrow(() -> new AppException(ErrorCode.QUESTION_NOT_FOUND));
 
-        QuestionPassage passage = null;
+        // Keep the existing group when an edit request omits passageId. The
+        // question editor updates question content and does not edit grouping.
+        QuestionPassage passage = question.getPassage();
+        Long passageId = passage != null ? passage.getId() : null;
         if (req.getPassageId() != null) {
             passage = passageRepository.findByIdAndIsDeletedFalse(req.getPassageId())
                     .orElseThrow(() -> new AppException(ErrorCode.PASSAGE_NOT_FOUND));
+            passageId = passage.getId();
         }
 
         validateQuestionRules(
@@ -202,7 +209,7 @@ public class QuestionServiceImpl implements QuestionService {
                 req.getOptionD(),
                 req.getCorrectOption(),
                 req.getExplanation(),
-                req.getPassageId(),
+                passageId,
                 passage
         );
 

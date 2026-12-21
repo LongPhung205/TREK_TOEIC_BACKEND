@@ -1,5 +1,7 @@
 package com.phungvanlong.trektoeic.security.jwt;
 
+import lombok.*;
+import lombok.RequiredArgsConstructor;
 import com.phungvanlong.trektoeic.account.enums.RoleType;
 import com.phungvanlong.trektoeic.auth.cookie.AuthCookieFactory;
 import com.phungvanlong.trektoeic.auth.service.TokenBlacklistService;
@@ -10,7 +12,6 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.Cookie;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -24,12 +25,8 @@ import java.util.Set;
 
 /**
  * Filter intercepting incoming HTTP requests to validate JWT token.
- * Executes 4 mandatory steps strictly in order according to jwt-spring-angular
- * skill:
- * 1. Check Redis Blacklist (O(1))
- * 2. Parse & verify JWT signature
- * 3. Validate tokenType == "ACCESS" (reject Refresh Tokens used as auth tokens)
- * 4. Build UserPrincipal from claims (ZERO DB hit on every API request)
+ * Verifies the JWT once, checks the Access Token type, JTI blacklist, account
+ * version and device session, then builds the principal without a DB lookup.
  */
 @Slf4j
 @Component
@@ -59,18 +56,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         String jwt = getJwtFromRequest(request);
 
         if (StringUtils.hasText(jwt)) {
-            // BƯỚC 1: Check blacklist Redis - chặn token đã bị thu hồi khi logout
-            if (tokenBlacklistService.isAccessTokenBlacklisted(jwt)) {
-                log.warn("Access token in request is revoked/blacklisted: URI={}", request.getRequestURI());
-                filterChain.doFilter(request, response);
-                return;
-            }
-
-            // BƯỚC 2: Parse & xác thực chữ ký JWT
+            // Parse and verify once; the signed JTI is then used for blacklist lookup.
             Claims claims = tokenProvider.extractClaims(jwt);
 
             if (claims != null) {
-                // BƯỚC 3: BẮT BUỘC - Chặn Refresh Token dùng nhầm làm Access Token
                 String tokenType = claims.get("tokenType", String.class);
                 if (!"ACCESS".equalsIgnoreCase(tokenType)) {
                     log.warn("Blocked non-ACCESS token in auth filter: URI={}, tokenType={}",
@@ -79,18 +68,26 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     return;
                 }
 
-                String email = claims.getSubject();
-                Number userIdNum = claims.get("userId", Number.class);
+                Long userId = parseUserId(claims.getSubject());
+                String email = claims.get("email", String.class);
                 String roleStr = claims.get("role", String.class);
+                String jti = claims.getId();
 
-                if (userIdNum != null && email != null && roleStr != null) {
-                    Long userId = userIdNum.longValue();
+                if (userId == null || email == null || roleStr == null || !StringUtils.hasText(jti)) {
+                    log.warn("Rejected legacy or incomplete access token: URI={}", request.getRequestURI());
+                } else if (tokenBlacklistService.isAccessTokenBlacklisted(jti)) {
+                    log.warn("Access token JTI is revoked: URI={}, jti={}", request.getRequestURI(), jti);
+                } else {
                     Number tokenVersionClaim = claims.get("tokenVersion", Number.class);
                     long tokenVersion = tokenVersionClaim == null ? 0 : tokenVersionClaim.longValue();
+                    Number sessionIdClaim = claims.get("sessionId", Number.class);
+                    Long sessionId = sessionIdClaim == null ? null : sessionIdClaim.longValue();
                     if (!tokenBlacklistService.isAccountAccessTokenVersionCurrent(userId, tokenVersion)) {
                         log.warn("Rejected access token from a revoked account session: userId={}", userId);
+                    } else if (sessionId != null && tokenBlacklistService.isSessionAccessRevoked(sessionId)) {
+                        log.warn("Rejected access token from a revoked device session: userId={}, sessionId={}", userId, sessionId);
                     } else {
-                        // BƯỚC 4: Xây dựng UserPrincipal từ claims - không truy vấn DB
+                        // Build UserPrincipal from claims without querying the DB.
                         try {
                             RoleType role = RoleType.valueOf(roleStr);
                             UserPrincipal principal = UserPrincipal.create(userId, email, role);
@@ -107,6 +104,15 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    private Long parseUserId(String subject) {
+        if (!StringUtils.hasText(subject)) return null;
+        try {
+            return Long.parseLong(subject);
+        } catch (NumberFormatException ex) {
+            return null;
+        }
     }
 
     private String getJwtFromRequest(HttpServletRequest request) {

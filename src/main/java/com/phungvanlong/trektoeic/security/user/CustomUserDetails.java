@@ -1,9 +1,10 @@
 package com.phungvanlong.trektoeic.security.user;
 
-import com.phungvanlong.trektoeic.account.entity.Account;
-import com.phungvanlong.trektoeic.account.enums.AccountStatus;
+import lombok.*;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
+import com.phungvanlong.trektoeic.account.entity.Account;
+import com.phungvanlong.trektoeic.account.enums.AccountStatus;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;

@@ -31,6 +31,9 @@ public interface ExamAttemptRepository extends JpaRepository<ExamAttempt, Long> 
 
     List<ExamAttempt> findByAccountIdAndStatus(Long accountId, AttemptStatus status);
 
+    List<ExamAttempt> findByAccount_IdAndStatusAndModeAndTotalScoreNotNullOrderBySubmittedAtAsc(
+            Long accountId, AttemptStatus status, AttemptMode mode);
+
     Optional<ExamAttempt> findFirstByAccount_IdAndModeAndStatusAndSubmittedAtIsNotNullOrderBySubmittedAtDesc(
             Long accountId, AttemptMode mode, AttemptStatus status);
 

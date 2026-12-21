@@ -1,10 +1,11 @@
 package com.phungvanlong.trektoeic.student.dto;
 
+import lombok.*;
 import com.phungvanlong.trektoeic.live.dto.response.RoomRecordingResponse;
 import com.phungvanlong.trektoeic.schedule.dto.response.ScheduledSessionResponse;
+import java.util.List;
 import lombok.Builder;
 import lombok.Value;
-import java.util.List;
 
 @Value
 @Builder

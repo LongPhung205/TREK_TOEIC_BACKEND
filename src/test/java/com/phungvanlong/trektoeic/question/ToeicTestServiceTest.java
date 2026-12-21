@@ -1,5 +1,13 @@
 package com.phungvanlong.trektoeic.question;
 
+import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.*;
+import com.phungvanlong.trektoeic.question.dto.response.ToeicTestDetailResponse;
+import com.phungvanlong.trektoeic.question.dto.response.ToeicTestResponse;
+import com.phungvanlong.trektoeic.question.entity.Question;
+import com.phungvanlong.trektoeic.question.entity.QuestionPassage;
+import com.phungvanlong.trektoeic.question.entity.TestQuestion;
+import com.phungvanlong.trektoeic.question.entity.ToeicTest;
 import com.phungvanlong.trektoeic.account.entity.Account;
 import com.phungvanlong.trektoeic.account.repository.AccountRepository;
 import com.phungvanlong.trektoeic.common.exception.AppException;
@@ -11,12 +19,6 @@ import com.phungvanlong.trektoeic.question.dto.request.RandomTestGenerateRequest
 import com.phungvanlong.trektoeic.question.dto.request.RejectTestRequest;
 import com.phungvanlong.trektoeic.question.dto.request.ReorderTestQuestionsRequest;
 import com.phungvanlong.trektoeic.question.dto.request.ToeicTestFilterRequest;
-import com.phungvanlong.trektoeic.question.dto.response.ToeicTestDetailResponse;
-import com.phungvanlong.trektoeic.question.dto.response.ToeicTestResponse;
-import com.phungvanlong.trektoeic.question.entity.Question;
-import com.phungvanlong.trektoeic.question.entity.QuestionPassage;
-import com.phungvanlong.trektoeic.question.entity.TestQuestion;
-import com.phungvanlong.trektoeic.question.entity.ToeicTest;
 import com.phungvanlong.trektoeic.question.enums.DifficultyLevel;
 import com.phungvanlong.trektoeic.question.enums.TestStatus;
 import com.phungvanlong.trektoeic.question.enums.TestType;
@@ -71,7 +73,7 @@ class ToeicTestServiceTest {
     private AccountRepository accountRepository;
 
     @Spy
-    private QuestionMapper questionMapper = new QuestionMapper();
+    private QuestionMapper questionMapper = org.mapstruct.factory.Mappers.getMapper(QuestionMapper.class);
 
     @InjectMocks
     private ToeicTestServiceImpl testService;

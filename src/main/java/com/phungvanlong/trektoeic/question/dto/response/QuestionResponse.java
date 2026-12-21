@@ -1,11 +1,12 @@
 package com.phungvanlong.trektoeic.question.dto.response;
 
-import com.phungvanlong.trektoeic.question.enums.DifficultyLevel;
+import lombok.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import com.phungvanlong.trektoeic.question.enums.DifficultyLevel;
 
 import java.time.LocalDateTime;
 

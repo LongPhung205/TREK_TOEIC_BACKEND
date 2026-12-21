@@ -11,6 +11,8 @@ import java.time.LocalDateTime;
 
 public interface AdminAttendanceService {
 
+    AttendanceRecordDetailResponse toRecordDetail(com.phungvanlong.trektoeic.attendance.entity.AttendanceRecord record);
+
     /**
      * Giám sát chấm công toàn trung tâm với bộ lọc linh hoạt (CC04).
      */
@@ -44,6 +46,7 @@ public interface AdminAttendanceService {
     byte[] exportAttendanceReportExcel(
             Long campusId,
             Long teacherId,
+            AttendanceRecordStatus status,
             LocalDateTime fromTime,
             LocalDateTime toTime
     );

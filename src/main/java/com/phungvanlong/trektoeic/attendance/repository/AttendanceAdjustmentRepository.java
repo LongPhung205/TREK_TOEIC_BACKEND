@@ -1,8 +1,8 @@
 package com.phungvanlong.trektoeic.attendance.repository;
 
+import jakarta.persistence.*;
 import com.phungvanlong.trektoeic.attendance.entity.AttendanceAdjustment;
 import com.phungvanlong.trektoeic.attendance.enums.ApprovalStatus;
-import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;

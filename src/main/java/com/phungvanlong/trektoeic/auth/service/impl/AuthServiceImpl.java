@@ -1,5 +1,7 @@
 package com.phungvanlong.trektoeic.auth.service.impl;
 
+import lombok.*;
+import lombok.RequiredArgsConstructor;
 import com.phungvanlong.trektoeic.account.entity.Account;
 import com.phungvanlong.trektoeic.account.entity.AccountIdentity;
 import com.phungvanlong.trektoeic.account.entity.Role;
@@ -47,7 +49,6 @@ import com.phungvanlong.trektoeic.common.util.SecurityUtils;
 import com.phungvanlong.trektoeic.security.jwt.JwtTokenProvider;
 import io.jsonwebtoken.Claims;
 import jakarta.servlet.http.HttpServletResponse;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.i18n.LocaleContextHolder;
@@ -310,16 +311,17 @@ public class AuthServiceImpl implements AuthService {
         account.setLastLoginAt(LocalDateTime.now());
         account.setLastLoginIp(clientIp);
         accountRepository.saveAndFlush(account);
-        String accessToken = tokenProvider.generateAccessToken(account.getId(), account.getEmail(), account.getRole().getRoleCode(),
-                tokenBlacklistService.getAccountAccessTokenVersion(account.getId()));
-        String refreshToken = tokenProvider.generateRefreshToken(account.getEmail(), rememberMe);
+        String refreshToken = tokenProvider.generateRefreshToken(account.getId(), rememberMe);
+        String refreshTokenJti = tokenProvider.extractTokenId(refreshToken);
         long refreshTtl = rememberMe ? tokenProvider.getRememberMeRefreshTokenExpirationInMs() : tokenProvider.getRefreshTokenExpirationInMs();
-        tokenBlacklistService.saveRefreshToken(account.getEmail(), refreshToken, refreshTtl);
+        tokenBlacklistService.saveRefreshToken(account.getEmail(), refreshTokenJti, refreshTtl);
         AccountSession session = AccountSession.builder().account(account).refreshTokenHash(SecurityUtils.hashSha256(refreshToken))
                 .deviceName(userAgent != null ? (userAgent.length() > 100 ? userAgent.substring(0, 100) : userAgent) : "Unknown")
                 .ipAddress(clientIp != null ? clientIp : "127.0.0.1").lastActiveAt(LocalDateTime.now())
                 .expiresAt(LocalDateTime.now().plusSeconds(refreshTtl / 1000)).isRevoked(false).build();
-        accountSessionRepository.save(session);
+        accountSessionRepository.saveAndFlush(session);
+        String accessToken = tokenProvider.generateAccessToken(account.getId(), account.getEmail(), account.getRole().getRoleCode(),
+                tokenBlacklistService.getAccountAccessTokenVersion(account.getId()), session.getId());
         UserProfile profile = userProfileRepository.findById(account.getId()).orElse(null);
         StudentProfile studentProfile = studentProfileRepository.findById(account.getId()).orElse(null);
         AuthResponse auth = AuthResponse.builder().accessToken(accessToken).refreshToken(refreshToken).tokenType("Bearer")
@@ -340,50 +342,54 @@ public class AuthServiceImpl implements AuthService {
             throw new AppException(ErrorCode.TOKEN_INVALID);
         }
 
-        String emailFromToken = claims.getSubject();
+        Long userIdFromToken = parseUserIdSubject(claims.getSubject());
+        if (userIdFromToken == null) {
+            // Existing refresh tokens use email as sub; require a fresh sign-in after this token format change.
+            throw new AppException(ErrorCode.TOKEN_INVALID);
+        }
+        String oldRefreshTokenJti = claims.getId();
+        if (!StringUtils.hasText(oldRefreshTokenJti)) {
+            throw new AppException(ErrorCode.TOKEN_INVALID);
+        }
         boolean rememberMe = claims.getIssuedAt() != null && claims.getExpiration() != null
                 && claims.getExpiration().getTime() - claims.getIssuedAt().getTime()
                 > tokenProvider.getRefreshTokenExpirationInMs();
 
         String oldHash = SecurityUtils.hashSha256(oldRefreshToken);
         AccountSession oldSession = accountSessionRepository.findByRefreshTokenHashAndIsRevokedFalse(oldHash)
-                .filter(session -> session.getAccount().getEmail().equalsIgnoreCase(emailFromToken))
+                .filter(session -> session.getAccount().getId().equals(userIdFromToken))
                 .orElseThrow(() -> new AppException(ErrorCode.TOKEN_EXPIRED));
 
         // BƯỚC 2: Kiểm tra nguồn tin cậy trên Redis
-        String emailFromRedis = tokenBlacklistService.getRefreshTokenEmail(oldRefreshToken);
-        if (emailFromRedis == null || !emailFromRedis.equals(emailFromToken)) {
-            log.warn("Refresh token replay attack or expired token detected for email {}", emailFromToken);
+        String emailFromRedis = tokenBlacklistService.getRefreshTokenEmail(oldRefreshTokenJti);
+        if (emailFromRedis == null) {
+            log.warn("Refresh token replay attack or expired token detected for userId {}", userIdFromToken);
             throw new AppException(ErrorCode.TOKEN_EXPIRED);
         }
 
+        Account account = accountRepository.findById(userIdFromToken)
+                .filter(candidate -> candidate.getEmail().equalsIgnoreCase(emailFromRedis))
+                .orElseThrow(() -> new AppException(ErrorCode.TOKEN_EXPIRED));
+
         // BƯỚC 3: Xóa token cũ ngay lập tức (Refresh Token Rotation)
-        tokenBlacklistService.deleteRefreshToken(oldRefreshToken);
+        tokenBlacklistService.deleteRefreshToken(oldRefreshTokenJti);
 
         oldSession.setRevoked(true);
         accountSessionRepository.save(oldSession);
+        tokenBlacklistService.revokeSessionAccess(oldSession.getId(), tokenProvider.getAccessTokenExpirationInMs());
 
-        // BƯỚC 4: Load thông tin người dùng và cấp cặp token mới
-        Account account = accountRepository.findByEmail(emailFromToken)
-                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
-
+        // BƯỚC 4: Cấp cặp token mới
         if (account.getStatusAccount() != AccountStatus.ACTIVE) {
             throw new AppException(ErrorCode.ACCOUNT_BANNED);
         }
 
-        String newAccessToken = tokenProvider.generateAccessToken(
-                account.getId(),
-                account.getEmail(),
-                account.getRole().getRoleCode(),
-                tokenBlacklistService.getAccountAccessTokenVersion(account.getId())
-        );
-
-        String newRefreshToken = tokenProvider.generateRefreshToken(account.getEmail(), rememberMe);
+        String newRefreshToken = tokenProvider.generateRefreshToken(account.getId(), rememberMe);
+        String newRefreshTokenJti = tokenProvider.extractTokenId(newRefreshToken);
         long refreshTtl = rememberMe
                 ? tokenProvider.getRememberMeRefreshTokenExpirationInMs()
                 : tokenProvider.getRefreshTokenExpirationInMs();
 
-        tokenBlacklistService.saveRefreshToken(account.getEmail(), newRefreshToken, refreshTtl);
+        tokenBlacklistService.saveRefreshToken(account.getEmail(), newRefreshTokenJti, refreshTtl);
 
         String newHash = SecurityUtils.hashSha256(newRefreshToken);
         AccountSession newSession = AccountSession.builder()
@@ -395,7 +401,14 @@ public class AuthServiceImpl implements AuthService {
                 .expiresAt(LocalDateTime.now().plusSeconds(refreshTtl / 1000))
                 .isRevoked(false)
                 .build();
-        accountSessionRepository.save(newSession);
+        accountSessionRepository.saveAndFlush(newSession);
+        String newAccessToken = tokenProvider.generateAccessToken(
+                account.getId(),
+                account.getEmail(),
+                account.getRole().getRoleCode(),
+                tokenBlacklistService.getAccountAccessTokenVersion(account.getId()),
+                newSession.getId()
+        );
 
         UserProfile profile = userProfileRepository.findById(account.getId()).orElse(null);
         StudentProfile studentProfile = studentProfileRepository.findById(account.getId()).orElse(null);
@@ -417,19 +430,27 @@ public class AuthServiceImpl implements AuthService {
         try {
         // 1. Đưa Access Token vào Redis blacklist với thời gian sống còn lại
         if (StringUtils.hasText(accessToken)) {
-            long remainingTtl = tokenProvider.getRemainingTtl(accessToken);
-            tokenBlacklistService.blacklistAccessToken(accessToken, remainingTtl);
-            log.info("Blacklisted access token on logout with remaining TTL {}ms", remainingTtl);
+            Claims accessClaims = tokenProvider.extractClaims(accessToken);
+            String jti = accessClaims != null ? accessClaims.getId() : null;
+            long remainingTtl = tokenProvider.getRemainingTtl(accessClaims);
+            if (StringUtils.hasText(jti) && remainingTtl > 0) {
+                tokenBlacklistService.blacklistAccessToken(jti, remainingTtl);
+                log.info("Blacklisted Access Token JTI on logout with remaining TTL {}ms", remainingTtl);
+            }
         }
 
         // 2. Xóa Refresh Token trên Redis và đánh dấu thu hồi trong DB session
         if (StringUtils.hasText(refreshToken)) {
-            tokenBlacklistService.deleteRefreshToken(refreshToken);
+            String refreshTokenJti = tokenProvider.extractTokenId(refreshToken);
+            if (StringUtils.hasText(refreshTokenJti)) {
+                tokenBlacklistService.deleteRefreshToken(refreshTokenJti);
+            }
             String refreshHash = SecurityUtils.hashSha256(refreshToken);
             accountSessionRepository.findByRefreshTokenHashAndIsRevokedFalse(refreshHash)
                     .ifPresent(session -> {
                         session.setRevoked(true);
                         accountSessionRepository.save(session);
+                        tokenBlacklistService.revokeSessionAccess(session.getId(), tokenProvider.getAccessTokenExpirationInMs());
                     });
             log.info("Revoked refresh token on logout");
         }
@@ -455,6 +476,15 @@ public class AuthServiceImpl implements AuthService {
     private void clearAuthenticationCookies(HttpServletResponse response) {
         response.addHeader("Set-Cookie", AuthCookieFactory.expire(AuthCookieFactory.ACCESS_COOKIE, authCookieSecure).toString());
         response.addHeader("Set-Cookie", AuthCookieFactory.expire(AuthCookieFactory.REFRESH_COOKIE, authCookieSecure).toString());
+    }
+
+    private Long parseUserIdSubject(String subject) {
+        if (!StringUtils.hasText(subject)) return null;
+        try {
+            return Long.parseLong(subject);
+        } catch (NumberFormatException ex) {
+            return null;
+        }
     }
 
     @Override

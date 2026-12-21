@@ -1,20 +1,22 @@
 package com.phungvanlong.trektoeic.live.controller;
 
-import com.phungvanlong.trektoeic.common.dto.ApiResponse;
-import com.phungvanlong.trektoeic.common.exception.AppException;
-import com.phungvanlong.trektoeic.common.exception.ErrorCode;
-import com.phungvanlong.trektoeic.common.util.SecurityUtils;
+import lombok.*;
+import org.springframework.web.bind.annotation.*;
 import com.phungvanlong.trektoeic.live.dto.response.LiveTokenResponse;
-import com.phungvanlong.trektoeic.live.service.LiveTokenService;
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import com.phungvanlong.trektoeic.common.dto.ApiResponse;
+import com.phungvanlong.trektoeic.common.exception.AppException;
+import com.phungvanlong.trektoeic.common.exception.ErrorCode;
+import com.phungvanlong.trektoeic.common.util.SecurityUtils;
+import com.phungvanlong.trektoeic.live.service.LiveTokenService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.ResponseEntity;
 
 @Slf4j
 @RestController

@@ -1,5 +1,10 @@
 package com.phungvanlong.trektoeic.teacher.service;
 
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.*;
+import com.phungvanlong.trektoeic.teacher.dto.response.HomeworkAssignmentResponse;
+import com.phungvanlong.trektoeic.teacher.dto.response.HomeworkSubmissionResponse;
 import com.phungvanlong.trektoeic.account.entity.Account;
 import com.phungvanlong.trektoeic.account.enums.RoleType;
 import com.phungvanlong.trektoeic.account.repository.AccountRepository;
@@ -13,8 +18,6 @@ import com.phungvanlong.trektoeic.enrollment.entity.CourseEnrollment;
 import com.phungvanlong.trektoeic.teacher.dto.request.CreateHomeworkRequest;
 import com.phungvanlong.trektoeic.teacher.dto.request.GradeSubmissionRequest;
 import com.phungvanlong.trektoeic.teacher.dto.request.SubmitHomeworkRequest;
-import com.phungvanlong.trektoeic.teacher.dto.response.HomeworkAssignmentResponse;
-import com.phungvanlong.trektoeic.teacher.dto.response.HomeworkSubmissionResponse;
 import com.phungvanlong.trektoeic.teacher.entity.HomeworkAssignment;
 import com.phungvanlong.trektoeic.teacher.entity.StudentHomeworkSubmission;
 import com.phungvanlong.trektoeic.teacher.enums.AssignmentStatus;
@@ -68,7 +71,7 @@ class HomeworkServiceTest {
     private CurriculumLessonRepository curriculumLessonRepository;
 
     @Spy
-    private TeacherMapper teacherMapper = new TeacherMapper();
+    private TeacherMapper teacherMapper = org.mapstruct.factory.Mappers.getMapper(TeacherMapper.class);
 
     @InjectMocks
     private HomeworkServiceImpl homeworkService;

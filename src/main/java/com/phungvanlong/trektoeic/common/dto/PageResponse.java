@@ -1,11 +1,12 @@
 package com.phungvanlong.trektoeic.common.dto;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
+import lombok.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import org.springframework.data.domain.Page;
 
 import java.util.Collections;

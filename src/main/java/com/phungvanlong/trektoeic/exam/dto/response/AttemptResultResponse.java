@@ -1,11 +1,12 @@
 package com.phungvanlong.trektoeic.exam.dto.response;
 
-import com.phungvanlong.trektoeic.exam.enums.AttemptMode;
-import com.phungvanlong.trektoeic.exam.enums.AttemptStatus;
+import lombok.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import com.phungvanlong.trektoeic.exam.enums.AttemptMode;
+import com.phungvanlong.trektoeic.exam.enums.AttemptStatus;
 
 import java.time.LocalDateTime;
 import java.util.List;

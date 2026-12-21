@@ -1,12 +1,13 @@
 package com.phungvanlong.trektoeic.enrollment.dto.response;
 
-import com.phungvanlong.trektoeic.course.enums.LearningFormat;
-import com.phungvanlong.trektoeic.enrollment.enums.EnrollmentStatus;
+import lombok.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import com.phungvanlong.trektoeic.course.enums.LearningFormat;
+import com.phungvanlong.trektoeic.enrollment.enums.EnrollmentStatus;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;

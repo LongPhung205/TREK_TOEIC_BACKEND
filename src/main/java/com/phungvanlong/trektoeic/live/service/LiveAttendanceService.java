@@ -1,20 +1,21 @@
 package com.phungvanlong.trektoeic.live.service;
 
-import com.phungvanlong.trektoeic.account.entity.Account;
-import com.phungvanlong.trektoeic.account.repository.AccountRepository;
+import lombok.*;
 import com.phungvanlong.trektoeic.attendance.entity.ClassAttendance;
 import com.phungvanlong.trektoeic.attendance.enums.AttendanceStatus;
+import com.phungvanlong.trektoeic.live.entity.LiveRoom;
+import com.phungvanlong.trektoeic.live.entity.RoomParticipant;
+import lombok.RequiredArgsConstructor;
+import com.phungvanlong.trektoeic.account.entity.Account;
+import com.phungvanlong.trektoeic.account.repository.AccountRepository;
 import com.phungvanlong.trektoeic.attendance.repository.ClassAttendanceRepository;
 import com.phungvanlong.trektoeic.enrollment.entity.CourseEnrollment;
 import com.phungvanlong.trektoeic.enrollment.enums.AcademicStatus;
 import com.phungvanlong.trektoeic.enrollment.enums.RiskWarningLevel;
 import com.phungvanlong.trektoeic.enrollment.repository.CourseEnrollmentRepository;
-import com.phungvanlong.trektoeic.live.entity.LiveRoom;
-import com.phungvanlong.trektoeic.live.entity.RoomParticipant;
 import com.phungvanlong.trektoeic.live.repository.RoomParticipantRepository;
 import com.phungvanlong.trektoeic.schedule.entity.ScheduledSession;
 import com.phungvanlong.trektoeic.schedule.repository.ScheduledSessionRepository;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

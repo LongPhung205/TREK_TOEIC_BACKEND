@@ -104,6 +104,7 @@ public interface ScheduledSessionRepository extends JpaRepository<ScheduledSessi
         WHERE s.teacher.id = :teacherId
           AND s.sessionDate BETWEEN :startDate AND :endDate
           AND s.isDeleted = false
+          AND c.isDeleted = false
         ORDER BY s.sessionDate ASC, s.startTime ASC
     """)
     List<ScheduledSession> findTeacherSessionsBetween(

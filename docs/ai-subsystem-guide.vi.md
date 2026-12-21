@@ -297,7 +297,7 @@ Ví dụ fallback với 50 câu đúng: `round(5 + 4.9 × 50) = 250`. Tuy nhiên
 | `RAG_ADVANCED_RETRIEVAL_ENABLED` / `rag.retrieval.advanced-enabled` | Chọn hybrid hay vector-only | dev `true`, prod `false` |
 | `COHERE_EMBEDDING_MODEL` | Model embedding tài liệu/query | `embed-v4.0` |
 | `COHERE_RERANK_MODEL` | Model reranker | `rerank-v5.0-fast` |
-| `MUSE_API_MODEL`, `MUSE_CONTRIBUTOR_MODEL` | Model trả lời và model tác vụ phụ | cấu hình theo environment |
+| `MUSE_API_MODEL`, `MUSE_API_TIMEOUT_SECONDS` | Model và timeout dùng chung cho trả lời, QueryRewriter, clarification, ingestion | `muse-spark-1.3`, `90` giây |
 
 Đổi Cohere embedding model/dimension cần re-embed corpus tương ứng; chỉ đổi tên model không chuyển đổi vectors cũ.
 

@@ -1,14 +1,18 @@
 package com.phungvanlong.trektoeic.teacher.service;
 
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.*;
+import com.phungvanlong.trektoeic.teacher.dto.response.StudentAnalyticsResponse;
+import com.phungvanlong.trektoeic.teacher.dto.response.StudentEvaluationResponse;
 import com.phungvanlong.trektoeic.account.entity.Account;
 import com.phungvanlong.trektoeic.account.repository.AccountRepository;
 import com.phungvanlong.trektoeic.course.entity.CourseClass;
 import com.phungvanlong.trektoeic.course.repository.CourseClassRepository;
 import com.phungvanlong.trektoeic.enrollment.entity.CourseEnrollment;
 import com.phungvanlong.trektoeic.enrollment.repository.CourseEnrollmentRepository;
+import com.phungvanlong.trektoeic.exam.repository.ExamAnswerRepository;
 import com.phungvanlong.trektoeic.teacher.dto.request.CreateEvaluationRequest;
-import com.phungvanlong.trektoeic.teacher.dto.response.StudentAnalyticsResponse;
-import com.phungvanlong.trektoeic.teacher.dto.response.StudentEvaluationResponse;
 import com.phungvanlong.trektoeic.teacher.entity.StudentEvaluation;
 import com.phungvanlong.trektoeic.teacher.enums.EvaluationPeriod;
 import com.phungvanlong.trektoeic.teacher.repository.StudentEvaluationRepository;
@@ -50,8 +54,11 @@ class StudentAnalyticsServiceTest {
     @Mock
     private StudentHomeworkSubmissionRepository studentHomeworkSubmissionRepository;
 
+    @Mock
+    private ExamAnswerRepository examAnswerRepository;
+
     @Spy
-    private TeacherMapper teacherMapper = new TeacherMapper();
+    private TeacherMapper teacherMapper = org.mapstruct.factory.Mappers.getMapper(TeacherMapper.class);
 
     @InjectMocks
     private StudentAnalyticsServiceImpl studentAnalyticsService;
@@ -86,6 +93,8 @@ class StudentAnalyticsServiceTest {
         when(courseEnrollmentRepository.findByCourseClassIdAndAccountIdAndIsDeletedFalse(100L, 50L))
                 .thenReturn(Optional.of(enrollment));
         when(studentHomeworkSubmissionRepository.findByStudentIdAndIsDeletedFalseOrderBySubmissionTimeDesc(50L))
+                .thenReturn(List.of());
+        when(examAnswerRepository.findByStudentIdAndAttemptStatusAndMode(any(), any(), any()))
                 .thenReturn(List.of());
         when(studentEvaluationRepository.findByCourseClassIdAndStudentIdAndIsDeletedFalseOrderByEvaluatedAtDesc(100L, 50L))
                 .thenReturn(List.of());

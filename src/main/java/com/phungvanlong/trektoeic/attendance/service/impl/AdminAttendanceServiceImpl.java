@@ -1,21 +1,14 @@
 package com.phungvanlong.trektoeic.attendance.service.impl;
 
-import com.phungvanlong.trektoeic.account.entity.Account;
-import com.phungvanlong.trektoeic.account.repository.AccountRepository;
+import lombok.*;
+import org.apache.poi.ss.usermodel.*;
 import com.phungvanlong.trektoeic.attendance.dto.response.AttendanceAdjustmentResponse;
 import com.phungvanlong.trektoeic.attendance.dto.response.AttendanceRecordDetailResponse;
 import com.phungvanlong.trektoeic.attendance.entity.AttendanceAdjustment;
 import com.phungvanlong.trektoeic.attendance.entity.AttendanceRecord;
 import com.phungvanlong.trektoeic.attendance.enums.ApprovalStatus;
 import com.phungvanlong.trektoeic.attendance.enums.AttendanceRecordStatus;
-import com.phungvanlong.trektoeic.attendance.mapper.AttendanceMapper;
-import com.phungvanlong.trektoeic.attendance.repository.AttendanceAdjustmentRepository;
-import com.phungvanlong.trektoeic.attendance.repository.AttendanceRecordRepository;
-import com.phungvanlong.trektoeic.attendance.service.AdminAttendanceService;
-import com.phungvanlong.trektoeic.common.exception.AppException;
-import com.phungvanlong.trektoeic.common.exception.ErrorCode;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.FillPatternType;
@@ -26,6 +19,15 @@ import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.VerticalAlignment;
 import org.apache.poi.ss.usermodel.Workbook;
+import com.phungvanlong.trektoeic.account.entity.Account;
+import com.phungvanlong.trektoeic.account.repository.AccountRepository;
+import com.phungvanlong.trektoeic.attendance.mapper.AttendanceMapper;
+import com.phungvanlong.trektoeic.attendance.repository.AttendanceAdjustmentRepository;
+import com.phungvanlong.trektoeic.attendance.repository.AttendanceRecordRepository;
+import com.phungvanlong.trektoeic.attendance.service.AdminAttendanceService;
+import com.phungvanlong.trektoeic.common.exception.AppException;
+import com.phungvanlong.trektoeic.common.exception.ErrorCode;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -49,6 +51,11 @@ import java.util.List;
 @RequiredArgsConstructor
 @Slf4j
 public class AdminAttendanceServiceImpl implements AdminAttendanceService {
+
+    @Override
+    public AttendanceRecordDetailResponse toRecordDetail(AttendanceRecord record) {
+        return mapToRecordDetailResponse(record);
+    }
 
     private final AttendanceRecordRepository attendanceRecordRepository;
     private final AttendanceAdjustmentRepository adjustmentRepository;
@@ -163,9 +170,10 @@ public class AdminAttendanceServiceImpl implements AdminAttendanceService {
     public byte[] exportAttendanceReportExcel(
             Long campusId,
             Long teacherId,
+            AttendanceRecordStatus status,
             LocalDateTime fromTime,
             LocalDateTime toTime) {
-        Specification<AttendanceRecord> spec = AttendanceRecordSpecification.filter(campusId, teacherId, null, fromTime,
+        Specification<AttendanceRecord> spec = AttendanceRecordSpecification.filter(campusId, teacherId, status, fromTime,
                 toTime);
         List<AttendanceRecord> records = attendanceRecordRepository.findAll(spec,
                 Sort.by(Sort.Direction.DESC, CHECK_IN_TIME));

@@ -1,13 +1,14 @@
 package com.phungvanlong.trektoeic.account.dto.response;
 
-import com.phungvanlong.trektoeic.account.enums.AccountStatus;
-import com.phungvanlong.trektoeic.account.enums.Gender;
-import com.phungvanlong.trektoeic.account.enums.RoleType;
+import lombok.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import com.phungvanlong.trektoeic.account.enums.AccountStatus;
+import com.phungvanlong.trektoeic.account.enums.Gender;
+import com.phungvanlong.trektoeic.account.enums.RoleType;
 
 import java.time.LocalDateTime;
 

@@ -1,8 +1,9 @@
 package com.phungvanlong.trektoeic.live.config;
 
+import lombok.*;
+import lombok.RequiredArgsConstructor;
 import io.livekit.server.RoomServiceClient;
 import io.livekit.server.WebhookReceiver;
-import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 

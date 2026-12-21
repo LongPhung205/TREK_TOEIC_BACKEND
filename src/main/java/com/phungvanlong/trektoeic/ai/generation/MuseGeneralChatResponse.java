@@ -1,5 +1,6 @@
 package com.phungvanlong.trektoeic.ai.generation;
 
+import lombok.*;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 

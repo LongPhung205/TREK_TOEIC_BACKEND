@@ -1,8 +1,8 @@
 package com.phungvanlong.trektoeic.auth.service;
 
+import java.util.Locale;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.util.Locale;
 
 /**
  * Service for sending asynchronous transactional emails with Thymeleaf HTML templates.

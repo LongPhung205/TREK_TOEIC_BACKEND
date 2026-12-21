@@ -1,10 +1,11 @@
 package com.phungvanlong.trektoeic.auth.dto.response;
 
-import com.phungvanlong.trektoeic.account.enums.RoleType;
+import lombok.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import com.phungvanlong.trektoeic.account.enums.RoleType;
 
 @Data
 @Builder

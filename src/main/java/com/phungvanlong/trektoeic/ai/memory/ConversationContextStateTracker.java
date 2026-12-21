@@ -1,18 +1,18 @@
 package com.phungvanlong.trektoeic.ai.memory;
 
-import java.text.Normalizer;
-import java.time.Duration;
-import java.time.Instant;
 import java.util.ArrayList;
-import java.util.stream.Collectors;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
+import java.text.Normalizer;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.stream.Collectors;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.UUID;
 
 public final class ConversationContextStateTracker {
     private static final int MAX_QUESTION_NUMBERS = 20;

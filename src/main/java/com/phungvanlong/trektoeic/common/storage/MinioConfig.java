@@ -1,5 +1,6 @@
 package com.phungvanlong.trektoeic.common.storage;
 
+import lombok.*;
 import io.minio.BucketExistsArgs;
 import io.minio.MakeBucketArgs;
 import io.minio.MinioClient;

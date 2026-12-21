@@ -1,7 +1,7 @@
 package com.phungvanlong.trektoeic.ai.generation;
 
-import com.fasterxml.jackson.annotation.JsonAlias;
 import java.util.List;
+import com.fasterxml.jackson.annotation.JsonAlias;
 
 public record AnswerExplanation(
         Integer questionNumber,

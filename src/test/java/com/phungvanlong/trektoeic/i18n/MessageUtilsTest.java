@@ -1,5 +1,6 @@
 package com.phungvanlong.trektoeic.i18n;
 
+import static org.junit.jupiter.api.Assertions.*;
 import com.phungvanlong.trektoeic.common.util.MessageUtils;
 import com.phungvanlong.trektoeic.config.LocaleConfig;
 import org.junit.jupiter.api.DisplayName;

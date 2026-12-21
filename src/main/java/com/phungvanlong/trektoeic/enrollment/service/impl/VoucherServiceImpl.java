@@ -1,5 +1,7 @@
 package com.phungvanlong.trektoeic.enrollment.service.impl;
 
+import lombok.*;
+import lombok.RequiredArgsConstructor;
 import com.phungvanlong.trektoeic.common.exception.AppException;
 import com.phungvanlong.trektoeic.common.exception.ErrorCode;
 import com.phungvanlong.trektoeic.course.entity.Course;
@@ -11,11 +13,11 @@ import com.phungvanlong.trektoeic.enrollment.dto.request.UpdateVoucherRequest;
 import com.phungvanlong.trektoeic.enrollment.dto.response.AdminVoucherResponse;
 import com.phungvanlong.trektoeic.enrollment.dto.response.VoucherApplyResponse;
 import com.phungvanlong.trektoeic.enrollment.entity.PromotionVoucher;
+import com.phungvanlong.trektoeic.enrollment.mapper.EnrollmentMapper;
 import com.phungvanlong.trektoeic.enrollment.enums.DiscountType;
 import com.phungvanlong.trektoeic.enrollment.enums.VoucherStatus;
 import com.phungvanlong.trektoeic.enrollment.repository.PromotionVoucherRepository;
 import com.phungvanlong.trektoeic.enrollment.service.VoucherService;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,6 +37,7 @@ public class VoucherServiceImpl implements VoucherService {
 
     private final PromotionVoucherRepository promotionVoucherRepository;
     private final CourseClassRepository courseClassRepository;
+    private final EnrollmentMapper enrollmentMapper;
 
     @Override
     @Transactional(readOnly = true)
@@ -57,16 +60,7 @@ public class VoucherServiceImpl implements VoucherService {
             finalFee = BigDecimal.ZERO;
         }
 
-        return VoucherApplyResponse.builder()
-                .voucherCode(voucher.getVoucherCode())
-                .voucherName(voucher.getVoucherName())
-                .discountType(voucher.getDiscountType())
-                .discountValue(voucher.getDiscountValue())
-                .discountAmount(discountAmount)
-                .originalFee(baseFee)
-                .finalFee(finalFee)
-                .message("Áp dụng mã giảm giá thành công!")
-                .build();
+        return enrollmentMapper.toVoucherApplyResponse(voucher, discountAmount, baseFee, finalFee);
     }
 
     @Override
@@ -213,30 +207,7 @@ public class VoucherServiceImpl implements VoucherService {
     }
 
     private AdminVoucherResponse toAdminVoucherResponse(PromotionVoucher v) {
-        LocalDateTime now = LocalDateTime.now();
-        boolean isActive = v.getStatus() == VoucherStatus.ACTIVE
-                && !now.isBefore(v.getStartDate())
-                && !now.isAfter(v.getEndDate())
-                && (v.getUsageLimit() == null || v.getUsedCount() < v.getUsageLimit());
-
-        int remaining = v.getUsageLimit() != null ? Math.max(0, v.getUsageLimit() - v.getUsedCount()) : 0;
-
-        return AdminVoucherResponse.builder()
-                .id(v.getId())
-                .voucherCode(v.getVoucherCode())
-                .voucherName(v.getVoucherName())
-                .discountType(v.getDiscountType())
-                .discountValue(v.getDiscountValue())
-                .maxDiscountAmount(v.getMaxDiscountAmount())
-                .minOrderValue(v.getMinOrderValue())
-                .startDate(v.getStartDate())
-                .endDate(v.getEndDate())
-                .usageLimit(v.getUsageLimit())
-                .usedCount(v.getUsedCount())
-                .remainingUsage(remaining)
-                .status(v.getStatus())
-                .active(isActive)
-                .build();
+        return enrollmentMapper.toAdminVoucherResponse(v, LocalDateTime.now());
     }
 }
 
