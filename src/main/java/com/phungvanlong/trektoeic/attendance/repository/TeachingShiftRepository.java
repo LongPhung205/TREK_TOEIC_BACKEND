@@ -1,8 +1,8 @@
 package com.phungvanlong.trektoeic.attendance.repository;
 
-import jakarta.persistence.*;
+import jakarta.persistence.LockModeType;
+
 import com.phungvanlong.trektoeic.attendance.entity.TeachingShift;
-import com.phungvanlong.trektoeic.attendance.enums.*;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -16,8 +16,9 @@ import java.util.Optional;
 @Repository
 public interface TeachingShiftRepository extends JpaRepository<TeachingShift, Long> {
 
-    @Query("SELECT s FROM TeachingShift s LEFT JOIN FETCH s.teacher t LEFT JOIN FETCH t.userProfile LEFT JOIN FETCH s.campus LEFT JOIN FETCH s.classSession cs LEFT JOIN FETCH cs.courseClass " +
-            "WHERE s.isDeleted = false AND s.scheduledStartTime >= :fromTime AND s.scheduledStartTime <= :toTime " +
+    @Query("SELECT s FROM TeachingShift s LEFT JOIN FETCH s.teacher t LEFT JOIN FETCH t.userProfile LEFT JOIN FETCH s.campus LEFT JOIN FETCH s.classSession cs LEFT JOIN FETCH cs.courseClass cc " +
+            "WHERE s.isDeleted = false AND (cs IS NULL OR cc.isDeleted = false) " +
+            "AND s.scheduledStartTime >= :fromTime AND s.scheduledStartTime <= :toTime " +
             "AND (:campusId IS NULL OR s.campus.id = :campusId) ORDER BY t.id, s.scheduledStartTime")
     List<TeachingShift> findAdminCalendarShifts(@Param("fromTime") LocalDateTime fromTime,
                                                @Param("toTime") LocalDateTime toTime,

@@ -1,7 +1,5 @@
 package com.phungvanlong.trektoeic.classroom.entity;
 
-import lombok.*;
-import jakarta.persistence.*;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;

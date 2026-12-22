@@ -1,6 +1,5 @@
 package com.phungvanlong.trektoeic.enrollment;
 
-import static org.junit.jupiter.api.Assertions.*;
 import com.phungvanlong.trektoeic.enrollment.entity.CourseEnrollment;
 import com.phungvanlong.trektoeic.enrollment.repository.CourseEnrollmentRepository;
 import org.junit.jupiter.api.DisplayName;

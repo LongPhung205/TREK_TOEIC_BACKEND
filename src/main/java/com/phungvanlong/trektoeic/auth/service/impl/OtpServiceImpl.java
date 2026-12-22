@@ -1,6 +1,5 @@
 package com.phungvanlong.trektoeic.auth.service.impl;
 
-import lombok.*;
 import lombok.RequiredArgsConstructor;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.phungvanlong.trektoeic.auth.service.OtpService;

@@ -25,6 +25,15 @@ public interface PaymentMapper {
 
     @Mapping(target = "enrollmentCode", source = "t.enrollment.enrollmentCode")
     @Mapping(target = "methodCode", source = "t.method.methodCode")
+    @Mapping(target = "studentName", ignore = true)
+    @Mapping(target = "studentEmail", ignore = true)
+    @Mapping(target = "studentPhone", ignore = true)
+    @Mapping(target = "courseName", ignore = true)
+    @Mapping(target = "className", ignore = true)
+    @Mapping(target = "methodName", ignore = true)
+    @Mapping(target = "reconciliationType", ignore = true)
+    @Mapping(target = "reconciledByName", ignore = true)
+    @Mapping(target = "reconciledAt", ignore = true)
     PaymentTransactionResponse toStudentTransactionResponse(PaymentTransaction t, String receiptCode);
 
     @Mapping(target = "enrollmentCode", source = "t.enrollment.enrollmentCode")

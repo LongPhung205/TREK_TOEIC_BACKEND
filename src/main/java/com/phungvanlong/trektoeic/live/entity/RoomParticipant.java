@@ -1,7 +1,6 @@
 package com.phungvanlong.trektoeic.live.entity;
 
-import lombok.*;
-import jakarta.persistence.*;
+import jakarta.persistence.UniqueConstraint;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;

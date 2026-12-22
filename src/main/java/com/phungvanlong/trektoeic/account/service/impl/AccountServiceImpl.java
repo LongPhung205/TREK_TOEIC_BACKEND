@@ -1,8 +1,5 @@
 package com.phungvanlong.trektoeic.account.service.impl;
 
-import lombok.*;
-import jakarta.persistence.*;
-import jakarta.persistence.criteria.*;
 import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
 import com.phungvanlong.trektoeic.account.dto.request.ChangePasswordRequest;

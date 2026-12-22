@@ -1,6 +1,5 @@
 package com.phungvanlong.trektoeic.live.dto.request;
 
-import lombok.*;
 import lombok.Data;
 import com.phungvanlong.trektoeic.exam.enums.AttemptMode;
 import jakarta.validation.constraints.NotNull;

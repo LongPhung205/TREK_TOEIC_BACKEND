@@ -1,7 +1,5 @@
 package com.phungvanlong.trektoeic.teacher.controller;
 
-import lombok.*;
-import org.springframework.web.bind.annotation.*;
 import com.phungvanlong.trektoeic.schedule.dto.response.ScheduledSessionResponse;
 import com.phungvanlong.trektoeic.teacher.dto.response.TeacherClassSummaryResponse;
 import com.phungvanlong.trektoeic.teacher.dto.response.TeacherDashboardOverviewResponse;

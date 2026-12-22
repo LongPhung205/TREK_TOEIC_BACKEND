@@ -1,11 +1,8 @@
 package com.phungvanlong.trektoeic.attendance.controller;
 
-import lombok.*;
-import org.springframework.web.bind.annotation.*;
 import com.phungvanlong.trektoeic.attendance.dto.response.AttendanceAdjustmentResponse;
 import com.phungvanlong.trektoeic.attendance.dto.response.AttendanceRecordDetailResponse;
 import com.phungvanlong.trektoeic.attendance.dto.response.TeachingShiftResponse;
-import com.phungvanlong.trektoeic.attendance.entity.*;
 import com.phungvanlong.trektoeic.attendance.enums.ApprovalStatus;
 import com.phungvanlong.trektoeic.attendance.enums.AttendanceRecordStatus;
 import com.phungvanlong.trektoeic.attendance.enums.ShiftStatus;

@@ -1,6 +1,5 @@
 package com.phungvanlong.trektoeic.payment.scheduler;
 
-import lombok.*;
 import lombok.RequiredArgsConstructor;
 import com.phungvanlong.trektoeic.payment.enums.PaymentStatus;
 import com.phungvanlong.trektoeic.payment.repository.PaymentTransactionRepository;

@@ -1,7 +1,5 @@
 package com.phungvanlong.trektoeic.classroom.repository;
 
-import jakarta.persistence.*;
-import jakarta.persistence.criteria.*;
 import jakarta.persistence.criteria.Predicate;
 import com.phungvanlong.trektoeic.classroom.dto.request.ClassroomFilterRequest;
 import com.phungvanlong.trektoeic.classroom.entity.Classroom;

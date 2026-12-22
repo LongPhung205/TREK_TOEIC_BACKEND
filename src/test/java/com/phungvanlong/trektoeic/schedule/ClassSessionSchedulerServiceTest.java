@@ -1,8 +1,7 @@
 package com.phungvanlong.trektoeic.schedule;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
-import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
 import com.phungvanlong.trektoeic.schedule.dto.response.ClassKpiStatsResponse;
 import com.phungvanlong.trektoeic.schedule.dto.response.PreviewScheduleResponse;
 import static org.junit.jupiter.api.Assertions.assertEquals;

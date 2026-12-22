@@ -1,7 +1,5 @@
 package com.phungvanlong.trektoeic.payment.controller;
 
-import lombok.*;
-import org.springframework.web.bind.annotation.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;

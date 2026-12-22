@@ -1,8 +1,5 @@
 package com.phungvanlong.trektoeic.exam.service.impl;
 
-import lombok.*;
-import jakarta.persistence.*;
-import jakarta.persistence.criteria.*;
 import com.phungvanlong.trektoeic.exam.dto.response.AttemptDiagnosticResponse;
 import com.phungvanlong.trektoeic.exam.dto.response.AttemptProgressResponse;
 import com.phungvanlong.trektoeic.exam.dto.response.AttemptResultResponse;

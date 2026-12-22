@@ -1,6 +1,5 @@
 package com.phungvanlong.trektoeic.enrollment.service.impl;
 
-import lombok.*;
 import lombok.RequiredArgsConstructor;
 import com.phungvanlong.trektoeic.common.exception.AppException;
 import com.phungvanlong.trektoeic.common.exception.ErrorCode;

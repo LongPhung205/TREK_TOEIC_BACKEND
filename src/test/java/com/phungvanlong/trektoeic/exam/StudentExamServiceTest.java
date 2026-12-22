@@ -1,8 +1,5 @@
 package com.phungvanlong.trektoeic.exam;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
-import static org.mockito.ArgumentMatchers.*;
 import com.phungvanlong.trektoeic.exam.dto.response.AttemptResultResponse;
 import com.phungvanlong.trektoeic.exam.dto.response.AttemptStartResponse;
 import com.phungvanlong.trektoeic.exam.dto.response.StudentExamTestItemResponse;

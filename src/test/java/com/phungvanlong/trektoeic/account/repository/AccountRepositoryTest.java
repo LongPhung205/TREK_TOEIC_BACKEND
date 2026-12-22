@@ -1,6 +1,5 @@
 package com.phungvanlong.trektoeic.account.repository;
 
-import static org.junit.jupiter.api.Assertions.*;
 import com.phungvanlong.trektoeic.account.entity.Account;
 import com.phungvanlong.trektoeic.account.entity.Role;
 import com.phungvanlong.trektoeic.account.entity.UserProfile;

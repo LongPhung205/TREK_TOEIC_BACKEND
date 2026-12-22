@@ -1,6 +1,5 @@
 package com.phungvanlong.trektoeic.learning.service.impl;
 
-import lombok.*;
 import com.phungvanlong.trektoeic.exam.dto.response.AttemptDiagnosticResponse;
 import com.phungvanlong.trektoeic.exam.dto.response.AttemptStartResponse;
 import com.phungvanlong.trektoeic.exam.dto.response.DiagnosticGroupDto;

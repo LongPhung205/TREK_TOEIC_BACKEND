@@ -1,6 +1,5 @@
 package com.phungvanlong.trektoeic.payment.cash;
 
-import lombok.*;
 import lombok.RequiredArgsConstructor;
 import com.phungvanlong.trektoeic.payment.entity.PaymentMethod;
 import com.phungvanlong.trektoeic.payment.repository.PaymentMethodRepository;

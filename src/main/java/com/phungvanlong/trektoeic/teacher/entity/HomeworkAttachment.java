@@ -1,7 +1,6 @@
 package com.phungvanlong.trektoeic.teacher.entity;
 
-import lombok.*;
-import jakarta.persistence.*;
+import jakarta.persistence.Embeddable;
 import jakarta.persistence.Column;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;

@@ -1,6 +1,5 @@
 package com.phungvanlong.trektoeic.auth.google;
 
-import lombok.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;

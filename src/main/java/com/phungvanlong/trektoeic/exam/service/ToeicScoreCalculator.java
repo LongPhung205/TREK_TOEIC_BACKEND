@@ -1,6 +1,5 @@
 package com.phungvanlong.trektoeic.exam.service;
 
-import lombok.*;
 import lombok.Builder;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;

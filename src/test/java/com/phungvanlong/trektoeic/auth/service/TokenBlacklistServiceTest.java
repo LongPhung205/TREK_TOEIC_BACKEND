@@ -1,8 +1,5 @@
 package com.phungvanlong.trektoeic.auth.service;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
-import static org.mockito.ArgumentMatchers.*;
 import com.phungvanlong.trektoeic.auth.service.impl.TokenBlacklistServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -47,12 +44,12 @@ class TokenBlacklistServiceTest {
 
         tokenBlacklistService.blacklistAccessToken("token123", 5000L);
 
-        verify(valueOperations).set("jwt:blacklist:token123", "revoked", Duration.ofMillis(5000L));
+        verify(valueOperations).set("jwt:blacklist:jti:token123", "revoked", Duration.ofMillis(5000L));
     }
 
     @Test
     void isAccessTokenBlacklisted_WhenKeyExists_ShouldReturnTrue() {
-        when(redisTemplate.hasKey("jwt:blacklist:token123")).thenReturn(true);
+        when(redisTemplate.hasKey("jwt:blacklist:jti:token123")).thenReturn(true);
 
         boolean result = tokenBlacklistService.isAccessTokenBlacklisted("token123");
 

@@ -1,7 +1,6 @@
 package com.phungvanlong.trektoeic.ai.entity;
 
-import lombok.*;
-import jakarta.persistence.*;
+import jakarta.persistence.IdClass;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;

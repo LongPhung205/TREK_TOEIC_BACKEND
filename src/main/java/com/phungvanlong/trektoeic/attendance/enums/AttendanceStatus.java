@@ -1,6 +1,5 @@
 package com.phungvanlong.trektoeic.attendance.enums;
 
-import lombok.*;
 import lombok.Getter;
 
 @Getter

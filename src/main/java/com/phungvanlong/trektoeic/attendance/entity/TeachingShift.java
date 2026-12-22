@@ -1,7 +1,6 @@
 package com.phungvanlong.trektoeic.attendance.entity;
 
-import lombok.*;
-import jakarta.persistence.*;
+import jakarta.persistence.Index;
 import com.phungvanlong.trektoeic.attendance.enums.ShiftStatus;
 import com.phungvanlong.trektoeic.attendance.enums.ShiftType;
 import jakarta.persistence.Column;

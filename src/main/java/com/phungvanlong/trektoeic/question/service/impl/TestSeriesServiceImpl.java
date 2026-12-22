@@ -1,6 +1,5 @@
 package com.phungvanlong.trektoeic.question.service.impl;
 
-import lombok.*;
 import com.phungvanlong.trektoeic.question.dto.response.TestSeriesResponse;
 import com.phungvanlong.trektoeic.question.entity.TestSeries;
 import com.phungvanlong.trektoeic.question.entity.ToeicTest;

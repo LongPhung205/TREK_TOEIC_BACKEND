@@ -1,6 +1,5 @@
 package com.phungvanlong.trektoeic.live.service;
 
-import lombok.*;
 import com.phungvanlong.trektoeic.attendance.entity.ClassAttendance;
 import com.phungvanlong.trektoeic.attendance.enums.AttendanceStatus;
 import com.phungvanlong.trektoeic.live.entity.LiveRoom;
@@ -10,6 +9,7 @@ import com.phungvanlong.trektoeic.account.entity.Account;
 import com.phungvanlong.trektoeic.account.repository.AccountRepository;
 import com.phungvanlong.trektoeic.attendance.repository.ClassAttendanceRepository;
 import com.phungvanlong.trektoeic.enrollment.entity.CourseEnrollment;
+import com.phungvanlong.trektoeic.enrollment.enums.EnrollmentStatus;
 import com.phungvanlong.trektoeic.enrollment.enums.AcademicStatus;
 import com.phungvanlong.trektoeic.enrollment.enums.RiskWarningLevel;
 import com.phungvanlong.trektoeic.enrollment.repository.CourseEnrollmentRepository;
@@ -20,10 +20,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Duration;
-import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -36,42 +37,11 @@ public class LiveAttendanceService {
     private final AccountRepository accountRepository;
     private final CourseEnrollmentRepository enrollmentRepository;
 
-    /**
-     * Classify participant attendance status based on duration, start time, and end time.
-     */
-    public AttendanceStatus classifyAttendanceStatus(
-            int attendedSeconds,
-            int scheduledTotalSeconds,
-            LocalDateTime firstJoinTime,
-            LocalDateTime lastLeaveTime,
-            LocalDateTime scheduledStart,
-            LocalDateTime scheduledEnd) {
-
-        if (scheduledTotalSeconds <= 0) {
-            scheduledTotalSeconds = 5400; // default 90 mins
-        }
-
-        double rate = ((double) attendedSeconds / scheduledTotalSeconds) * 100.0;
-
-        if (rate < 30.0) {
-            return AttendanceStatus.ABSENT_UNEXCUSED;
-        }
-
-        boolean isLate = firstJoinTime != null && scheduledStart != null &&
-                firstJoinTime.isAfter(scheduledStart.plusMinutes(15));
-
-        boolean leftEarly = lastLeaveTime != null && scheduledEnd != null &&
-                lastLeaveTime.isBefore(scheduledEnd.minusMinutes(15));
-
-        if (isLate && !leftEarly) {
-            return AttendanceStatus.LATE;
-        } else if (leftEarly && !isLate) {
-            return AttendanceStatus.LEFT_EARLY;
-        } else if (isLate && leftEarly) {
-            return AttendanceStatus.LATE;
-        }
-
-        return AttendanceStatus.PRESENT;
+    @Transactional
+    public void recordStudentJoin(LiveRoom room, Long studentId) {
+        sessionRepository.findById(room.getSessionId()).ifPresent(session ->
+            upsertClassAttendance(session, studentId, AttendanceStatus.PRESENT,
+                "Đã vào phòng học trực tuyến LiveKit"));
     }
 
     /**
@@ -86,43 +56,46 @@ public class LiveAttendanceService {
             return;
         }
 
-        LocalDateTime scheduledStart = session.getSessionDate().atTime(session.getStartTime());
-        LocalDateTime scheduledEnd = session.getSessionDate().atTime(session.getEndTime());
-        int scheduledTotalSeconds = (int) Math.max(60, Duration.between(scheduledStart, scheduledEnd).getSeconds());
-
         List<RoomParticipant> participants = participantRepository.findByRoomIdAndRole(room.getId(), "STUDENT");
+        Map<Long, RoomParticipant> joinedStudents = participants.stream()
+            .collect(Collectors.toMap(RoomParticipant::getUserId, Function.identity(), (first, duplicate) -> first));
+        Long classId = session.getCourseClass().getId();
+        List<CourseEnrollment> enrollments = enrollmentRepository
+            .findByCourseClassIdAndStatusAndIsDeletedFalse(classId, EnrollmentStatus.PAID);
+        if (enrollments.isEmpty()) {
+            enrollments = enrollmentRepository.findByCourseClassIdAndIsDeletedFalse(classId);
+        }
 
-        for (RoomParticipant p : participants) {
-            AttendanceStatus status = classifyAttendanceStatus(
-                    p.getTotalDurationSeconds(),
-                    scheduledTotalSeconds,
-                    p.getFirstJoinTime(),
-                    p.getLastLeaveTime(),
-                    scheduledStart,
-                    scheduledEnd
-            );
-
-            p.setAttendanceStatus(status.name());
-            participantRepository.save(p);
-
-            upsertClassAttendance(session, p.getUserId(), status, p.getTotalDurationSeconds(), scheduledTotalSeconds);
+        for (CourseEnrollment enrollment : enrollments) {
+            Long studentId = enrollment.getAccountId();
+            if (studentId == null) continue;
+            RoomParticipant participant = joinedStudents.get(studentId);
+            AttendanceStatus status = participant == null
+                ? AttendanceStatus.ABSENT_UNEXCUSED : AttendanceStatus.PRESENT;
+            if (participant != null) {
+                participant.setAttendanceStatus(status.name());
+                participantRepository.save(participant);
+            }
+            upsertClassAttendance(session, studentId, status, participant == null
+                ? "Không vào phòng học trực tuyến LiveKit"
+                : "Đã vào phòng học trực tuyến LiveKit");
         }
 
         recalculateEnrollmentMetrics(session.getCourseClass().getId());
     }
 
-    private void upsertClassAttendance(ScheduledSession session, Long studentId, AttendanceStatus status, int attendedSec, int totalSec) {
+    private void upsertClassAttendance(ScheduledSession session, Long studentId, AttendanceStatus status, String note) {
         Long classId = session.getCourseClass().getId();
         Integer sessionOrder = session.getSessionNumber();
 
         Optional<ClassAttendance> existing = attendanceRepository
                 .findByCourseClassIdAndStudentIdAndSessionOrderAndIsDeletedFalse(classId, studentId, sessionOrder);
 
-        double rate = Math.min(100.0, ((double) attendedSec / totalSec) * 100.0);
-        String note = String.format("Điểm danh trực tuyến LiveKit: %d phút (%.1f%%)", attendedSec / 60, rate);
-
         if (existing.isPresent()) {
             ClassAttendance att = existing.get();
+            if ("MANUAL".equals(att.getAttendanceType()) || att.getStatus() == AttendanceStatus.ABSENT_EXCUSED) {
+                return;
+            }
             att.setStatus(status);
             att.setAttendanceType("ONLINE");
             att.setNotes(note);

@@ -1,6 +1,8 @@
 package com.phungvanlong.trektoeic.enrollment.repository;
 
-import jakarta.persistence.*;
+import jakarta.persistence.LockModeType;
+import jakarta.persistence.QueryHint;
+
 import com.phungvanlong.trektoeic.enrollment.entity.CourseEnrollment;
 import com.phungvanlong.trektoeic.enrollment.enums.EnrollmentStatus;
 import com.phungvanlong.trektoeic.enrollment.enums.RiskWarningLevel;

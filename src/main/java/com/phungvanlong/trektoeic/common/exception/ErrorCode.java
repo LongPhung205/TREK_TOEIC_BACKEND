@@ -1,6 +1,5 @@
 package com.phungvanlong.trektoeic.common.exception;
 
-import lombok.*;
 import lombok.Getter;
 import org.springframework.http.HttpStatus;
 

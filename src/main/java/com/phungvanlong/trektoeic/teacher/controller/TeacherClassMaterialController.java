@@ -1,7 +1,5 @@
 package com.phungvanlong.trektoeic.teacher.controller;
 
-import lombok.*;
-import org.springframework.web.bind.annotation.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;

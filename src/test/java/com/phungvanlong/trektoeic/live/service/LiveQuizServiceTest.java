@@ -1,8 +1,5 @@
 package com.phungvanlong.trektoeic.live.service;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
-import static org.mockito.ArgumentMatchers.*;
 import com.phungvanlong.trektoeic.live.dto.response.LiveQuizAnswerResponse;
 import com.phungvanlong.trektoeic.live.dto.response.LiveQuizPollResultResponse;
 import com.phungvanlong.trektoeic.live.dto.response.LiveQuizResponse;

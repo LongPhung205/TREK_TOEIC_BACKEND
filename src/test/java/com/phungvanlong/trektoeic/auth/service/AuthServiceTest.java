@@ -1,8 +1,5 @@
 package com.phungvanlong.trektoeic.auth.service;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
-import static org.mockito.ArgumentMatchers.*;
 import com.phungvanlong.trektoeic.account.entity.Account;
 import com.phungvanlong.trektoeic.account.entity.Role;
 import com.phungvanlong.trektoeic.account.enums.AccountStatus;
@@ -22,6 +19,7 @@ import com.phungvanlong.trektoeic.auth.dto.response.AuthResponse;
 import com.phungvanlong.trektoeic.auth.dto.response.RegisterResponse;
 import com.phungvanlong.trektoeic.auth.dto.response.UserInfoResponse;
 import com.phungvanlong.trektoeic.auth.entity.PasswordResetToken;
+import com.phungvanlong.trektoeic.auth.entity.AccountSession;
 import com.phungvanlong.trektoeic.auth.mapper.AuthMapper;
 import com.phungvanlong.trektoeic.auth.repository.AccountSessionRepository;
 import com.phungvanlong.trektoeic.auth.repository.PasswordResetTokenRepository;
@@ -39,6 +37,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import jakarta.servlet.http.HttpServletResponse;
+import io.jsonwebtoken.Claims;
 
 import java.time.LocalDateTime;
 import java.util.Locale;
@@ -218,8 +217,14 @@ class AuthServiceTest {
 
         when(accountRepository.findByIdentifier("student@test.com")).thenReturn(Optional.of(account));
         when(passwordEncoder.matches("Password123@", "hashedPw")).thenReturn(true);
-        when(tokenProvider.generateAccessToken(1L, "student@test.com", RoleType.STUDENT, 0L)).thenReturn("mockAccessToken");
+        when(tokenProvider.generateAccessToken(1L, "student@test.com", RoleType.STUDENT, 0L, 42L)).thenReturn("mockAccessToken");
         when(tokenProvider.generateRefreshToken(1L, false)).thenReturn("mockRefreshToken");
+        when(tokenProvider.extractTokenId("mockRefreshToken")).thenReturn("refresh-jti");
+        when(accountSessionRepository.saveAndFlush(any(AccountSession.class))).thenAnswer(invocation -> {
+            AccountSession session = invocation.getArgument(0);
+            session.setId(42L);
+            return session;
+        });
         when(tokenProvider.getRefreshTokenExpirationInMs()).thenReturn(604800000L);
         when(authMapper.toUserInfoResponse(any(), any(), any())).thenReturn(UserInfoResponse.builder().email("student@test.com").build());
 
@@ -228,8 +233,8 @@ class AuthServiceTest {
         assertNotNull(response);
         assertEquals("mockAccessToken", response.getAccessToken());
         assertEquals("mockRefreshToken", response.getRefreshToken());
-        verify(tokenBlacklistService).saveRefreshToken("student@test.com", "mockRefreshToken", 604800000L);
-        verify(accountSessionRepository).save(any());
+        verify(tokenBlacklistService).saveRefreshToken("student@test.com", "refresh-jti", 604800000L);
+        verify(accountSessionRepository).saveAndFlush(any(AccountSession.class));
     }
 
     @Test
@@ -286,12 +291,16 @@ class AuthServiceTest {
 
     @Test
     void logout_ShouldBlacklistAccessTokenAndRevokeRefreshToken() {
-        when(tokenProvider.getRemainingTtl("mockAccess")).thenReturn(50000L);
+        Claims claims = org.mockito.Mockito.mock(Claims.class);
+        when(claims.getId()).thenReturn("access-jti");
+        when(tokenProvider.extractClaims("mockAccess")).thenReturn(claims);
+        when(tokenProvider.getRemainingTtl(claims)).thenReturn(50000L);
+        when(tokenProvider.extractTokenId("mockRefresh")).thenReturn("refresh-jti");
 
         authService.logout("mockAccess", "mockRefresh", servletResponse);
 
-        verify(tokenBlacklistService).blacklistAccessToken("mockAccess", 50000L);
-        verify(tokenBlacklistService).deleteRefreshToken("mockRefresh");
+        verify(tokenBlacklistService).blacklistAccessToken("access-jti", 50000L);
+        verify(tokenBlacklistService).deleteRefreshToken("refresh-jti");
     }
 
     @Test

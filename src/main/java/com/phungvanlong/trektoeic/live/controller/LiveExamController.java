@@ -1,7 +1,5 @@
 package com.phungvanlong.trektoeic.live.controller;
 
-import lombok.*;
-import org.springframework.web.bind.annotation.*;
 import com.phungvanlong.trektoeic.exam.dto.response.AttemptStartResponse;
 import com.phungvanlong.trektoeic.live.dto.response.LiveExamLeaderboardResponse;
 import com.phungvanlong.trektoeic.live.dto.response.LiveExamSessionResponse;

@@ -1,6 +1,5 @@
 package com.phungvanlong.trektoeic.ai.generation;
 
-import lombok.*;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.Data;

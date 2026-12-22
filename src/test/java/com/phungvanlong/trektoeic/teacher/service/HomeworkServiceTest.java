@@ -1,8 +1,5 @@
 package com.phungvanlong.trektoeic.teacher.service;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
-import static org.mockito.ArgumentMatchers.*;
 import com.phungvanlong.trektoeic.teacher.dto.response.HomeworkAssignmentResponse;
 import com.phungvanlong.trektoeic.teacher.dto.response.HomeworkSubmissionResponse;
 import com.phungvanlong.trektoeic.account.entity.Account;

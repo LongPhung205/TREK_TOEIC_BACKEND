@@ -1,6 +1,5 @@
 package com.phungvanlong.trektoeic.security.jwt;
 
-import lombok.*;
 import lombok.Getter;
 import com.phungvanlong.trektoeic.account.enums.RoleType;
 import io.jsonwebtoken.Claims;

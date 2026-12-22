@@ -1,6 +1,5 @@
 package com.phungvanlong.trektoeic.ai.api.dto.request;
 
-import lombok.*;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;

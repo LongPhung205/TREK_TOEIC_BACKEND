@@ -1,7 +1,5 @@
 package com.phungvanlong.trektoeic.security.jwt;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
 import com.phungvanlong.trektoeic.account.enums.RoleType;
 import com.phungvanlong.trektoeic.auth.service.TokenBlacklistService;
 import com.phungvanlong.trektoeic.security.user.UserPrincipal;

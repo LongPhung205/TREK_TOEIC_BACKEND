@@ -1,14 +1,10 @@
 package com.phungvanlong.trektoeic.attendance.repository;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
-import static org.mockito.ArgumentMatchers.*;
-import jakarta.persistence.*;
-import jakarta.persistence.criteria.*;
 import com.phungvanlong.trektoeic.attendance.entity.AttendanceRecord;
 import com.phungvanlong.trektoeic.attendance.enums.AttendanceRecordStatus;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.Fetch;
 import jakarta.persistence.criteria.JoinType;
 import jakarta.persistence.criteria.Path;
 import jakarta.persistence.criteria.Predicate;

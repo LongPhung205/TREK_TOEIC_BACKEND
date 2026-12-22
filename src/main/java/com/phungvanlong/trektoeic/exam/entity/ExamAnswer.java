@@ -1,7 +1,5 @@
 package com.phungvanlong.trektoeic.exam.entity;
 
-import lombok.*;
-import jakarta.persistence.*;
 import com.phungvanlong.trektoeic.question.entity.Question;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

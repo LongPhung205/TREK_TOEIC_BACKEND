@@ -1,7 +1,5 @@
 package com.phungvanlong.trektoeic.schedule;
 
-import static org.mockito.Mockito.*;
-import static org.mockito.ArgumentMatchers.*;
 import com.phungvanlong.trektoeic.schedule.dto.response.ScheduledSessionResponse;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.eq;

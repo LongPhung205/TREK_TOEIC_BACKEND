@@ -1,6 +1,5 @@
 package com.phungvanlong.trektoeic.live.service;
 
-import lombok.*;
 import com.phungvanlong.trektoeic.exam.dto.response.AttemptStartResponse;
 import com.phungvanlong.trektoeic.live.dto.response.LiveExamLeaderboardResponse;
 import com.phungvanlong.trektoeic.live.dto.response.LiveExamSessionResponse;
@@ -19,11 +18,11 @@ import com.phungvanlong.trektoeic.exam.enums.AttemptMode;
 import com.phungvanlong.trektoeic.exam.enums.AttemptStatus;
 import com.phungvanlong.trektoeic.exam.repository.ExamAttemptRepository;
 import com.phungvanlong.trektoeic.exam.service.StudentExamService;
+import com.phungvanlong.trektoeic.enrollment.repository.CourseEnrollmentRepository;
 import com.phungvanlong.trektoeic.live.dto.request.CreateLiveExamSessionRequest;
 import com.phungvanlong.trektoeic.live.repository.LiveExamSessionRepository;
 import com.phungvanlong.trektoeic.live.repository.LiveRoomRepository;
 import com.phungvanlong.trektoeic.live.mapper.LiveMapper;
-import com.phungvanlong.trektoeic.live.repository.RoomParticipantRepository;
 import com.phungvanlong.trektoeic.question.enums.TestStatus;
 import com.phungvanlong.trektoeic.question.repository.TestQuestionRepository;
 import com.phungvanlong.trektoeic.question.repository.ToeicTestRepository;
@@ -44,7 +43,7 @@ public class LiveExamService {
     private final LiveRoomRepository roomRepository;
     private final ScheduledSessionRepository scheduledSessionRepository;
     private final LiveExamSessionRepository sessionRepository;
-    private final RoomParticipantRepository participantRepository;
+    private final CourseEnrollmentRepository enrollmentRepository;
     private final ToeicTestRepository testRepository;
     private final TestQuestionRepository testQuestionRepository;
     private final ExamAttemptRepository attemptRepository;
@@ -117,10 +116,7 @@ public class LiveExamService {
         LiveRoom room = getRoom(roomId);
         assertRoomMember(room, userId);
         if (!isRoomHostOrAdmin(room, userId)) {
-            boolean isStudent = participantRepository.findByRoomIdAndUserId(roomId, userId)
-                .map(participant -> "STUDENT".equalsIgnoreCase(participant.getRole()))
-                .orElse(false);
-            if (!isStudent) throw new AppException(ErrorCode.ACCESS_DENIED);
+            if (!isEnrolledStudent(room, userId)) throw new AppException(ErrorCode.ACCESS_DENIED);
         }
         LiveExamSession session = sessionRepository.findById(sessionId)
             .filter(candidate -> candidate.getRoomId().equals(roomId))
@@ -214,10 +210,18 @@ public class LiveExamService {
         UserPrincipal principal = SecurityUtils.getCurrentUserPrincipal();
         if (principal == null || (principal.getRole() != RoleType.ADMIN
             && principal.getRole() != RoleType.TEACHER && principal.getRole() != RoleType.STUDENT)
-            || (!isRoomHostOrAdmin(room, userId)
-            && !participantRepository.existsByRoomIdAndUserId(room.getId(), userId))) {
+            || (!isRoomHostOrAdmin(room, userId) && !isEnrolledStudent(room, userId))) {
             throw new AppException(ErrorCode.ACCESS_DENIED);
         }
+    }
+
+    private boolean isEnrolledStudent(LiveRoom room, Long userId) {
+        UserPrincipal principal = SecurityUtils.getCurrentUserPrincipal();
+        if (principal == null || principal.getRole() != RoleType.STUDENT) return false;
+        return scheduledSessionRepository.findById(room.getSessionId())
+            .map(session -> enrollmentRepository.findByCourseClassIdAndAccountIdAndIsDeletedFalse(
+                session.getCourseClass().getId(), userId).isPresent())
+            .orElse(false);
     }
 
     private boolean isRoomHostOrAdmin(LiveRoom room, Long userId) {

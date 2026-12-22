@@ -1,7 +1,5 @@
 package com.phungvanlong.trektoeic.enrollment;
 
-import static org.mockito.Mockito.*;
-import static org.mockito.ArgumentMatchers.*;
 import com.phungvanlong.trektoeic.course.enums.ClassStatus;
 import com.phungvanlong.trektoeic.course.repository.CourseClassRepository;
 import com.phungvanlong.trektoeic.course.service.ClassRegistrationWindow;

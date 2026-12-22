@@ -1,8 +1,8 @@
 package com.phungvanlong.trektoeic.webauthn.config;
 
-import com.yubico.webauthn.*;
-import com.yubico.webauthn.data.*;
+import com.yubico.webauthn.CredentialRepository;
 import com.yubico.webauthn.RelyingParty;
+import com.yubico.webauthn.data.RelyingPartyIdentity;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

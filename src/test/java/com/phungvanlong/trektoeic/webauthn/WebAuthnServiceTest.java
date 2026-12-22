@@ -1,11 +1,7 @@
 package com.phungvanlong.trektoeic.webauthn;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
-import static org.mockito.ArgumentMatchers.*;
-import com.yubico.webauthn.*;
-import com.yubico.webauthn.data.*;
 import com.yubico.webauthn.RelyingParty;
+import com.yubico.webauthn.AssertionRequest;
 import com.yubico.webauthn.data.ByteArray;
 import com.yubico.webauthn.data.PublicKeyCredentialCreationOptions;
 import com.yubico.webauthn.data.PublicKeyCredentialRequestOptions;
@@ -76,7 +72,7 @@ class WebAuthnServiceTest {
     private ValueOperations<String, Object> valueOperations;
 
     @Spy
-    private WebAuthnMapper webAuthnMapper = org.mapstruct.factory.Mappers.getMapper(WebAuthnMapper.class);
+    private WebAuthnMapper webAuthnMapper = new WebAuthnMapper();
 
     @InjectMocks
     private WebAuthnServiceImpl webAuthnService;

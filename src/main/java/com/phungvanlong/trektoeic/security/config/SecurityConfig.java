@@ -1,6 +1,5 @@
 package com.phungvanlong.trektoeic.security.config;
 
-import lombok.*;
 import lombok.RequiredArgsConstructor;
 import lombok.With;
 import com.phungvanlong.trektoeic.security.jwt.JwtAccessDeniedHandler;

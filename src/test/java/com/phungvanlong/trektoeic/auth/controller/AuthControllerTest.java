@@ -1,7 +1,5 @@
 package com.phungvanlong.trektoeic.auth.controller;
 
-import static org.mockito.Mockito.*;
-import static org.mockito.ArgumentMatchers.*;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.phungvanlong.trektoeic.auth.dto.request.LoginRequest;
 import com.phungvanlong.trektoeic.auth.dto.request.GoogleLoginRequest;

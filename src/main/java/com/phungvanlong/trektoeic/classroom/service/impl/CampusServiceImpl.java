@@ -1,6 +1,5 @@
 package com.phungvanlong.trektoeic.classroom.service.impl;
 
-import lombok.*;
 import lombok.RequiredArgsConstructor;
 import com.phungvanlong.trektoeic.classroom.dto.request.CreateCampusRequest;
 import com.phungvanlong.trektoeic.classroom.dto.request.UpdateCampusGeofenceRequest;

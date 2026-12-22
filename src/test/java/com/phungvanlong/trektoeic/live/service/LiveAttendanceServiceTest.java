@@ -1,14 +1,12 @@
 package com.phungvanlong.trektoeic.live.service;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
-import static org.mockito.ArgumentMatchers.*;
 import com.phungvanlong.trektoeic.attendance.entity.ClassAttendance;
 import com.phungvanlong.trektoeic.attendance.enums.AttendanceStatus;
+import com.phungvanlong.trektoeic.enrollment.entity.CourseEnrollment;
+import com.phungvanlong.trektoeic.enrollment.enums.EnrollmentStatus;
 import com.phungvanlong.trektoeic.live.entity.LiveRoom;
 import com.phungvanlong.trektoeic.live.entity.RoomParticipant;
 import static org.mockito.Mockito.any;
-import static org.mockito.Mockito.only;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -35,6 +33,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import org.mockito.ArgumentCaptor;
 
 @ExtendWith(MockitoExtension.class)
 class LiveAttendanceServiceTest {
@@ -64,53 +63,6 @@ class LiveAttendanceServiceTest {
     void setUp() {
         start = LocalDateTime.of(2026, 11, 10, 19, 0);
         end = LocalDateTime.of(2026, 11, 10, 20, 30); // 90 min = 5400s
-    }
-
-    @Test
-    void classifyAttendance_Present_RateAbove80() {
-        // Attended 5000s (>90%), joined at 19:02, left at 20:30
-        AttendanceStatus status = liveAttendanceService.classifyAttendanceStatus(
-                5000, 5400,
-                start.plusMinutes(2),
-                end,
-                start, end
-        );
-        assertEquals(AttendanceStatus.PRESENT, status);
-    }
-
-    @Test
-    void classifyAttendance_Late_JoinedAfter15Min() {
-        // Attended 4000s, joined at 19:20 (>15 min late), left at 20:30
-        AttendanceStatus status = liveAttendanceService.classifyAttendanceStatus(
-                4000, 5400,
-                start.plusMinutes(20),
-                end,
-                start, end
-        );
-        assertEquals(AttendanceStatus.LATE, status);
-    }
-
-    @Test
-    void classifyAttendance_LeftEarly_LeftBefore15MinEnd() {
-        // Attended 3600s, joined on time at 19:00, left at 20:10 (20 min before end)
-        AttendanceStatus status = liveAttendanceService.classifyAttendanceStatus(
-                3600, 5400,
-                start,
-                end.minusMinutes(20),
-                start, end
-        );
-        assertEquals(AttendanceStatus.LEFT_EARLY, status);
-    }
-
-    @Test
-    void classifyAttendance_Absent_RateBelow30() {
-        // Attended only 600s out of 5400s (<30%)
-        AttendanceStatus status = liveAttendanceService.classifyAttendanceStatus(
-                600, 5400,
-                start, end,
-                start, end
-        );
-        assertEquals(AttendanceStatus.ABSENT_UNEXCUSED, status);
     }
 
     @Test
@@ -148,13 +100,41 @@ class LiveAttendanceServiceTest {
         when(attendanceRepository.findByCourseClassIdAndStudentIdAndSessionOrderAndIsDeletedFalse(5L, 201L, 1))
                 .thenReturn(Optional.empty());
         when(accountRepository.findById(201L)).thenReturn(Optional.of(Account.builder().id(201L).build()));
+        when(enrollmentRepository.findByCourseClassIdAndStatusAndIsDeletedFalse(5L, EnrollmentStatus.PAID))
+                .thenReturn(List.of(CourseEnrollment.builder().accountId(201L).build(),
+                        CourseEnrollment.builder().accountId(202L).build()));
+        when(attendanceRepository.findByCourseClassIdAndStudentIdAndSessionOrderAndIsDeletedFalse(5L, 202L, 1))
+                .thenReturn(Optional.empty());
+        when(accountRepository.findById(202L)).thenReturn(Optional.of(Account.builder().id(202L).build()));
         when(enrollmentRepository.findByCourseClassIdAndIsDeletedFalse(5L)).thenReturn(List.of());
 
         liveAttendanceService.finalizeRoomAttendance(room);
 
-        verify(attendanceRepository, times(1)).save(any(ClassAttendance.class));
+        ArgumentCaptor<ClassAttendance> saved = ArgumentCaptor.forClass(ClassAttendance.class);
+        verify(attendanceRepository, times(2)).save(saved.capture());
+        assertEquals(AttendanceStatus.PRESENT, saved.getAllValues().get(0).getStatus());
+        assertEquals(AttendanceStatus.ABSENT_UNEXCUSED, saved.getAllValues().get(1).getStatus());
         verify(participantRepository, times(1)).save(participant);
         assertEquals("PRESENT", participant.getAttendanceStatus());
+    }
+
+    @Test
+    void recordStudentJoin_MarksPresentImmediately() {
+        ScheduledSession session = ScheduledSession.builder().id(1L).sessionNumber(1)
+                .sessionDate(LocalDate.of(2026, 11, 10))
+                .courseClass(CourseClass.builder().id(5L).build()).build();
+        LiveRoom room = LiveRoom.builder().id(10L).sessionId(1L).build();
+        when(sessionRepository.findById(1L)).thenReturn(Optional.of(session));
+        when(attendanceRepository.findByCourseClassIdAndStudentIdAndSessionOrderAndIsDeletedFalse(5L, 201L, 1))
+                .thenReturn(Optional.empty());
+        when(accountRepository.findById(201L)).thenReturn(Optional.of(Account.builder().id(201L).build()));
+
+        liveAttendanceService.recordStudentJoin(room, 201L);
+
+        ArgumentCaptor<ClassAttendance> saved = ArgumentCaptor.forClass(ClassAttendance.class);
+        verify(attendanceRepository).save(saved.capture());
+        assertEquals(AttendanceStatus.PRESENT, saved.getValue().getStatus());
+        assertEquals("ONLINE", saved.getValue().getAttendanceType());
     }
 }
 

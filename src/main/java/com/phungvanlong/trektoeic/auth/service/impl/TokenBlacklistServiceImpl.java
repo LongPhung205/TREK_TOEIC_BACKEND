@@ -1,6 +1,5 @@
 package com.phungvanlong.trektoeic.auth.service.impl;
 
-import lombok.*;
 import lombok.RequiredArgsConstructor;
 import com.phungvanlong.trektoeic.auth.service.TokenBlacklistService;
 import lombok.extern.slf4j.Slf4j;

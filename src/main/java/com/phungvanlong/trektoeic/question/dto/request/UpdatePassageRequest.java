@@ -1,6 +1,5 @@
 package com.phungvanlong.trektoeic.question.dto.request;
 
-import lombok.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;

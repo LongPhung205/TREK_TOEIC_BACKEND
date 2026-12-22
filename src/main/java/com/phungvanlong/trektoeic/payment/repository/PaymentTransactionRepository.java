@@ -1,6 +1,8 @@
 package com.phungvanlong.trektoeic.payment.repository;
 
-import jakarta.persistence.*;
+import jakarta.persistence.LockModeType;
+import jakarta.persistence.QueryHint;
+
 import com.phungvanlong.trektoeic.payment.entity.PaymentTransaction;
 import com.phungvanlong.trektoeic.payment.enums.PaymentStatus;
 import com.phungvanlong.trektoeic.payment.enums.ReconciliationType;

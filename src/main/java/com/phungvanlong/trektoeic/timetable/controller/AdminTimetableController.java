@@ -1,7 +1,5 @@
 package com.phungvanlong.trektoeic.timetable.controller;
 
-import lombok.*;
-import org.springframework.web.bind.annotation.*;
 import com.phungvanlong.trektoeic.timetable.dto.TimetableGridResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;

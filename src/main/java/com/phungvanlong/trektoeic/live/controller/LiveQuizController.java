@@ -1,7 +1,5 @@
 package com.phungvanlong.trektoeic.live.controller;
 
-import lombok.*;
-import org.springframework.web.bind.annotation.*;
 import com.phungvanlong.trektoeic.live.dto.response.LiveQuizAnswerResponse;
 import com.phungvanlong.trektoeic.live.dto.response.LiveQuizPollResultResponse;
 import com.phungvanlong.trektoeic.live.dto.response.LiveQuizResponse;

@@ -1,6 +1,5 @@
 package com.phungvanlong.trektoeic.exam.service;
 
-import lombok.*;
 import lombok.RequiredArgsConstructor;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;

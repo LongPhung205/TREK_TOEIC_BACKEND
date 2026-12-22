@@ -1,6 +1,5 @@
 package com.phungvanlong.trektoeic.learning.dto.response;
 
-import lombok.*;
 import com.phungvanlong.trektoeic.exam.dto.response.DiagnosticGroupDto;
 import lombok.AllArgsConstructor;
 import lombok.Builder;

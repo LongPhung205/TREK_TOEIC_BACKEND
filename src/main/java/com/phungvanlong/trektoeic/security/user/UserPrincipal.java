@@ -1,6 +1,5 @@
 package com.phungvanlong.trektoeic.security.user;
 
-import lombok.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;

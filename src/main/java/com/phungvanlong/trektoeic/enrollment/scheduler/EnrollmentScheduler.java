@@ -1,6 +1,5 @@
 package com.phungvanlong.trektoeic.enrollment.scheduler;
 
-import lombok.*;
 import lombok.RequiredArgsConstructor;
 import com.phungvanlong.trektoeic.course.entity.CourseClass;
 import com.phungvanlong.trektoeic.course.enums.ClassStatus;

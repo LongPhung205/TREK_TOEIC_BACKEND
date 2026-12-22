@@ -1,7 +1,5 @@
 package com.phungvanlong.trektoeic.live.service;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
 import com.phungvanlong.trektoeic.live.dto.response.LiveTokenResponse;
 import com.phungvanlong.trektoeic.live.entity.LiveRoom;
 import static org.junit.jupiter.api.Assertions.assertEquals;

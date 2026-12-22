@@ -1,7 +1,5 @@
 package com.phungvanlong.trektoeic.question;
 
-import static org.mockito.Mockito.*;
-import static org.mockito.ArgumentMatchers.*;
 import com.phungvanlong.trektoeic.question.dto.response.TestSeriesResponse;
 import com.phungvanlong.trektoeic.question.entity.TestSeries;
 import com.phungvanlong.trektoeic.question.entity.ToeicTest;

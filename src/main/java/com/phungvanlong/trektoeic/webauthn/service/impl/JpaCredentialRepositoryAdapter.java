@@ -1,8 +1,7 @@
 package com.phungvanlong.trektoeic.webauthn.service.impl;
 
-import lombok.*;
-import com.yubico.webauthn.*;
-import com.yubico.webauthn.data.*;
+import com.yubico.webauthn.CredentialRepository;
+import com.yubico.webauthn.RegisteredCredential;
 import com.yubico.webauthn.data.ByteArray;
 import com.yubico.webauthn.data.PublicKeyCredentialDescriptor;
 import java.util.Arrays;

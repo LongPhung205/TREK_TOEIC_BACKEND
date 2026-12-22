@@ -1,8 +1,5 @@
 package com.phungvanlong.trektoeic.question.service.impl;
 
-import lombok.*;
-import jakarta.persistence.*;
-import jakarta.persistence.criteria.*;
 import com.phungvanlong.trektoeic.question.dto.response.QuestionPassageDetailResponse;
 import com.phungvanlong.trektoeic.question.dto.response.QuestionPassageResponse;
 import com.phungvanlong.trektoeic.question.entity.Question;

@@ -1,6 +1,5 @@
 package com.phungvanlong.trektoeic.live.service;
 
-import lombok.*;
 import com.phungvanlong.trektoeic.live.entity.LiveRoom;
 import com.phungvanlong.trektoeic.live.entity.RoomParticipant;
 import lombok.RequiredArgsConstructor;
@@ -68,8 +67,8 @@ public class LiveWebhookService {
         String redisKey = "livekit:session:" + room.getId() + ":user:" + userId + ":connected_at";
         redisTemplate.opsForValue().set(redisKey, String.valueOf(System.currentTimeMillis()), Duration.ofHours(6));
 
+        String role = room.getHostUserId().equals(userId) ? "HOST" : "STUDENT";
         if (!participantRepository.existsByRoomIdAndUserId(room.getId(), userId)) {
-            String role = room.getHostUserId().equals(userId) ? "HOST" : "STUDENT";
             participantRepository.save(RoomParticipant.builder()
                     .roomId(room.getId())
                     .userId(userId)
@@ -80,6 +79,9 @@ public class LiveWebhookService {
             log.info("Participant {} joined room {} for the first time as {}", userId, room.getId(), role);
         } else {
             log.info("Participant {} reconnected to room {}", userId, room.getId());
+        }
+        if ("STUDENT".equals(role)) {
+            liveAttendanceService.recordStudentJoin(room, userId);
         }
     }
 

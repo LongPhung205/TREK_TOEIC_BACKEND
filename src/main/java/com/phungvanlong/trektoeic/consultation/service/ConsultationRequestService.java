@@ -1,6 +1,5 @@
 package com.phungvanlong.trektoeic.consultation.service;
 
-import lombok.*;
 import lombok.RequiredArgsConstructor;
 import com.phungvanlong.trektoeic.consultation.dto.CreateConsultationRequest;
 import com.phungvanlong.trektoeic.consultation.dto.UpdateConsultationRequest;

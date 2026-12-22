@@ -1,7 +1,7 @@
 package com.phungvanlong.trektoeic.attendance.repository;
 
-import jakarta.persistence.*;
-import jakarta.persistence.criteria.*;
+import jakarta.persistence.criteria.Fetch;
+
 import com.phungvanlong.trektoeic.attendance.entity.AttendanceRecord;
 import com.phungvanlong.trektoeic.attendance.enums.AttendanceRecordStatus;
 import jakarta.persistence.criteria.JoinType;

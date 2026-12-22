@@ -1,6 +1,5 @@
 package com.phungvanlong.trektoeic.enrollment.listener;
 
-import lombok.*;
 import lombok.RequiredArgsConstructor;
 import com.phungvanlong.trektoeic.auth.service.EmailService;
 import com.phungvanlong.trektoeic.enrollment.event.EnrollmentCreatedEvent;

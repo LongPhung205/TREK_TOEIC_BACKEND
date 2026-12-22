@@ -1,8 +1,5 @@
 package com.phungvanlong.trektoeic.course.service;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
-import static org.mockito.ArgumentMatchers.*;
 import com.phungvanlong.trektoeic.common.exception.AppException;
 import com.phungvanlong.trektoeic.common.exception.ErrorCode;
 import com.phungvanlong.trektoeic.course.dto.request.CreateCurriculumLessonRequest;
@@ -10,6 +7,7 @@ import com.phungvanlong.trektoeic.course.dto.request.UpdateCurriculumLessonReque
 import com.phungvanlong.trektoeic.course.dto.response.CurriculumLessonResponse;
 import com.phungvanlong.trektoeic.course.entity.Course;
 import com.phungvanlong.trektoeic.course.entity.CurriculumLesson;
+import com.phungvanlong.trektoeic.course.mapper.CourseMapper;
 import com.phungvanlong.trektoeic.course.repository.CourseRepository;
 import com.phungvanlong.trektoeic.course.repository.CurriculumLessonRepository;
 import com.phungvanlong.trektoeic.course.service.impl.CurriculumServiceImpl;
@@ -18,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
@@ -38,6 +37,9 @@ class CurriculumServiceTest {
 
     @Mock
     private CourseRepository courseRepository;
+
+    @Spy
+    private CourseMapper courseMapper = org.mapstruct.factory.Mappers.getMapper(CourseMapper.class);
 
     @InjectMocks
     private CurriculumServiceImpl curriculumService;

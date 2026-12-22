@@ -1,7 +1,5 @@
 package com.phungvanlong.trektoeic.attendance.controller;
 
-import lombok.*;
-import org.springframework.web.bind.annotation.*;
 import com.phungvanlong.trektoeic.attendance.dto.response.AttendanceAdjustmentResponse;
 import com.phungvanlong.trektoeic.attendance.dto.response.AttendanceRecordDetailResponse;
 import com.phungvanlong.trektoeic.attendance.dto.response.TeachingShiftResponse;

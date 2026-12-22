@@ -1,6 +1,5 @@
 package com.phungvanlong.trektoeic.teacher.dto.response;
 
-import lombok.*;
 import com.phungvanlong.trektoeic.schedule.dto.response.ScheduledSessionResponse;
 import lombok.AllArgsConstructor;
 import lombok.Builder;

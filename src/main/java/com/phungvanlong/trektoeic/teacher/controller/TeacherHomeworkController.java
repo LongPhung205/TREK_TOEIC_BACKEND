@@ -1,7 +1,5 @@
 package com.phungvanlong.trektoeic.teacher.controller;
 
-import lombok.*;
-import org.springframework.web.bind.annotation.*;
 import com.phungvanlong.trektoeic.teacher.dto.response.HomeworkAssignmentResponse;
 import com.phungvanlong.trektoeic.teacher.dto.response.HomeworkSubmissionResponse;
 import lombok.RequiredArgsConstructor;

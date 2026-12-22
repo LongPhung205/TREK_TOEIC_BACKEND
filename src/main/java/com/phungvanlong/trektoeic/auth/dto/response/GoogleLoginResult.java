@@ -1,6 +1,5 @@
 package com.phungvanlong.trektoeic.auth.dto.response;
 
-import lombok.*;
 import lombok.Builder;
 import lombok.Value;
 

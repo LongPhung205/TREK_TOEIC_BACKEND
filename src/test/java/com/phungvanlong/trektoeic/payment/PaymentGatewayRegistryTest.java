@@ -1,7 +1,5 @@
 package com.phungvanlong.trektoeic.payment;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
 import com.phungvanlong.trektoeic.payment.exception.PaymentException;
 import com.phungvanlong.trektoeic.payment.gateway.PaymentGateway;
 import com.phungvanlong.trektoeic.payment.gateway.PaymentGatewayRegistry;

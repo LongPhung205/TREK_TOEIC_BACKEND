@@ -1,6 +1,7 @@
 package com.phungvanlong.trektoeic.ai.repository;
 
-import jakarta.persistence.*;
+import jakarta.persistence.LockModeType;
+
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;

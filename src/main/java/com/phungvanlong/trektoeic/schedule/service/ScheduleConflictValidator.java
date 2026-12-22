@@ -1,6 +1,5 @@
 package com.phungvanlong.trektoeic.schedule.service;
 
-import lombok.*;
 import com.phungvanlong.trektoeic.classroom.entity.Classroom;
 import com.phungvanlong.trektoeic.common.exception.AppException;
 import com.phungvanlong.trektoeic.common.exception.ErrorCode;

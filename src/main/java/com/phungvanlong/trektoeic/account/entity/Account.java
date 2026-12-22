@@ -1,7 +1,5 @@
 package com.phungvanlong.trektoeic.account.entity;
 
-import lombok.*;
-import jakarta.persistence.*;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

@@ -1,6 +1,5 @@
 package com.phungvanlong.trektoeic.security.jwt;
 
-import lombok.*;
 import lombok.RequiredArgsConstructor;
 import com.phungvanlong.trektoeic.account.enums.RoleType;
 import com.phungvanlong.trektoeic.auth.cookie.AuthCookieFactory;

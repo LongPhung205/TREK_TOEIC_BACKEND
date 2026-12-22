@@ -1,8 +1,5 @@
 package com.phungvanlong.trektoeic.attendance.service;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
-import static org.mockito.ArgumentMatchers.*;
 import com.phungvanlong.trektoeic.attendance.dto.response.AtRiskStudentResponse;
 import com.phungvanlong.trektoeic.attendance.dto.response.AttendanceRecordResponse;
 import com.phungvanlong.trektoeic.attendance.dto.response.AttendanceSessionDataResponse;

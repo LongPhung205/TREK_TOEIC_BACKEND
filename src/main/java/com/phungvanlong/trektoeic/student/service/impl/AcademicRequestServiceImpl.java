@@ -1,6 +1,5 @@
 package com.phungvanlong.trektoeic.student.service.impl;
 
-import lombok.*;
 import lombok.RequiredArgsConstructor;
 import com.phungvanlong.trektoeic.account.entity.Account;
 import com.phungvanlong.trektoeic.account.repository.AccountRepository;

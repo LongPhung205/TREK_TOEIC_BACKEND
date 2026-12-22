@@ -1,7 +1,6 @@
 package com.phungvanlong.trektoeic.common.exception;
 
-import lombok.*;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import com.phungvanlong.trektoeic.common.dto.ApiResponse;
 import io.swagger.v3.oas.annotations.Hidden;

@@ -1,8 +1,5 @@
 package com.phungvanlong.trektoeic.enrollment.service;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
-import static org.mockito.ArgumentMatchers.*;
 import com.phungvanlong.trektoeic.common.exception.AppException;
 import com.phungvanlong.trektoeic.common.exception.ErrorCode;
 import com.phungvanlong.trektoeic.course.entity.Course;
@@ -13,6 +10,7 @@ import com.phungvanlong.trektoeic.enrollment.dto.request.UpdateVoucherRequest;
 import com.phungvanlong.trektoeic.enrollment.dto.response.AdminVoucherResponse;
 import com.phungvanlong.trektoeic.enrollment.dto.response.VoucherApplyResponse;
 import com.phungvanlong.trektoeic.enrollment.entity.PromotionVoucher;
+import com.phungvanlong.trektoeic.enrollment.mapper.EnrollmentMapper;
 import com.phungvanlong.trektoeic.enrollment.enums.DiscountType;
 import com.phungvanlong.trektoeic.enrollment.enums.VoucherStatus;
 import com.phungvanlong.trektoeic.enrollment.repository.PromotionVoucherRepository;
@@ -22,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
@@ -44,6 +43,9 @@ class VoucherServiceTest {
 
     @Mock
     private CourseClassRepository courseClassRepository;
+
+    @Spy
+    private EnrollmentMapper enrollmentMapper = org.mapstruct.factory.Mappers.getMapper(EnrollmentMapper.class);
 
     @InjectMocks
     private VoucherServiceImpl voucherService;

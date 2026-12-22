@@ -1,6 +1,5 @@
 package com.phungvanlong.trektoeic.live.service;
 
-import lombok.*;
 import com.phungvanlong.trektoeic.attendance.enums.AttendanceStatus;
 import com.phungvanlong.trektoeic.live.dto.response.ChatMessageResponse;
 import com.phungvanlong.trektoeic.live.dto.response.LiveParticipantAuditItemResponse;

@@ -1,7 +1,6 @@
 package com.phungvanlong.trektoeic.live.service;
 
-import static org.mockito.Mockito.*;
-import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.ArgumentMatchers.anyInt;
 import com.phungvanlong.trektoeic.live.entity.LiveRoom;
 import com.phungvanlong.trektoeic.live.entity.RoomParticipant;
 import static org.mockito.Mockito.any;
@@ -84,6 +83,7 @@ class LiveWebhookServiceTest {
         liveWebhookService.handleEvent(event);
 
         verify(participantRepository, times(1)).save(any(RoomParticipant.class));
+        verify(liveAttendanceService).recordStudentJoin(mockRoom, 201L);
         verify(valueOperations, times(1)).set(eq("livekit:session:10:user:201:connected_at"), any(), any(Duration.class));
     }
 
@@ -101,6 +101,7 @@ class LiveWebhookServiceTest {
         liveWebhookService.handleEvent(event);
 
         verify(participantRepository, never()).save(any(RoomParticipant.class));
+        verify(liveAttendanceService).recordStudentJoin(mockRoom, 201L);
         verify(valueOperations, times(1)).set(eq("livekit:session:10:user:201:connected_at"), any(), any(Duration.class));
     }
 

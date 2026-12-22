@@ -1,10 +1,8 @@
 package com.phungvanlong.trektoeic.question.service.impl;
 
-import lombok.*;
-import jakarta.persistence.*;
-import jakarta.persistence.criteria.*;
 import com.phungvanlong.trektoeic.question.dto.response.ToeicTestDetailResponse;
 import com.phungvanlong.trektoeic.question.dto.response.ToeicTestResponse;
+import com.phungvanlong.trektoeic.question.dto.response.TestQuestionItemResponse;
 import com.phungvanlong.trektoeic.question.entity.Question;
 import com.phungvanlong.trektoeic.question.entity.QuestionPassage;
 import com.phungvanlong.trektoeic.question.entity.TestQuestion;
@@ -744,7 +742,7 @@ public class ToeicTestServiceImpl implements ToeicTestService {
 
         // Security: Mask answers & explanations for student exam view
         if (fullDetail != null && fullDetail.getQuestions() != null) {
-            for (var item : fullDetail.getQuestions()) {
+            for (TestQuestionItemResponse item : fullDetail.getQuestions()) {
                 if (item.getQuestion() != null) {
                     item.getQuestion().setCorrectOption(null);
                     item.getQuestion().setExplanation(null);
@@ -874,7 +872,7 @@ public class ToeicTestServiceImpl implements ToeicTestService {
             List<Question> pQuestions = questionRepository
                     .findByPassageIdAndIsDeletedFalseOrderByQuestionNumberInPartAsc(p.getId());
             if (pQuestions.isEmpty()) continue;
-            PassageGroup pg = new PassageGroup(p, pQuestions);
+            PassageGroup pg = new PassageGroup(pQuestions);
             allGroups.add(pg);
             bySize.computeIfAbsent(pQuestions.size(), k -> new ArrayList<>()).add(pg);
         }
@@ -980,11 +978,9 @@ public class ToeicTestServiceImpl implements ToeicTestService {
     }
 
     private static class PassageGroup {
-        final QuestionPassage passage;
         final List<Question> questions;
 
-        PassageGroup(QuestionPassage passage, List<Question> questions) {
-            this.passage = passage;
+        PassageGroup(List<Question> questions) {
             this.questions = questions;
         }
     }

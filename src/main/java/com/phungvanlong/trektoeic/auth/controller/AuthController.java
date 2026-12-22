@@ -1,7 +1,5 @@
 package com.phungvanlong.trektoeic.auth.controller;
 
-import lombok.*;
-import org.springframework.web.bind.annotation.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.GetMapping;

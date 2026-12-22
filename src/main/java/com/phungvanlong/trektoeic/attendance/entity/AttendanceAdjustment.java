@@ -1,7 +1,6 @@
 package com.phungvanlong.trektoeic.attendance.entity;
 
-import lombok.*;
-import jakarta.persistence.*;
+import jakarta.persistence.Index;
 import com.phungvanlong.trektoeic.attendance.enums.AdjustmentType;
 import com.phungvanlong.trektoeic.attendance.enums.ApprovalStatus;
 import jakarta.persistence.Column;

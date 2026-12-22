@@ -1,6 +1,5 @@
 package com.phungvanlong.trektoeic.student.service;
 
-import lombok.*;
 import com.phungvanlong.trektoeic.exam.dto.response.AttemptDiagnosticResponse;
 import lombok.RequiredArgsConstructor;
 import com.phungvanlong.trektoeic.account.repository.AccountRepository;

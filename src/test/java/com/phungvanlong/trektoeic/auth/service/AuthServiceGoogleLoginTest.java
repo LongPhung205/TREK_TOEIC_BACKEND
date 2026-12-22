@@ -1,8 +1,5 @@
 package com.phungvanlong.trektoeic.auth.service;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
-import static org.mockito.ArgumentMatchers.*;
 import com.phungvanlong.trektoeic.account.entity.Account;
 import com.phungvanlong.trektoeic.account.entity.AccountIdentity;
 import com.phungvanlong.trektoeic.account.entity.Role;
@@ -93,7 +90,7 @@ class AuthServiceGoogleLoginTest {
 
         assertEquals(GoogleLoginResult.State.AUTHENTICATED, result.getState());
         verify(accountRepository, never()).findAllByEmailIgnoreCase(anyString());
-        verify(tokenProvider).generateAccessToken(4L, "google@example.com", RoleType.USER, 0L);
+        verify(tokenProvider).generateAccessToken(4L, "google@example.com", RoleType.USER, 0L, null);
         ArgumentCaptor<String> cookies = ArgumentCaptor.forClass(String.class);
         verify(servletResponse, times(2)).addHeader(eq("Set-Cookie"), cookies.capture());
         assertEquals(2, cookies.getAllValues().stream().filter(cookie -> cookie.contains("HttpOnly") && cookie.contains("SameSite=Lax")).count());
@@ -112,7 +109,7 @@ class AuthServiceGoogleLoginTest {
             return saved;
         });
         when(profileRepository.findById(8L)).thenReturn(Optional.empty());
-        when(tokenProvider.generateAccessToken(8L, "google@example.com", RoleType.USER, 0L)).thenReturn("access-token");
+        when(tokenProvider.generateAccessToken(8L, "google@example.com", RoleType.USER, 0L, null)).thenReturn("access-token");
         when(tokenProvider.generateRefreshToken(8L, false)).thenReturn("refresh-token");
         when(tokenProvider.getRefreshTokenExpirationInMs()).thenReturn(60000L);
         when(authMapper.toUserInfoResponse(any(), any(), any())).thenReturn(UserInfoResponse.builder()
@@ -208,7 +205,7 @@ class AuthServiceGoogleLoginTest {
 
     private void prepareSession(Account account) {
         when(accountRepository.saveAndFlush(account)).thenReturn(account);
-        when(tokenProvider.generateAccessToken(account.getId(), account.getEmail(), RoleType.USER, 0L)).thenReturn("access-token");
+        when(tokenProvider.generateAccessToken(account.getId(), account.getEmail(), RoleType.USER, 0L, null)).thenReturn("access-token");
         when(tokenProvider.generateRefreshToken(account.getId(), false)).thenReturn("refresh-token");
         when(tokenProvider.getRefreshTokenExpirationInMs()).thenReturn(60000L);
         when(profileRepository.findById(account.getId())).thenReturn(Optional.empty());

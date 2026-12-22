@@ -1,6 +1,5 @@
 package com.phungvanlong.trektoeic.security.jwt;
 
-import static org.junit.jupiter.api.Assertions.*;
 import com.phungvanlong.trektoeic.account.enums.RoleType;
 import io.jsonwebtoken.Claims;
 import org.junit.jupiter.api.BeforeEach;

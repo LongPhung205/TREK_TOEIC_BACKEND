@@ -1,6 +1,5 @@
 package com.phungvanlong.trektoeic.enrollment.dto.request;
 
-import lombok.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;

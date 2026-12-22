@@ -1,8 +1,7 @@
 package com.phungvanlong.trektoeic.account.repository;
 
-import static org.junit.jupiter.api.Assertions.*;
-import jakarta.persistence.*;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import com.phungvanlong.trektoeic.account.entity.AccountIdentity;
 import com.phungvanlong.trektoeic.account.enums.IdentityProvider;
 import org.junit.jupiter.api.Test;

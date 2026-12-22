@@ -1,6 +1,5 @@
 package com.phungvanlong.trektoeic.attendance.service.impl;
 
-import lombok.*;
 import com.phungvanlong.trektoeic.attendance.dto.response.AtRiskStudentResponse;
 import com.phungvanlong.trektoeic.attendance.dto.response.AttendanceAuditEntryResponse;
 import com.phungvanlong.trektoeic.attendance.dto.response.AttendanceOverviewResponse;
@@ -35,6 +34,7 @@ import com.phungvanlong.trektoeic.enrollment.enums.AcademicStatus;
 import com.phungvanlong.trektoeic.enrollment.enums.EnrollmentStatus;
 import com.phungvanlong.trektoeic.enrollment.enums.RiskWarningLevel;
 import com.phungvanlong.trektoeic.enrollment.repository.CourseEnrollmentRepository;
+import com.phungvanlong.trektoeic.live.repository.LiveRoomRepository;
 import com.phungvanlong.trektoeic.schedule.entity.ScheduledSession;
 import com.phungvanlong.trektoeic.schedule.repository.ScheduledSessionRepository;
 import lombok.extern.slf4j.Slf4j;
@@ -69,6 +69,7 @@ public class AttendanceServiceImpl implements AttendanceService {
     private final CourseEnrollmentRepository courseEnrollmentRepository;
     private final AccountRepository accountRepository;
     private final ScheduledSessionRepository scheduledSessionRepository;
+    private final LiveRoomRepository liveRoomRepository;
     private final AttendanceMapper attendanceMapper;
 
     private static final String CLASS_NOT_FOUND_PREFIX = "Không tìm thấy lớp học với ID: ";
@@ -376,9 +377,9 @@ public class AttendanceServiceImpl implements AttendanceService {
         return attendanceMapper.toAttendanceResponse(entity);
     }
 
-    private String resolveDisplayStatus(ClassAttendance att) {
+    private String resolveDisplayStatus(ClassAttendance att, boolean liveSessionStarted) {
         if (att == null || att.getStatus() == null) {
-            return STATUS_PRESENT;
+            return liveSessionStarted ? STATUS_ABSENT : STATUS_PRESENT;
         }
         return switch (att.getStatus()) {
             case PRESENT -> STATUS_PRESENT;
@@ -393,6 +394,10 @@ public class AttendanceServiceImpl implements AttendanceService {
     @Transactional(readOnly = true)
     public AttendanceSessionDataResponse getAttendanceSessionData(Long classId, Integer sessionNumber) {
         findCourseClassOrThrow(classId);
+        boolean liveSessionStarted = scheduledSessionRepository
+            .findByCourseClassIdAndIsDeletedFalseOrderBySessionNumberAsc(classId).stream()
+            .filter(session -> session.getSessionNumber().equals(sessionNumber))
+            .anyMatch(session -> liveRoomRepository.existsBySessionId(session.getId()));
 
         List<CourseEnrollment> enrollments = courseEnrollmentRepository.findByCourseClassIdAndStatusAndIsDeletedFalse(classId, EnrollmentStatus.PAID);
         if (enrollments.isEmpty()) {
@@ -417,11 +422,12 @@ public class AttendanceServiceImpl implements AttendanceService {
             }
 
             ClassAttendance att = attendanceMap.get(studentId);
-            String statusStr = resolveDisplayStatus(att);
+            String statusStr = resolveDisplayStatus(att, liveSessionStarted);
             String note = att != null ? att.getNotes() : null;
             LocalDateTime markedAt = att != null ? (att.getUpdatedAt() != null ? att.getUpdatedAt() : att.getCreatedAt()) : null;
             Long recordId = att != null ? att.getId() : null;
-            String attendanceType = (att != null && att.getAttendanceType() != null) ? att.getAttendanceType() : ATTENDANCE_TYPE_MANUAL;
+            String attendanceType = (att != null && att.getAttendanceType() != null)
+                ? att.getAttendanceType() : (liveSessionStarted ? "ONLINE" : ATTENDANCE_TYPE_MANUAL);
 
             switch (statusStr) {
                 case STATUS_PRESENT -> present++;
@@ -612,6 +618,7 @@ public class AttendanceServiceImpl implements AttendanceService {
                     }
                     action = "UPDATED";
                     attendance.setStatus(backendStatus);
+                    attendance.setAttendanceType(ATTENDANCE_TYPE_MANUAL);
                     attendance.setAttendanceDate(attDate);
                     attendance.setNotes(item.getNote());
                     attendance.setRecordedBy(teacher);

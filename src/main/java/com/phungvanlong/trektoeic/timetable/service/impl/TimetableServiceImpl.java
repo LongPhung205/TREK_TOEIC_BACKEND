@@ -1,6 +1,5 @@
 package com.phungvanlong.trektoeic.timetable.service.impl;
 
-import lombok.*;
 import com.phungvanlong.trektoeic.timetable.dto.TimetableGridResponse;
 import com.phungvanlong.trektoeic.timetable.dto.TimetableRoomRowDto;
 import com.phungvanlong.trektoeic.timetable.dto.TimetableSessionDto;

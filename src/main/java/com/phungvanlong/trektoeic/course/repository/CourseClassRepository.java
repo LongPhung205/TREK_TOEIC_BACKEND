@@ -1,6 +1,8 @@
 package com.phungvanlong.trektoeic.course.repository;
 
-import jakarta.persistence.*;
+import jakarta.persistence.LockModeType;
+import jakarta.persistence.QueryHint;
+
 import com.phungvanlong.trektoeic.course.entity.CourseClass;
 import com.phungvanlong.trektoeic.course.enums.ClassStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -16,7 +18,6 @@ import java.util.Optional;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Modifying;
-import java.time.LocalDate;
 import java.util.Collection;
 
 /**

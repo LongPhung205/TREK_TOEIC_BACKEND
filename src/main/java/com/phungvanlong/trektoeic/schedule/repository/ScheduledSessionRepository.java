@@ -35,6 +35,7 @@ public interface ScheduledSessionRepository extends JpaRepository<ScheduledSessi
         LEFT JOIN FETCH s.classroom r
         WHERE s.sessionDate BETWEEN :startDate AND :endDate
           AND s.isDeleted = false
+          AND c.isDeleted = false
           AND (:campus IS NULL OR (r IS NOT NULL AND r.campus = :campus))
         ORDER BY s.sessionDate ASC, s.startTime ASC
     """)
@@ -113,11 +114,15 @@ public interface ScheduledSessionRepository extends JpaRepository<ScheduledSessi
             @Param("endDate") LocalDate endDate
     );
 
-    long countByTeacherIdAndStatusAndIsDeletedFalse(Long teacherId, SessionStatus status);
+    @Query("SELECT COUNT(s) FROM ScheduledSession s WHERE s.teacher.id = :teacherId AND s.status = :status AND s.isDeleted = false AND s.courseClass.isDeleted = false")
+    long countByTeacherIdAndStatusAndIsDeletedFalse(@Param("teacherId") Long teacherId, @Param("status") SessionStatus status);
 
-    long countByTeacherIdAndIsDeletedFalse(Long teacherId);
+    @Query("SELECT COUNT(s) FROM ScheduledSession s WHERE s.teacher.id = :teacherId AND s.isDeleted = false AND s.courseClass.isDeleted = false")
+    long countByTeacherIdAndIsDeletedFalse(@Param("teacherId") Long teacherId);
 
-    long countByTeacherIdAndSessionDateBetweenAndIsDeletedFalse(Long teacherId, LocalDate startDate, LocalDate endDate);
+    @Query("SELECT COUNT(s) FROM ScheduledSession s WHERE s.teacher.id = :teacherId AND s.sessionDate BETWEEN :startDate AND :endDate AND s.isDeleted = false AND s.courseClass.isDeleted = false")
+    long countByTeacherIdAndSessionDateBetweenAndIsDeletedFalse(@Param("teacherId") Long teacherId, @Param("startDate") LocalDate startDate, @Param("endDate") LocalDate endDate);
 
-    long countByTeacherIdAndSessionDateAndIsDeletedFalse(Long teacherId, LocalDate sessionDate);
+    @Query("SELECT COUNT(s) FROM ScheduledSession s WHERE s.teacher.id = :teacherId AND s.sessionDate = :sessionDate AND s.isDeleted = false AND s.courseClass.isDeleted = false")
+    long countByTeacherIdAndSessionDateAndIsDeletedFalse(@Param("teacherId") Long teacherId, @Param("sessionDate") LocalDate sessionDate);
 }

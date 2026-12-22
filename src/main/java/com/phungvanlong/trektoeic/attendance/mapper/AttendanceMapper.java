@@ -53,6 +53,7 @@ public interface AttendanceMapper {
                                                       String studentName, String studentEmail, String status,
                                                       String attendanceType, String note, LocalDateTime markedAt);
 
+    @Mapping(target = "courseClassId", source = "classId")
     @Mapping(target = "totalStudents", expression = "java(items == null ? 0 : items.size())")
     @Mapping(target = "presentCount", source = "present")
     @Mapping(target = "absentCount", source = "absent")

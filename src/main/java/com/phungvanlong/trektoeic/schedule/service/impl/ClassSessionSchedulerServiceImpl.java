@@ -1,6 +1,5 @@
 package com.phungvanlong.trektoeic.schedule.service.impl;
 
-import lombok.*;
 import com.phungvanlong.trektoeic.schedule.dto.response.ClassKpiStatsResponse;
 import com.phungvanlong.trektoeic.schedule.dto.response.ClassScheduleResponse;
 import com.phungvanlong.trektoeic.schedule.dto.response.ClassSummaryResponse;

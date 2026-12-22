@@ -1,8 +1,5 @@
 package com.phungvanlong.trektoeic.teacher.service;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
-import static org.mockito.ArgumentMatchers.*;
 import com.phungvanlong.trektoeic.teacher.dto.response.StudentAnalyticsResponse;
 import com.phungvanlong.trektoeic.teacher.dto.response.StudentEvaluationResponse;
 import com.phungvanlong.trektoeic.account.entity.Account;
@@ -12,6 +9,7 @@ import com.phungvanlong.trektoeic.course.repository.CourseClassRepository;
 import com.phungvanlong.trektoeic.enrollment.entity.CourseEnrollment;
 import com.phungvanlong.trektoeic.enrollment.repository.CourseEnrollmentRepository;
 import com.phungvanlong.trektoeic.exam.repository.ExamAnswerRepository;
+import com.phungvanlong.trektoeic.exam.repository.ExamAttemptRepository;
 import com.phungvanlong.trektoeic.teacher.dto.request.CreateEvaluationRequest;
 import com.phungvanlong.trektoeic.teacher.entity.StudentEvaluation;
 import com.phungvanlong.trektoeic.teacher.enums.EvaluationPeriod;
@@ -57,6 +55,9 @@ class StudentAnalyticsServiceTest {
     @Mock
     private ExamAnswerRepository examAnswerRepository;
 
+    @Mock
+    private ExamAttemptRepository examAttemptRepository;
+
     @Spy
     private TeacherMapper teacherMapper = org.mapstruct.factory.Mappers.getMapper(TeacherMapper.class);
 
@@ -90,11 +91,13 @@ class StudentAnalyticsServiceTest {
     @Test
     void getStudentAnalytics_Success() {
         when(courseClassRepository.findById(100L)).thenReturn(Optional.of(courseClass));
-        when(courseEnrollmentRepository.findByCourseClassIdAndAccountIdAndIsDeletedFalse(100L, 50L))
+        when(courseEnrollmentRepository.findFirstByCourseClassIdAndAccountIdAndIsDeletedFalseOrderByCreatedAtDesc(100L, 50L))
                 .thenReturn(Optional.of(enrollment));
         when(studentHomeworkSubmissionRepository.findByStudentIdAndIsDeletedFalseOrderBySubmissionTimeDesc(50L))
                 .thenReturn(List.of());
         when(examAnswerRepository.findByStudentIdAndAttemptStatusAndMode(any(), any(), any()))
+                .thenReturn(List.of());
+        when(examAttemptRepository.findByAccount_IdAndStatusAndModeAndTotalScoreNotNullOrderBySubmittedAtAsc(any(), any(), any()))
                 .thenReturn(List.of());
         when(studentEvaluationRepository.findByCourseClassIdAndStudentIdAndIsDeletedFalseOrderByEvaluatedAtDesc(100L, 50L))
                 .thenReturn(List.of());
@@ -107,7 +110,7 @@ class StudentAnalyticsServiceTest {
         assertEquals(650, response.getTargetScore());
         assertEquals(7, response.getPartAccuracies().size()); // 7 parts
         assertEquals(3, response.getTopWeaknesses().size());
-        assertEquals(4, response.getScoreHistory().size());
+        assertEquals(0, response.getScoreHistory().size());
     }
 
     @Test

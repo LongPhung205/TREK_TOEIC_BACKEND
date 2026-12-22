@@ -1,6 +1,5 @@
 package com.phungvanlong.trektoeic.security.user;
 
-import lombok.*;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import com.phungvanlong.trektoeic.account.entity.Account;

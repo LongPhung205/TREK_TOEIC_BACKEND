@@ -1,6 +1,5 @@
 package com.phungvanlong.trektoeic.ai;
 
-import static org.junit.jupiter.api.Assertions.*;
 import java.util.List;
 import com.phungvanlong.trektoeic.ai.context.CitationBuilder;
 import com.phungvanlong.trektoeic.ai.infrastructure.vectorstore.VectorStore;
