@@ -15,4 +15,6 @@ public interface RemediationPlanDayRepository extends JpaRepository<RemediationP
 
     Optional<RemediationPlanDay> findByIdAndPlan_IdAndPlan_Account_IdAndIsDeletedFalse(
             Long id, Long planId, Long accountId);
+
+    Optional<RemediationPlanDay> findByAttempt_IdAndIsDeletedFalse(Long attemptId);
 }

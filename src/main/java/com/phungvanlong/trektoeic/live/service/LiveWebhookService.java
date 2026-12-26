@@ -48,6 +48,7 @@ public class LiveWebhookService {
         if (!event.hasParticipant() || !event.hasRoom()) return;
 
         String identity = event.getParticipant().getIdentity();
+        String participantSid = event.getParticipant().getSid();
         String roomName = event.getRoom().getName();
 
         Long userId;
@@ -63,8 +64,12 @@ public class LiveWebhookService {
             log.warn("Live room not found for room name: {}", roomName);
             return;
         }
+        if (participantSid.isBlank()) {
+            log.warn("Participant SID missing for join event in room {} and user {}", roomName, userId);
+            return;
+        }
 
-        String redisKey = "livekit:session:" + room.getId() + ":user:" + userId + ":connected_at";
+        String redisKey = connectedAtKey(room.getId(), userId, participantSid);
         redisTemplate.opsForValue().set(redisKey, String.valueOf(System.currentTimeMillis()), Duration.ofHours(6));
 
         String role = room.getHostUserId().equals(userId) ? "HOST" : "STUDENT";
@@ -89,6 +94,7 @@ public class LiveWebhookService {
         if (!event.hasParticipant() || !event.hasRoom()) return;
 
         String identity = event.getParticipant().getIdentity();
+        String participantSid = event.getParticipant().getSid();
         String roomName = event.getRoom().getName();
 
         Long userId;
@@ -101,8 +107,12 @@ public class LiveWebhookService {
 
         LiveRoom room = liveRoomRepository.findByLivekitRoomName(roomName).orElse(null);
         if (room == null) return;
+        if (participantSid.isBlank()) {
+            log.warn("Participant SID missing for leave event in room {} and user {}", roomName, userId);
+            return;
+        }
 
-        String redisKey = "livekit:session:" + room.getId() + ":user:" + userId + ":connected_at";
+        String redisKey = connectedAtKey(room.getId(), userId, participantSid);
         Object connectedAtVal = redisTemplate.opsForValue().get(redisKey);
         if (connectedAtVal != null) {
             try {
@@ -115,6 +125,10 @@ public class LiveWebhookService {
                 log.error("Failed to update participant left duration: {}", e.getMessage());
             }
         }
+    }
+
+    private String connectedAtKey(Long roomId, Long userId, String participantSid) {
+        return "livekit:session:" + roomId + ":user:" + userId + ":participant:" + participantSid + ":connected_at";
     }
 
     public void handleRoomFinished(LivekitWebhook.WebhookEvent event) {

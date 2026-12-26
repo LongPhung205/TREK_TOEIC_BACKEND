@@ -11,6 +11,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import java.time.LocalDateTime;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -67,4 +68,10 @@ public class RemediationPlanDay extends BaseAuditEntity {
 
     @Column(name = "is_mastered", nullable = false)
     private boolean mastered;
+
+    @Column(name = "scheduled_start_at")
+    private LocalDateTime scheduledStartAt;
+
+    @Column(name = "duration_minutes")
+    private Integer durationMinutes;
 }

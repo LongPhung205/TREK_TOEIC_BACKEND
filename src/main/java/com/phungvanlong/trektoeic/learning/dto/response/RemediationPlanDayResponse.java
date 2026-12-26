@@ -6,6 +6,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 import com.phungvanlong.trektoeic.learning.entity.RemediationPlanDayStatus;
 import com.phungvanlong.trektoeic.learning.entity.RemediationPlanDayType;
+import java.time.LocalDateTime;
 
 @Data
 @Builder
@@ -26,4 +27,6 @@ public class RemediationPlanDayResponse {
     private Integer correctCount;
     private Double accuracyPercentage;
     private boolean mastered;
+    private LocalDateTime scheduledStartAt;
+    private Integer durationMinutes;
 }

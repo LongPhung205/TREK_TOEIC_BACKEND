@@ -37,6 +37,9 @@ public interface ExamAttemptRepository extends JpaRepository<ExamAttempt, Long> 
     Optional<ExamAttempt> findFirstByAccount_IdAndModeAndStatusAndSubmittedAtIsNotNullOrderBySubmittedAtDesc(
             Long accountId, AttemptMode mode, AttemptStatus status);
 
+    Optional<ExamAttempt> findFirstByAccount_IdAndStatusAndModeAndTest_TestTypeOrderBySubmittedAtDesc(
+            Long accountId, AttemptStatus status, AttemptMode mode, com.phungvanlong.trektoeic.question.enums.TestType testType);
+
     Optional<ExamAttempt> findFirstByAccount_IdAndStatusOrderByStartedAtDesc(Long accountId, AttemptStatus status);
 
     long countByAccount_IdAndStatusAndModeIn(Long accountId, AttemptStatus status, Collection<AttemptMode> modes);

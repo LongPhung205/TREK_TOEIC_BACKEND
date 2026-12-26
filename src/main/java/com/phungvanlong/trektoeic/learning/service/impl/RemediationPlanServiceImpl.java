@@ -31,6 +31,13 @@ import com.phungvanlong.trektoeic.learning.mapper.LearningMapper;
 import com.phungvanlong.trektoeic.learning.repository.RemediationPlanDayRepository;
 import com.phungvanlong.trektoeic.learning.repository.RemediationPlanRepository;
 import com.phungvanlong.trektoeic.learning.service.RemediationPlanService;
+import com.phungvanlong.trektoeic.learning.entity.RemediationPlanAvailabilitySlot;
+import com.phungvanlong.trektoeic.learning.repository.RemediationPlanAvailabilitySlotRepository;
+import com.phungvanlong.trektoeic.learning.dto.response.AvailabilityPreviewResponse;
+import com.phungvanlong.trektoeic.learning.dto.response.PlanBaselineResponse;
+import com.phungvanlong.trektoeic.learning.ai.AvailabilityChat;
+import com.phungvanlong.trektoeic.learning.ai.AvailabilityTools;
+import org.springframework.beans.factory.ObjectProvider;
 import com.phungvanlong.trektoeic.question.enums.TestStatus;
 import com.phungvanlong.trektoeic.question.enums.TestType;
 import com.phungvanlong.trektoeic.question.repository.TestQuestionRepository;
@@ -55,8 +62,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class RemediationPlanServiceImpl implements RemediationPlanService {
 
-    private static final String MIXED_REVIEW_LABEL = "Ôn tập tổng hợp";
-    private static final int SESSION_QUESTION_LIMIT = 10;
+    private static final String MIXED_REVIEW_LABEL = "\u00d4n t\u1eadp t\u1ed5ng h\u1ee3p";
 
     private final RemediationPlanRepository planRepository;
     private final RemediationPlanDayRepository dayRepository;
@@ -67,6 +73,9 @@ public class RemediationPlanServiceImpl implements RemediationPlanService {
     private final ToeicTestRepository testRepository;
     private final StudentExamService studentExamService;
     private final LearningMapper learningMapper;
+    private final RemediationPlanAvailabilitySlotRepository availabilityRepository;
+    private final ObjectProvider<AvailabilityChat> availabilityChat;
+    private final AvailabilityTools availabilityTools;
 
     @Override
     @Transactional
@@ -77,7 +86,8 @@ public class RemediationPlanServiceImpl implements RemediationPlanService {
         if (baseline.getStatus() != AttemptStatus.COMPLETED) {
             throw new AppException(ErrorCode.ATTEMPT_NOT_COMPLETED);
         }
-
+        if (baseline.getMode() != AttemptMode.FULL_TEST || baseline.getTest().getTestType() != TestType.FULL_TEST)
+            throw new AppException(ErrorCode.ATTEMPT_NOT_COMPLETED);
         Account account = accountRepository.findById(accountId)
             .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
         AttemptDiagnosticResponse diagnostic = studentExamService.getAttemptDiagnostic(baseline.getId());
@@ -88,6 +98,7 @@ public class RemediationPlanServiceImpl implements RemediationPlanService {
         plan.setBaselineAttempt(baseline);
         plan.setTargetDays(request.getTargetDays());
         plan.setStatus(RemediationPlanStatus.ACTIVE);
+        plan.setDays(new ArrayList<>());
 
         List<RemediationPlanDay> days = new ArrayList<>();
         int studyOrdinal = 0;
@@ -119,6 +130,31 @@ public class RemediationPlanServiceImpl implements RemediationPlanService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public AvailabilityPreviewResponse previewAvailability(String message, String history) {
+        AvailabilityChat chat = availabilityChat.getIfAvailable();
+        if (chat == null) return new AvailabilityPreviewResponse("Trợ lý lịch học hiện chưa được cấu hình. Bạn có thể nhập slot bằng biểu mẫu.", List.of());
+        String reply = chat.chat(history == null ? "" : history, message == null ? "" : message);
+        List<CreateRemediationPlanRequest.AvailabilitySlotRequest> slots = availabilityTools.consume();
+        if (slots == null) slots = List.of();
+        return new AvailabilityPreviewResponse(reply, slots);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PlanBaselineResponse getBaseline() {
+        return attemptRepository.findFirstByAccount_IdAndStatusAndModeAndTest_TestTypeOrderBySubmittedAtDesc(
+                SecurityUtils.getCurrentUserId(), AttemptStatus.COMPLETED, AttemptMode.FULL_TEST, TestType.FULL_TEST)
+            .map(attempt -> new PlanBaselineResponse(attempt.getId(), attempt.getTest().getTitle())).orElse(null);
+    }
+
+    @Override
+    @Transactional
+    public void refreshFromCompletedAttempt(Long attemptId) {
+        dayRepository.findByAttempt_IdAndIsDeletedFalse(attemptId).ifPresent(day -> synchronizeProgress(day.getPlan()));
+    }
+
+    @Override
     @Transactional
     public RemediationPlanResponse getPlan(Long planId) {
         Long accountId = SecurityUtils.getCurrentUserId();
@@ -143,7 +179,7 @@ public class RemediationPlanServiceImpl implements RemediationPlanService {
 
     @Override
     @Transactional
-    public PlanSessionStartResponse startDay(Long planId, Integer dayNumber) {
+    public PlanSessionStartResponse startDay(Long planId, Integer dayNumber, Integer durationMinutes) {
         Long accountId = SecurityUtils.getCurrentUserId();
         RemediationPlan plan = getOwnedPlan(planId, accountId);
         synchronizeProgress(plan);
@@ -159,10 +195,13 @@ public class RemediationPlanServiceImpl implements RemediationPlanService {
             || !Integer.valueOf(nextDayNumber(days)).equals(dayNumber)) {
             throw new AppException(ErrorCode.REMEDIATION_DAY_NOT_AVAILABLE);
         }
+        if (durationMinutes == null || durationMinutes < 15 || durationMinutes > 480)
+            throw new AppException(ErrorCode.VALIDATION_FAILED);
+        day.setDurationMinutes(durationMinutes);
 
         AttemptStartResponse attempt;
         if (day.getDayType() == RemediationPlanDayType.FULL_TEST) {
-            ToeicTest test = selectFullTest(accountId, days);
+            ToeicTest test = selectFullTest(accountId, days, day.getDurationMinutes());
             attempt = studentExamService.startRemediationFullTest(planId, day.getId(), test.getId());
         } else {
             List<DiagnosticGroupDto> priorities = latestPriorities(plan, days);
@@ -325,15 +364,19 @@ public class RemediationPlanServiceImpl implements RemediationPlanService {
         if (day.getFocusPartNumber() != null) {
             List<Question> candidates = testQuestionRepository.findPublishedPracticeQuestions(TestStatus.PUBLISHED,
                 day.getFocusPartNumber(), day.getFocusQuestionType(), day.getFocusTopicTag());
-            return chooseFresh(candidates, excluded).stream().map(Question::getId).toList();
+            return chooseFresh(candidates, excluded, sessionQuestionLimit(day)).stream().map(Question::getId).toList();
         }
-        return selectWeightedReviewQuestions(priorities, excluded).stream().map(Question::getId).toList();
+        return selectWeightedReviewQuestions(priorities, excluded, sessionQuestionLimit(day)).stream().map(Question::getId).toList();
     }
 
-    private List<Question> selectWeightedReviewQuestions(List<DiagnosticGroupDto> priorities, Set<Long> excluded) {
+    private int sessionQuestionLimit(RemediationPlanDay day) {
+        int duration = day.getDurationMinutes() == null ? 60 : day.getDurationMinutes();
+        return Math.max(5, Math.min(120, duration * 2 / 3 * 60 / 90));
+    }
+
+    private List<Question> selectWeightedReviewQuestions(List<DiagnosticGroupDto> priorities, Set<Long> excluded, int limit) {
         if (priorities == null || priorities.isEmpty()) {
-            return chooseFresh(testQuestionRepository.findAllPublishedLibraryQuestions(TestStatus.PUBLISHED), excluded)
-                .stream().limit(SESSION_QUESTION_LIMIT).toList();
+            return chooseFresh(testQuestionRepository.findAllPublishedLibraryQuestions(TestStatus.PUBLISHED), excluded, limit);
         }
         List<List<Question>> groups = new ArrayList<>();
         Set<Long> seen = new HashSet<>();
@@ -345,10 +388,10 @@ public class RemediationPlanServiceImpl implements RemediationPlanService {
             groups.add(distinct);
             freshUnion.addAll(distinct.stream().filter(question -> !excluded.contains(question.getId())).toList());
         }
-        int target = Math.min(SESSION_QUESTION_LIMIT, freshUnion.size());
+        int target = Math.min(limit, freshUnion.size());
         if (target == 0) {
             List<Question> all = groups.stream().flatMap(List::stream).toList();
-            return all.stream().limit(SESSION_QUESTION_LIMIT).toList();
+            return all.stream().limit(limit).toList();
         }
 
         double totalWeight = priorities.stream().mapToDouble(this::reviewWeight).sum();
@@ -385,13 +428,13 @@ public class RemediationPlanServiceImpl implements RemediationPlanService {
             }
             if (selected.size() >= target) break;
         }
-        if (selected.size() < SESSION_QUESTION_LIMIT) {
+        if (selected.size() < limit) {
             for (List<Question> group : groups) {
                 for (Question question : group) selected.putIfAbsent(question.getId(), question);
-                if (selected.size() >= SESSION_QUESTION_LIMIT) break;
+                if (selected.size() >= limit) break;
             }
         }
-        return selected.values().stream().limit(SESSION_QUESTION_LIMIT).toList();
+        return selected.values().stream().limit(limit).toList();
     }
 
     private double reviewWeight(DiagnosticGroupDto group) {
@@ -400,20 +443,21 @@ public class RemediationPlanServiceImpl implements RemediationPlanService {
         return Math.max(1.0, wrongCount) * Math.max(0.01, wrongRate);
     }
 
-    private List<Question> chooseFresh(List<Question> candidates, Set<Long> excluded) {
+    private List<Question> chooseFresh(List<Question> candidates, Set<Long> excluded, int limit) {
         List<Question> fresh = candidates.stream().filter(question -> !excluded.contains(question.getId())).toList();
         List<Question> reused = candidates.stream().filter(question -> excluded.contains(question.getId())).toList();
-        List<Question> chosen = new ArrayList<>(SESSION_QUESTION_LIMIT);
-        chosen.addAll(fresh.stream().limit(SESSION_QUESTION_LIMIT).toList());
-        if (chosen.size() < SESSION_QUESTION_LIMIT) {
-            chosen.addAll(reused.stream().limit(SESSION_QUESTION_LIMIT - chosen.size()).toList());
+        List<Question> chosen = new ArrayList<>(limit);
+        chosen.addAll(fresh.stream().limit(limit).toList());
+        if (chosen.size() < limit) {
+            chosen.addAll(reused.stream().limit(limit - chosen.size()).toList());
         }
         return chosen;
     }
 
-    private ToeicTest selectFullTest(Long accountId, List<RemediationPlanDay> days) {
+    private ToeicTest selectFullTest(Long accountId, List<RemediationPlanDay> days, Integer availableMinutes) {
         List<ToeicTest> published = testRepository.findByStatusAndTestTypeAndIsDeletedFalseOrderByIdAsc(
                 TestStatus.PUBLISHED, TestType.FULL_TEST).stream()
+            .filter(test -> availableMinutes != null && test.getDurationMinutes() <= availableMinutes)
             .filter(test -> testQuestionRepository.countByTestId(test.getId()) > 0)
             .toList();
         if (published.isEmpty()) throw new AppException(ErrorCode.REMEDIATION_SESSION_UNAVAILABLE);
@@ -460,7 +504,10 @@ public class RemediationPlanServiceImpl implements RemediationPlanService {
             double accuracy = answered == 0 ? 0.0 : Math.round(correct * 1000.0 / answered) / 10.0;
             return learningMapper.toPlanDayResponse(day, answered, correct, accuracy);
         }).toList();
-        return learningMapper.toPlanResponse(plan, diagnostic, days);
+        RemediationPlanResponse response = learningMapper.toPlanResponse(plan, diagnostic, days);
+        response.setWeeklyAvailabilitySlots(availabilityRepository.findByPlan_IdAndIsDeletedFalseOrderByDayOfWeekAscStartTimeAsc(plan.getId())
+            .stream().map(slot -> new CreateRemediationPlanRequest.AvailabilitySlotRequest(slot.getDayOfWeek(), slot.getStartTime(), slot.getDurationMinutes())).toList());
+        return response;
     }
 
     private record GroupKey(Short partNumber, String questionType, String topicTag) {

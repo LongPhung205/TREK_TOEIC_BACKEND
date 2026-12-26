@@ -8,6 +8,7 @@ import lombok.NoArgsConstructor;
 import com.phungvanlong.trektoeic.learning.entity.RemediationPlanStatus;
 
 import java.util.List;
+import com.phungvanlong.trektoeic.learning.dto.request.CreateRemediationPlanRequest.AvailabilitySlotRequest;
 
 @Data
 @Builder
@@ -22,4 +23,5 @@ public class RemediationPlanResponse {
     private RemediationPlanStatus status;
     private List<DiagnosticGroupDto> baselineWrongGroups;
     private List<RemediationPlanDayResponse> days;
+    private List<AvailabilitySlotRequest> weeklyAvailabilitySlots;
 }

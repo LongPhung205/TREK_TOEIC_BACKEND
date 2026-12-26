@@ -4,6 +4,10 @@ import com.phungvanlong.trektoeic.ai.generation.MuseAiService;
 import dev.langchain4j.model.chat.Capability;
 import dev.langchain4j.model.openai.OpenAiChatModel;
 import dev.langchain4j.service.AiServices;
+import dev.langchain4j.service.tool.ToolArgumentsErrorHandler;
+import dev.langchain4j.service.tool.ToolExecutionErrorHandler;
+import com.phungvanlong.trektoeic.learning.ai.AvailabilityChat;
+import com.phungvanlong.trektoeic.learning.ai.AvailabilityTools;
 import java.time.Duration;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -23,6 +27,16 @@ class MuseConfig {
     @Bean("museAiService")
     MuseAiService museAiService(@Qualifier("museApiModel") OpenAiChatModel model) {
         return AiServices.builder(MuseAiService.class).chatModel(model).build();
+    }
+
+    @Bean
+    AvailabilityChat availabilityChat(@Qualifier("museApiModel") OpenAiChatModel model, AvailabilityTools tools) {
+        return AiServices.builder(AvailabilityChat.class)
+                .chatModel(model)
+                .tools(tools)
+                .toolArgumentsErrorHandler(ToolArgumentsErrorHandler.sendExceptionMessageToLlm())
+                .toolExecutionErrorHandler(ToolExecutionErrorHandler.failInvocationUnlessVisibleToLlm())
+                .build();
     }
 
     private OpenAiChatModel muse(Environment env, String model, Duration timeout) {

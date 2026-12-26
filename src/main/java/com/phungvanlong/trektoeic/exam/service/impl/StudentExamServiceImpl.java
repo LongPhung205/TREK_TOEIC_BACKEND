@@ -62,6 +62,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.context.ApplicationEventPublisher;
+import com.phungvanlong.trektoeic.learning.event.ExamAttemptCompletedEvent;
 
 import java.time.Duration;
 import java.time.LocalDate;
@@ -99,6 +101,7 @@ public class StudentExamServiceImpl implements StudentExamService {
     private final ExamMapper examMapper;
     private final ExamRedisService examRedisService;
     private final RemediationPlanDayRepository remediationPlanDayRepository;
+    private final ApplicationEventPublisher eventPublisher;
     private final LiveExamSessionRepository liveExamSessionRepository;
 
     private static final String[] PART_NAMES = {
@@ -646,6 +649,7 @@ public class StudentExamServiceImpl implements StudentExamService {
         attempt.setTotalScore(scores.getTotalScore());
         attempt.setStatus(AttemptStatus.COMPLETED);
         attemptRepository.save(attempt);
+        eventPublisher.publishEvent(new ExamAttemptCompletedEvent(attempt.getId()));
 
         // Dọn dẹp cache Redis
         examRedisService.deleteProgress(attemptId);

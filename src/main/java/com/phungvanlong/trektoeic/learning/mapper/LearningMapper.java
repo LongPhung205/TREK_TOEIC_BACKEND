@@ -30,6 +30,7 @@ public interface LearningMapper {
     @Mapping(target = "baselineTestTitle", source = "plan.baselineAttempt.test.title")
     @Mapping(target = "baselineWrongGroups", source = "diagnostic.wrongGroups")
     @Mapping(target = "days", source = "days")
+    @Mapping(target = "weeklyAvailabilitySlots", ignore = true)
     RemediationPlanResponse toPlanResponse(RemediationPlan plan, AttemptDiagnosticResponse diagnostic,
                                            List<RemediationPlanDayResponse> days);
 }

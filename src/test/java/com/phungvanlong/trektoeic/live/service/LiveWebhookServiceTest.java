@@ -74,7 +74,7 @@ class LiveWebhookServiceTest {
         LivekitWebhook.WebhookEvent event = LivekitWebhook.WebhookEvent.newBuilder()
                 .setEvent("participant_joined")
                 .setRoom(LivekitModels.Room.newBuilder().setName("TOEIC800_K10-SESSION-1").build())
-                .setParticipant(LivekitModels.ParticipantInfo.newBuilder().setIdentity("201").build())
+                .setParticipant(LivekitModels.ParticipantInfo.newBuilder().setIdentity("201").setSid("PA_old").build())
                 .build();
 
         when(liveRoomRepository.findByLivekitRoomName("TOEIC800_K10-SESSION-1")).thenReturn(Optional.of(mockRoom));
@@ -84,7 +84,7 @@ class LiveWebhookServiceTest {
 
         verify(participantRepository, times(1)).save(any(RoomParticipant.class));
         verify(liveAttendanceService).recordStudentJoin(mockRoom, 201L);
-        verify(valueOperations, times(1)).set(eq("livekit:session:10:user:201:connected_at"), any(), any(Duration.class));
+        verify(valueOperations, times(1)).set(eq("livekit:session:10:user:201:participant:PA_old:connected_at"), any(), any(Duration.class));
     }
 
     @Test
@@ -92,7 +92,7 @@ class LiveWebhookServiceTest {
         LivekitWebhook.WebhookEvent event = LivekitWebhook.WebhookEvent.newBuilder()
                 .setEvent("participant_joined")
                 .setRoom(LivekitModels.Room.newBuilder().setName("TOEIC800_K10-SESSION-1").build())
-                .setParticipant(LivekitModels.ParticipantInfo.newBuilder().setIdentity("201").build())
+                .setParticipant(LivekitModels.ParticipantInfo.newBuilder().setIdentity("201").setSid("PA_reconnect").build())
                 .build();
 
         when(liveRoomRepository.findByLivekitRoomName("TOEIC800_K10-SESSION-1")).thenReturn(Optional.of(mockRoom));
@@ -102,7 +102,7 @@ class LiveWebhookServiceTest {
 
         verify(participantRepository, never()).save(any(RoomParticipant.class));
         verify(liveAttendanceService).recordStudentJoin(mockRoom, 201L);
-        verify(valueOperations, times(1)).set(eq("livekit:session:10:user:201:connected_at"), any(), any(Duration.class));
+        verify(valueOperations, times(1)).set(eq("livekit:session:10:user:201:participant:PA_reconnect:connected_at"), any(), any(Duration.class));
     }
 
     @Test
@@ -110,17 +110,47 @@ class LiveWebhookServiceTest {
         LivekitWebhook.WebhookEvent event = LivekitWebhook.WebhookEvent.newBuilder()
                 .setEvent("participant_left")
                 .setRoom(LivekitModels.Room.newBuilder().setName("TOEIC800_K10-SESSION-1").build())
-                .setParticipant(LivekitModels.ParticipantInfo.newBuilder().setIdentity("201").build())
+                .setParticipant(LivekitModels.ParticipantInfo.newBuilder().setIdentity("201").setSid("PA_left").build())
                 .build();
 
         long tenMinutesAgo = System.currentTimeMillis() - (600 * 1000);
         when(liveRoomRepository.findByLivekitRoomName("TOEIC800_K10-SESSION-1")).thenReturn(Optional.of(mockRoom));
-        when(valueOperations.get("livekit:session:10:user:201:connected_at")).thenReturn(String.valueOf(tenMinutesAgo));
+        when(valueOperations.get("livekit:session:10:user:201:participant:PA_left:connected_at")).thenReturn(String.valueOf(tenMinutesAgo));
 
         liveWebhookService.handleEvent(event);
 
         verify(participantRepository, times(1)).addDurationAndUpdateLeaveTime(eq(10L), eq(201L), anyInt(), any(LocalDateTime.class));
-        verify(redisTemplate, times(1)).delete("livekit:session:10:user:201:connected_at");
+        verify(redisTemplate, times(1)).delete("livekit:session:10:user:201:participant:PA_left:connected_at");
+    }
+
+    @Test
+    void handleParticipantLeft_OldDuplicateConnection_DoesNotClearNewConnectionTimestamp() {
+        String oldConnectionKey = "livekit:session:10:user:201:participant:PA_old:connected_at";
+        String newConnectionKey = "livekit:session:10:user:201:participant:PA_new:connected_at";
+        LivekitWebhook.WebhookEvent oldParticipantLeft = LivekitWebhook.WebhookEvent.newBuilder()
+                .setEvent("participant_left")
+                .setRoom(LivekitModels.Room.newBuilder().setName("TOEIC800_K10-SESSION-1").build())
+                .setParticipant(LivekitModels.ParticipantInfo.newBuilder().setIdentity("201").setSid("PA_old").build())
+                .build();
+        LivekitWebhook.WebhookEvent newParticipantJoined = LivekitWebhook.WebhookEvent.newBuilder()
+                .setEvent("participant_joined")
+                .setRoom(LivekitModels.Room.newBuilder().setName("TOEIC800_K10-SESSION-1").build())
+                .setParticipant(LivekitModels.ParticipantInfo.newBuilder().setIdentity("201").setSid("PA_new").build())
+                .build();
+
+        long oldConnectionStartedAt = System.currentTimeMillis() - 600_000;
+        when(liveRoomRepository.findByLivekitRoomName("TOEIC800_K10-SESSION-1")).thenReturn(Optional.of(mockRoom));
+        when(participantRepository.existsByRoomIdAndUserId(10L, 201L)).thenReturn(true);
+        when(valueOperations.get(oldConnectionKey)).thenReturn(String.valueOf(oldConnectionStartedAt));
+
+        liveWebhookService.handleParticipantJoined(newParticipantJoined);
+        liveWebhookService.handleParticipantLeft(oldParticipantLeft);
+
+        verify(valueOperations).set(eq(newConnectionKey), any(), any(Duration.class));
+        verify(valueOperations).get(oldConnectionKey);
+        verify(redisTemplate).delete(oldConnectionKey);
+        verify(redisTemplate, never()).delete(newConnectionKey);
+        verify(participantRepository).addDurationAndUpdateLeaveTime(eq(10L), eq(201L), anyInt(), any(LocalDateTime.class));
     }
 
     @Test
