@@ -41,7 +41,7 @@ public class SecurityConfig {
     private final JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint;
     private final JwtAccessDeniedHandler jwtAccessDeniedHandler;
 
-    @Value("${app.cors.allowed-origins:http://localhost:4200,http://localhost:8080}")
+    @Value("${app.cors.allowed-origins:http://localhost:4200,http://localhost:8080,http://18.139.161.127:8081}")
     private List<String> allowedOrigins;
 
     @Value("${auth.cookie.secure:false}")
