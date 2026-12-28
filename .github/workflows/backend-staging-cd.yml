@@ -37,26 +37,6 @@ jobs:
       AWS_EC2_INSTANCE_ID: ${{ vars.EC2_INSTANCE_ID || 'i-023fa1ed531c6d2cc' }}
       GHCR_PULL_SECRET_ARN: ${{ vars.GHCR_PULL_SECRET_ARN }}
       BACKEND_ENV_FILE: ${{ vars.BACKEND_STAGING_ENV_FILE || '/opt/trektoeic/backend.env' }}
-      # Isolated test database/config for Maven verify. These values are never
-      # passed to the EC2 deployment; the container reads backend.env there.
-      SPRING_PROFILES_ACTIVE: prod
-      SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/trek_toeic_db
-      SPRING_DATASOURCE_USERNAME: postgres
-      SPRING_DATASOURCE_PASSWORD: 1009
-      DB_HOST: localhost
-      DB_PORT: 5432
-      DB_NAME: trek_toeic_db
-      DB_USERNAME: postgres
-      DB_PASSWORD: 1009
-      REDIS_HOST: localhost
-      JWT_SECRET: trekToeicCiSecretKeyForTestingOnly2026Secure256Bit
-      MAIL_USERNAME: ci-mailbox@example.invalid
-      MAIL_PASSWORD: ci-mail-password-not-used
-      MINIO_ACCESS_KEY: minio
-      MINIO_SECRET_KEY: miniosecret
-      LIVEKIT_API_KEY: devkey
-      LIVEKIT_API_SECRET: secret
-      LIVEKIT_WEBHOOK_SECRET: webhook-secret-for-tests
 
     steps:
       - name: Checkout verified develop source
@@ -80,6 +60,26 @@ jobs:
           cache: maven
 
       - name: Verify source
+        env:
+          # Isolated test config for Maven; keep it scoped to this step.
+          SPRING_PROFILES_ACTIVE: prod
+          SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/trek_toeic_db
+          SPRING_DATASOURCE_USERNAME: postgres
+          SPRING_DATASOURCE_PASSWORD: 1009
+          DB_HOST: localhost
+          DB_PORT: 5432
+          DB_NAME: trek_toeic_db
+          DB_USERNAME: postgres
+          DB_PASSWORD: 1009
+          REDIS_HOST: localhost
+          JWT_SECRET: trekToeicCiSecretKeyForTestingOnly2026Secure256Bit
+          MAIL_USERNAME: ci-mailbox@example.invalid
+          MAIL_PASSWORD: ci-mail-password-not-used
+          MINIO_ACCESS_KEY: minio
+          MINIO_SECRET_KEY: miniosecret
+          LIVEKIT_API_KEY: devkey
+          LIVEKIT_API_SECRET: secret
+          LIVEKIT_WEBHOOK_SECRET: webhook-secret-for-tests
         run: chmod +x mvnw && ./mvnw clean verify
 
       - name: Set image tag
