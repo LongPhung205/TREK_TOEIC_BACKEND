@@ -20,6 +20,9 @@ import com.phungvanlong.trektoeic.exam.repository.ExamAttemptRepository;
 import com.phungvanlong.trektoeic.exam.service.ExamRedisService;
 import com.phungvanlong.trektoeic.exam.service.ToeicScoreCalculator;
 import com.phungvanlong.trektoeic.exam.service.impl.StudentExamServiceImpl;
+import com.phungvanlong.trektoeic.learning.event.ExamAttemptCompletedEvent;
+import com.phungvanlong.trektoeic.learning.repository.RemediationPlanDayRepository;
+import com.phungvanlong.trektoeic.live.repository.LiveExamSessionRepository;
 import com.phungvanlong.trektoeic.question.enums.TestStatus;
 import com.phungvanlong.trektoeic.question.enums.TestType;
 import com.phungvanlong.trektoeic.question.repository.QuestionRepository;
@@ -35,6 +38,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -87,6 +91,15 @@ class StudentExamServiceTest {
 
     @Mock
     private ExamRedisService examRedisService;
+
+    @Mock
+    private RemediationPlanDayRepository remediationPlanDayRepository;
+
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
+
+    @Mock
+    private LiveExamSessionRepository liveExamSessionRepository;
 
     @Spy
     private ExamMapper examMapper = org.mapstruct.factory.Mappers.getMapper(ExamMapper.class);
@@ -318,5 +331,6 @@ class StudentExamServiceTest {
         assertEquals(50L, result.getAttemptId());
         assertEquals(AttemptStatus.COMPLETED, result.getStatus());
         verify(examRedisService).deleteProgress(50L);
+        verify(eventPublisher).publishEvent(any(ExamAttemptCompletedEvent.class));
     }
 }
