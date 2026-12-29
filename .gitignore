@@ -78,3 +78,5 @@ build/
 ### OS & Temporary files ###
 .DS_Store
 Thumbs.db
+
+/docs/
